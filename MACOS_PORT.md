@@ -535,7 +535,7 @@ through a text style's `ruler`.
 The table above is by area. This is the list a user actually wants, and it is
 checked against the code by a test, so it cannot quietly go stale.
 
-**158 tools. 148 do the job. 10 always refuse.** These are the counts without
+**159 tools. 149 do the job. 10 always refuse.** These are the counts without
 the VBA bridge (6.3); with it, seven of the ten work (tags, selecting
 shapes, table styles, removing and copying one animation, a freeform node's
 editing type), and so do most refused arguments.

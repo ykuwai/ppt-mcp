@@ -165,6 +165,7 @@ _TOOLS_WITHOUT_PRESENTATION_ARG = frozenset({
     "ppt_open_presentation", "ppt_activate_presentation", "ppt_list_templates",
     "ppt_search_icons", "ppt_slideshow_stop", "ppt_slideshow_next",
     "ppt_slideshow_previous", "ppt_slideshow_goto", "ppt_slideshow_get_status",
+    "ppt_read_skill",
 })
 # Type only. The same entry is copied into every bound tool's schema, and a
 # description there would be sent 141 times per connection (about 80,000
@@ -451,9 +452,14 @@ def _readable_validation_error(name, tool, exc):
         return None
 
 
+from utils import skills as _skills  # noqa: E402
+
 mcp = _PowerPointServer(
     "powerpoint_mcp",
     lifespan=app_lifespan,
+    # The Skills extension where the SDK has extensions (mcp 2.x); none on 1.x,
+    # which takes no such argument.
+    **({"extensions": _skills.extensions()} if _skills.extensions() else {}),
     instructions="""
 ## Getting started
 
@@ -497,7 +503,7 @@ Standard 16:9 slide = 960 × 540 pt. Default to light backgrounds unless the use
 - Body text: 20–28 pt
 - Caption / annotation: 16–20 pt
 - **Never go below 16 pt.** Smaller text is unreadable when projected.
-"""
+""" + _skills.instructions_note()
     + _MACOS_NOTE,
 )
 
@@ -807,6 +813,12 @@ try:
     register_freeform_tools(mcp)
 except ImportError:
     logger.debug("freeform module not yet available")
+
+# Skills: the guides shipped with the server, as resources and a tool
+from ppt_com.skills import register_tools as register_skill_tools  # noqa: E402
+
+register_skill_tools(mcp)
+_skills.register_resources(mcp)
 
 
 # =============================================================================

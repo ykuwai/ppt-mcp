@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <strong>Controle do PowerPoint em tempo real no Windows e no macOS:<br>um servidor MCP com <!--tools-->158<!--/tools--> ferramentas para agentes de IA e desenvolvedores.</strong>
+  <strong>Controle do PowerPoint em tempo real no Windows e no macOS:<br>um servidor MCP com <!--tools-->159<!--/tools--> ferramentas para agentes de IA e desenvolvedores.</strong>
 </p>
 
 ---
@@ -305,6 +305,21 @@ Cada problema aponta as formas envolvidas e diz como corrigir, com a chamada de 
 Cada uma dessas verificações relê o slide, o que acrescenta um instante a cada escrita, mais no Mac. Para deixar a verificação só a cargo de `ppt_check_layout`, defina `PPT_LAYOUT_CHECKS=off` no `env` do servidor; as instruções do servidor passam então a pedir ao modelo que a rode a cada poucas mudanças. Os valores aceitos são `on` (o padrão) e `off`; qualquer outro é ignorado com um aviso e as verificações continuam ligadas. Uma mudança na apresentação inteira (tema, cores do tema, fonte, fontes padrão, tamanho do slide) lê todos os slides antes e depois. Numa apresentação com mais de 300 formas, ela não lê nem um nem outro, porque isso levaria mais tempo que a própria mudança, e informa isso em `layout_check_skipped`, deixando a apresentação para `ppt_check_layout`. Formatação de parágrafo, marcadores, recortes e formatos de imagem, agrupamento, SmartArt, dados de gráfico, linhas, exclusão de linhas e colunas de tabela, divisão de células e cópia de slides são verificados da mesma forma. Um slide copiado para outra apresentação aberta não é: a verificação lê a apresentação em que o servidor está trabalhando.
 
 Numa apresentação feita a partir de um modelo, o modelo entra na verificação. Os gráficos que o slide mestre e os layouts desenham são lidos, então um gráfico dimensionado por cima do logotipo ou uma nota de rodapé sobre a linha de confidencialidade são relatados, e o que o modelo projetou é tomado como intencional: um espaço reservado ainda nas cores do tema, ou o título menor próprio de um layout de legenda, não é cobrado como os demais, e numa apresentação com dois designs os títulos de cada design são comparados só entre si. Cores do tema definidas com `ppt_set_theme_colors` são escolha de quem chamou, então essa chamada avalia também os espaços reservados nessas cores, assim como toda verificação posterior, depois que a cor de texto do próprio tema deixa de ser legível sobre o fundo. O PowerPoint para Mac expõe os gráficos do mestre, mas não os de um layout, nem o que há dentro de um grupo; por isso lá os gráficos do layout, o lugar do título, as fontes do tema e o texto dentro dos grupos são lidos do arquivo salvo da apresentação, desde que ele corresponda ao que está na tela. Numa apresentação ainda não salva, ou alterada desde então, o design de um layout é levado em conta pelos espaços reservados dele.
+
+### 📚 Skills: guias que vêm com o servidor
+
+O servidor traz três [Agent Skills](https://agentskills.io) que ensinam um modelo a usá-lo bem e a fazer slides que valham a pena ver:
+
+| Skill | O que ensina |
+|---|---|
+| `ppt-mcp-workflow` | Conduzir o servidor: modo catálogo, escolher a apresentação-alvo, montar um slide por vez, espaços reservados, trocar o layout sem refazer o slide, agir sobre `layout_issues`, prévias, salvar e o que o macOS recusa. Com um livro de receitas de sequências de chamadas e uma tabela de solução de problemas |
+| `slide-design` | Uma mensagem por slide, uma grade sobre a tela 16:9, uma escala tipográfica para projeção (japonês e alfabeto latino), um sistema de cores contido, gráficos, tabelas, ícones e fotos, com doze padrões de layout em coordenadas e um checklist de revisão |
+| `deck-storytelling` | Transformar um briefing em um roteiro antes de montar: a resposta primeiro, um esboço só com os títulos, a quantidade de slides, as notas do apresentador |
+
+Elas chegam a cada cliente pelo caminho que ele souber ler:
+- **Como skills do próprio cliente.** Um cliente com suporte à extensão MCP Skills (`io.modelcontextprotocol/skills`, na revisão 2026-07-28 do protocolo) as lista como `powerpoint:slide-design` e assim por diante, e carrega uma quando a tarefa pede. O Claude Code 2.1.331 ou posterior faz isso, no terminal, nas IDEs e na aba Code do app desktop. Para isso o servidor precisa do mcp 2.x, que o `uvx ppt-mcp` instala; no mcp 1.x, os dois caminhos abaixo continuam funcionando.
+- **Como recursos**, `skill://<name>/SKILL.md` e os arquivos para os quais ele aponta, para um cliente que lê recursos MCP.
+- **Pela ferramenta `ppt_read_skill`**, para qualquer outro cliente, entre eles o chat do Claude Desktop: sem argumentos ela lista as skills, com `name` devolve uma, e com `name` e `file`, uma das referências dela. As instruções do servidor indicam a ferramenta ao modelo.
 
 ## ⚙️ Configuração avançada
 

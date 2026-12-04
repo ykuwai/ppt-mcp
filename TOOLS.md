@@ -1,6 +1,6 @@
 # Tools
 
-ppt-mcp has <!--tools-->158<!--/tools--> tools in <!--categories-->26<!--/categories--> categories. Each tool's own description, which your client shows, says what it takes. On macOS some tools work differently or refuse: [MACOS_PORT.md](MACOS_PORT.md) lists them. There, a call that PowerPoint for Mac's VBA add-in would have taken but that ran without it, because `PPT_MAC_VBA=off` or because the add-in could not be loaded, says so: a refusal carries a `hint` naming the reason, and a shape that had to be recreated gets a warning that the add-in would have edited it in place.
+ppt-mcp has <!--tools-->159<!--/tools--> tools in <!--categories-->27<!--/categories--> categories. Each tool's own description, which your client shows, says what it takes. On macOS some tools work differently or refuse: [MACOS_PORT.md](MACOS_PORT.md) lists them. There, a call that PowerPoint for Mac's VBA add-in would have taken but that ran without it, because `PPT_MAC_VBA=off` or because the add-in could not be loaded, says so: a refusal carries a `hint` naming the reason, and a shape that had to be recreated gets a warning that the add-in would have edited it in place.
 
 | Category | Tools | Description |
 |----------|------:|-------------|
@@ -30,4 +30,5 @@ ppt-mcp has <!--tools-->158<!--/tools--> tools in <!--categories-->26<!--/catego
 | **Comments** | 3 | Add (the answer gives who PowerPoint signed it as, the signed-in Office user, and where it placed it; on macOS, through the VBA add-in, it belongs to the slide rather than a point on it), list (each comment's date is local time, with no zone), delete |
 | **Advanced** | 19 | Tags, fonts (list the deck's or this computer's, set defaults, bulk replace), crop, picture format, shape export, visibility, selection, view, animation copy, picture from URL, SVG icons, icon search, aspect ratio lock, batch apply, default shape style |
 | **Freeform** | 7 | Build freeform paths, get/set node positions, insert/delete nodes, node editing type, segment type |
-| | **158** | |
+| **Skills** | 1 | Read the guides the server ships (how to drive it, slide design, storylines), for a client that does not list MCP skills; they are also served as `skill://` resources and, on mcp 2.x, through the Skills extension |
+| | **159** | |

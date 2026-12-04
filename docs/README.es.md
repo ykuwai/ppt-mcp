@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <strong>Control de PowerPoint en tiempo real en Windows y macOS:<br>un servidor MCP con <!--tools-->158<!--/tools--> herramientas para agentes de IA y desarrolladores.</strong>
+  <strong>Control de PowerPoint en tiempo real en Windows y macOS:<br>un servidor MCP con <!--tools-->159<!--/tools--> herramientas para agentes de IA y desarrolladores.</strong>
 </p>
 
 ---
@@ -306,6 +306,21 @@ Cada problema nombra las formas y explica cómo corregirlo, con la llamada a la 
 Cada una de esas revisiones vuelve a leer la diapositiva, lo que añade un momento a cada escritura, más en el Mac. Para dejar la revisión solo en manos de `ppt_check_layout`, define `PPT_LAYOUT_CHECKS=off` en el `env` del servidor; las instrucciones del servidor indican entonces al modelo que la ejecute cada pocos cambios. Los valores aceptados son `on` (el predeterminado) y `off`; cualquier otro se ignora con un aviso y las revisiones siguen activas. Un cambio en toda la presentación (tema, colores del tema, fuente, fuentes predeterminadas, tamaño de diapositiva) lee todas las diapositivas antes y después. En una presentación de más de 300 formas no lee ninguna, porque tardaría más que el propio cambio, y lo indica bajo `layout_check_skipped`, dejando la presentación a `ppt_check_layout`. El formato de párrafo, las viñetas, los recortes y formatos de imagen, la agrupación, SmartArt, los datos de gráficos, las líneas, la eliminación de filas y columnas de tablas, la división de celdas y la copia de diapositivas se revisan de la misma forma. Una diapositiva copiada a otra presentación abierta no: la revisión lee la presentación en la que trabaja el servidor.
 
 En una presentación creada a partir de una plantilla, la plantilla forma parte de la revisión. Se leen los gráficos que dibujan su patrón de diapositivas y sus diseños, así que se informa de un gráfico que tapa el logotipo o de una nota al pie sobre la línea de confidencialidad, y lo que la plantilla diseñó se da por intencionado: un marcador de posición que sigue con los colores del tema, o el título más pequeño propio de un diseño de pie de foto, no se compara con el resto, y en una presentación con dos diseños los títulos de cada diseño solo se comparan entre sí. Los colores del tema definidos con `ppt_set_theme_colors` son decisión de quien llama, así que esa llamada también juzga los marcadores de posición que los usan, y lo mismo hace cada revisión posterior cuando el color de texto propio del tema ya no se lee sobre su fondo. PowerPoint para Mac expone los gráficos del patrón pero no los propios de un diseño, ni lo que hay dentro de un grupo, así que allí los gráficos del diseño, la posición de su título, las fuentes del tema y el texto dentro de grupos se leen del archivo guardado de la presentación, mientras este coincida con lo que hay en pantalla. En una presentación aún no guardada, o modificada desde entonces, el diseño de un layout se tiene en cuenta a través de sus marcadores de posición.
+
+### 📚 Skills: guías que vienen con el servidor
+
+El servidor incluye tres [Agent Skills](https://agentskills.io) que enseñan a un modelo a usarlo bien y a hacer diapositivas que valga la pena mirar:
+
+| Skill | Qué enseña |
+|---|---|
+| `ppt-mcp-workflow` | Manejar el servidor: el modo catálogo, apuntar a una presentación, construir una diapositiva a la vez, los marcadores de posición, cambiar un diseño sin rehacer la diapositiva, actuar según `layout_issues`, las vistas previas, guardar y lo que macOS rechaza. Con un recetario de secuencias de llamadas y una tabla de solución de problemas |
+| `slide-design` | Un mensaje por diapositiva, una cuadrícula sobre el lienzo 16:9, una escala tipográfica para proyección (japonés y alfabeto latino), un sistema de color sobrio, gráficos, tablas, iconos y fotos, con doce patrones de diseño en coordenadas y una lista de comprobación para la revisión |
+| `deck-storytelling` | Convertir un encargo en un hilo narrativo antes de construir: la respuesta primero, un esquema solo con los titulares, el número de diapositivas, las notas del orador |
+
+Llegan a cada cliente por la vía que este sepa leer:
+- **Como skills propias del cliente.** Un cliente compatible con la extensión MCP Skills (`io.modelcontextprotocol/skills`, en la revisión 2026-07-28 del protocolo) las lista como `powerpoint:slide-design`, etc., y carga una cuando una tarea la requiere. Claude Code 2.1.331 o posterior lo hace, en la terminal, los IDE y la pestaña Code de la app de escritorio. Para esto el servidor necesita mcp 2.x, que `uvx ppt-mcp` instala; con mcp 1.x siguen funcionando las dos vías de abajo.
+- **Como recursos**, `skill://<name>/SKILL.md` y los archivos que enlaza, para un cliente que lee recursos MCP.
+- **Mediante la herramienta `ppt_read_skill`**, para cualquier otro cliente, entre ellos el chat de Claude Desktop: sin argumentos lista las skills, con `name` devuelve una, y con `name` y `file`, una de sus referencias. Las instrucciones del servidor le señalan la herramienta al modelo.
 
 ## ⚙️ Configuración avanzada
 

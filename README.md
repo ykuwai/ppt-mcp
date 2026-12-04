@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <strong>Real-time PowerPoint control on Windows and macOS —<br>an MCP server with <!--tools-->158<!--/tools--> tools for AI agents and developers.</strong>
+  <strong>Real-time PowerPoint control on Windows and macOS —<br>an MCP server with <!--tools-->159<!--/tools--> tools for AI agents and developers.</strong>
 </p>
 
 ---
@@ -304,6 +304,21 @@ Each issue names the shapes and says how to fix it, with the tool call and its v
 Each of those checks reads the slide back, which adds a moment to every write, more on the Mac. To leave the checking to `ppt_check_layout` alone, set `PPT_LAYOUT_CHECKS=off` in the server's `env`; the server's instructions then tell the model to run it after each few changes. The accepted values are `on` (the default) and `off`; anything else is ignored with a warning and the checks stay on. A change to the whole deck (theme, theme colours, font, default fonts, slide size) reads every slide before and after. On a deck of more than 300 shapes it reads neither, since that would take longer than the change, and says so under `layout_check_skipped`, leaving the deck to `ppt_check_layout`. Paragraph formatting, bullets, picture crops and formats, grouping, SmartArt, chart data, lines, deleting table rows and columns, splitting cells and copying slides are checked the same way. A slide copied into another open deck is not: the check reads the deck the server is working on.
 
 On a deck made from a template, the template is part of the check. The graphics its slide master and layouts draw are read, so a chart sized over the logo or a footnote on the confidentiality line is reported, and what the template designed is taken as meant: a placeholder still in the theme's colours, or a caption layout's own smaller title, is not held to the rest, and in a deck on two designs each design's titles are compared only with each other. Theme colours set with `ppt_set_theme_colors` are the caller's, so that call judges the placeholders in them too, and so does every later check once the theme's own text colour no longer reads on its background. PowerPoint for Mac exposes the master's graphics but not a layout's own, nor what is inside a group, so there the layout's graphics, its title's place, the theme's fonts and the text inside groups are read from the deck's saved file, while it holds what is on screen. On a deck not yet saved, or changed since, a layout's design is allowed for through its placeholders.
+
+### 📚 Skills: guides that come with the server
+
+The server ships three [Agent Skills](https://agentskills.io) that teach a model to use it well and to make slides worth looking at:
+
+| Skill | What it teaches |
+|---|---|
+| `ppt-mcp-workflow` | Driving the server: catalog mode, targeting a deck, building a slide at a time, placeholders, changing a layout in place, acting on `layout_issues`, previews, saving, and what macOS refuses. With a cookbook of call sequences and a troubleshooting table |
+| `slide-design` | One message per slide, a grid on the 16:9 canvas, a type scale for projection (Japanese and Latin), a restrained colour system, charts, tables, icons and photos, with twelve layout patterns in coordinates and a review checklist |
+| `deck-storytelling` | Turning a brief into a storyline before building: the answer first, a headline-only outline, slide counts, speaker notes |
+
+They reach a client in whichever way it reads them:
+- **As skills of the client's own.** A client that supports the MCP Skills extension (`io.modelcontextprotocol/skills`, on protocol revision 2026-07-28) lists them as `powerpoint:slide-design` and so on, and loads one when a task calls for it. Claude Code 2.1.331 or later does, in the terminal, the IDEs and the desktop app's Code tab. The server needs mcp 2.x for this, which `uvx ppt-mcp` installs; on mcp 1.x the two ways below still work.
+- **As resources**, `skill://<name>/SKILL.md` and the files it links to, for a client that reads MCP resources.
+- **Through the tool `ppt_read_skill`**, for any other client, Claude Desktop's chat among them: with no arguments it lists the skills, with `name` it returns one, with `name` and `file` one of its references. The server's instructions point the model at it.
 
 ## ⚙️ Advanced Configuration
 

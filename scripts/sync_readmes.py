@@ -65,6 +65,7 @@ CATEGORIES = [
     ("Comments", "comments"),
     ("Advanced", "advanced_ops"),
     ("Freeform", "freeform"),
+    ("Skills", "skills"),
 ]
 
 # Tools listed under another row than their module's.
