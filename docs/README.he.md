@@ -16,7 +16,7 @@
 <div dir="rtl">
 
 <p align="center">
-  <strong>שליטה ב־PowerPoint בזמן אמת ב־Windows וב־macOS —<br>שרת MCP עם <!--tools-->157<!--/tools--> כלים לסוכני AI ולמפתחים.</strong>
+  <strong>שליטה ב־PowerPoint בזמן אמת ב־Windows וב־macOS —<br>שרת MCP עם <!--tools-->158<!--/tools--> כלים לסוכני AI ולמפתחים.</strong>
 </p>
 
 ---

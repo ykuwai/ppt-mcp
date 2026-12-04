@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <strong>Controle do PowerPoint em tempo real no Windows e no macOS:<br>um servidor MCP com <!--tools-->157<!--/tools--> ferramentas para agentes de IA e desenvolvedores.</strong>
+  <strong>Controle do PowerPoint em tempo real no Windows e no macOS:<br>um servidor MCP com <!--tools-->158<!--/tools--> ferramentas para agentes de IA e desenvolvedores.</strong>
 </p>
 
 ---

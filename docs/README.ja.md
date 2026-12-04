@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <strong>WindowsとmacOSで動くPowerPointのリアルタイム制御 —<br>AIエージェントと開発者のための<!--tools-->157<!--/tools-->ツールを備えたMCPサーバー</strong>
+  <strong>WindowsとmacOSで動くPowerPointのリアルタイム制御 —<br>AIエージェントと開発者のための<!--tools-->158<!--/tools-->ツールを備えたMCPサーバー</strong>
 </p>
 
 ---

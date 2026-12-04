@@ -535,7 +535,7 @@ through a text style's `ruler`.
 The table above is by area. This is the list a user actually wants, and it is
 checked against the code by a test, so it cannot quietly go stale.
 
-**157 tools. 147 do the job. 10 always refuse.** These are the counts without
+**158 tools. 148 do the job. 10 always refuse.** These are the counts without
 the VBA bridge (6.3); with it, seven of the ten work (tags, selecting
 shapes, table styles, removing and copying one animation, a freeform node's
 editing type), and so do most refused arguments.
@@ -550,8 +550,13 @@ editing type), and so do most refused arguments.
 | No ExecuteMso and no StartNewUndoEntry | `ppt_execute_mso`, `ppt_start_undo_entry` |
 | No Boolean merge verbs (union, combine, intersect, subtract, fragment), and no shape range to merge | `ppt_merge_shapes` |
 
-A further **19 tools work and refuse one argument**, with `error` naming
+A further **20 tools work and refuse one argument**, with `error` naming
 the argument rather than the tool, so dropping it and calling again works.
+`ppt_set_slide_layout` cannot put a slide on a template's own layout (a
+`layout_name` that is not one of the built-in ones, or `like_slide_index`):
+setting a slide's `custom layout` answers -1708 on 16.114, and a slide's
+custom layout answers no shapes. The built-in layouts are set through
+`layout`; with the VBA bridge, every layout works.
 `ppt_add_hyperlink` cannot take a `screen_tip`, `ppt_add_table_row` and
 `ppt_add_table_column` cannot insert at a `position`, `ppt_add_animation`
 cannot take a `trigger_shape`, `ppt_set_reflection` cannot take the four

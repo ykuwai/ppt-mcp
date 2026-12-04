@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <strong>在 Windows 和 macOS 上实时控制 PowerPoint —<br>为 AI 智能体和开发者打造、提供 <!--tools-->157<!--/tools--> 个工具的 MCP 服务器。</strong>
+  <strong>在 Windows 和 macOS 上实时控制 PowerPoint —<br>为 AI 智能体和开发者打造、提供 <!--tools-->158<!--/tools--> 个工具的 MCP 服务器。</strong>
 </p>
 
 ---
