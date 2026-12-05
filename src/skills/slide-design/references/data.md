@@ -38,7 +38,8 @@ Without a side panel the chart takes 36, 168, 888, 332.
 2. Colour every series #D9D9D9 with `ppt_set_chart_series` `color`, then the
    one series the lead is about in the accent (a hex value: read it from
    `ppt_get_theme_colors`).
-3. `show_data_labels` true on the series in focus only.
+3. `show_data_labels` true on the series in focus only, with
+   `data_label_font_size` 16 in the same call (the default 10 pt is too small).
 4. `ppt_format_chart_axis`: `tick_label_font_size` 12 on both axes,
    `major_tick_mark` "none". Set `min_scale` 0 for bars and columns.
 5. Gridlines cannot be removed with the tools; leave the template's light
