@@ -328,11 +328,11 @@ border, a shadow, a bigger box or an extra colour.
   two columns (label left, text right), a line break with a change of size or
   weight, a band or pill holding the label, or a table's header column.
 - Bullets are rare. A list is better as short bold headings each followed by
-  a smaller line of text. When you do need bullets, `ppt_set_bullet` with
-  "unnumbered" and "●" at 0.8 size, in the accent made a little paler: the
-  accent mixed about 40 % with white (#73B6EA for #1585DC; `ppt_set_bullet`
-  takes a hex). Never "-", "–", 「・」 or 「-」 as the bullet, and never type a
-  bullet character into the text.
+  a smaller line of text. When you do need bullets, PowerPoint's own bullet:
+  `ppt_set_bullet` `bullet_type` "unnumbered" with no `bullet_char` and no
+  `size`, `color` the accent's hex from `ppt_get_theme_colors` (it takes a
+  hex, not a theme name). Never "-", "–" or 「・」 as the bullet, and never
+  type a bullet character into the text.
 
 ## 8. Choosing a pattern
 
