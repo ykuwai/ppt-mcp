@@ -1205,6 +1205,11 @@ def _format_span(shape, tr, full_text, start, length, spec) -> tuple:
         if spaced:
             warnings.append(spaced)
 
+    if spec.get("font_size") is not None:
+        aligned = _align_baselines(tr)
+        if aligned:
+            warnings.append(aligned)
+
     unsupported = []
     if spec.get("highlight_color") is not None:
         warning = _apply_highlight(tr, spec["highlight_color"], start, length)
@@ -1221,6 +1226,24 @@ def _format_span(shape, tr, full_text, start, length, spec) -> tuple:
         "length": length,
     }
     return entry, warnings, unsupported
+
+
+def _align_baselines(tr):
+    """Stand characters of every size on one baseline (ppt_com.text's twin).
+
+    Japanese text's default alignment centres an enlarged span on its line,
+    so the span's foot sits above the text around it; checked on 16.114.
+    """
+    pf = tr.paragraph_format
+    try:
+        pf.baseline_alignment.set(k.text_baseline_align_baseline)
+        got = pf.baseline_alignment()
+    except CommandError as exc:
+        got = f"an error ({exc})"
+    from ppt_com.text import _baseline_warning, ppBaselineAlignBaseline
+
+    return _baseline_warning(
+        ppBaselineAlignBaseline if got == k.text_baseline_align_baseline else got)
 
 
 def _format_text_ranges_impl(slide_index, shape_name_or_index, base, ranges) -> dict:

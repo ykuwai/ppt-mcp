@@ -131,3 +131,69 @@ def test_com_spacing_that_does_not_take_is_reported():
     whole = SimpleNamespace(Font=_Font2(False))
     shape = SimpleNamespace(TextFrame2=SimpleNamespace(TextRange=whole))
     assert "char_spacing 3" in _apply_char_spacing(shape, 3)
+
+
+# ---------------------------------------------------------------------------
+# An enlarged span stands on the text's baseline. Japanese text's default
+# alignment centred a 32 pt digit in a 20 pt lead, so its foot sat above the
+# words around it (16.114, 2026-12-05).
+# ---------------------------------------------------------------------------
+class _Alignment:
+    def __init__(self, takes=True):
+        self.value, self.takes = None, takes
+
+    def __call__(self):
+        return self.value
+
+    def set(self, value):
+        if self.takes:
+            self.value = value
+
+
+@macos_only
+def test_the_mac_stands_an_enlarged_span_on_the_baseline():
+    from appscript import k
+
+    from ppt_mac.text import _align_baselines
+
+    tr = SimpleNamespace(paragraph_format=SimpleNamespace(baseline_alignment=_Alignment()))
+    assert _align_baselines(tr) is None
+    assert tr.paragraph_format.baseline_alignment() == k.text_baseline_align_baseline
+
+
+@macos_only
+def test_a_baseline_the_mac_does_not_keep_is_reported():
+    from ppt_mac.text import _align_baselines
+
+    tr = SimpleNamespace(paragraph_format=SimpleNamespace(baseline_alignment=_Alignment(False)))
+    assert "baseline" in _align_baselines(tr)
+
+
+class _ParagraphFormat2:
+    def __init__(self, takes):
+        self._value, self._takes = 5, takes
+
+    @property
+    def BaseLineAlignment(self):  # noqa: N802 - COM's name
+        return self._value
+
+    @BaseLineAlignment.setter
+    def BaseLineAlignment(self, value):  # noqa: N802 - COM's name
+        if self._takes:
+            self._value = value
+
+
+@windows_only
+def test_com_stands_an_enlarged_span_on_the_baseline():
+    from ppt_com.text import _align_baselines, ppBaselineAlignBaseline
+
+    tr = SimpleNamespace(ParagraphFormat=_ParagraphFormat2(True))
+    assert _align_baselines(tr) is None
+    assert tr.ParagraphFormat.BaseLineAlignment == ppBaselineAlignBaseline
+
+
+@windows_only
+def test_com_reports_a_baseline_that_does_not_take():
+    from ppt_com.text import _align_baselines
+
+    assert "baseline" in _align_baselines(SimpleNamespace(ParagraphFormat=_ParagraphFormat2(False)))

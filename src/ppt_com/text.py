@@ -44,6 +44,7 @@ from ppt_com.constants import (
     msoTextOrientationUpward, msoTextOrientationDownward,
     msoAnchorTop, msoAnchorMiddle, msoAnchorBottom,
     msoAnchorTopBaseline, msoAnchorBottomBaseLine,
+    ppBaselineAlignBaseline,
 )
 from ppt_com.shape_lookup import (
     PATH_SEPARATOR, resolve_shape as _get_shape, walk_group_children,
@@ -2008,11 +2009,38 @@ def _format_span(shape, tr, start, length, spec) -> dict:
         "start": target.Start,
         "length": target.Length,
     }
+    warnings = []
     if spec.get("char_spacing") is not None:
         warning = _apply_char_spacing(shape, spec["char_spacing"], start, length)
         if warning:
-            entry["warnings"] = [warning]
+            warnings.append(warning)
+    if spec.get("font_size") is not None:
+        warning = _align_baselines(tr)
+        if warning:
+            warnings.append(warning)
+    if warnings:
+        entry["warnings"] = warnings
     return entry
+
+
+def _baseline_warning(got) -> Optional[str]:
+    return None if got == ppBaselineAlignBaseline else (
+        "The text's paragraphs did not take baseline alignment (read back "
+        f"{got!r}), so an enlarged span may sit higher than the text around it. "
+        "Set Format > Paragraph > Text alignment to Baseline in PowerPoint.")
+
+
+def _align_baselines(tr) -> Optional[str]:
+    """Stand characters of every size on one baseline.
+
+    A span set larger than its line (a number in a lead sentence) is centred
+    on the line by Japanese text's default alignment, so its foot sits above
+    the text around it. Baseline alignment stands it on the same line.
+    Returns a warning when PowerPoint does not keep it.
+    """
+    pf = tr.ParagraphFormat
+    pf.BaseLineAlignment = ppBaselineAlignBaseline
+    return _baseline_warning(pf.BaseLineAlignment)
 
 
 def _text_frame_of(slide_index, shape_name_or_index):

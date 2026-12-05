@@ -870,6 +870,11 @@ msoAnchorTopBaseline    = 2
 msoAnchorMiddle         = 3
 msoAnchorBottom         = 4
 msoAnchorBottomBaseLine = 5
+
+# PpBaselineAlignment: where characters of different sizes in one line sit.
+# Japanese text defaults to its own alignment, which centres an enlarged
+# digit on the line instead of standing it on the baseline.
+ppBaselineAlignBaseline = 1
 msoVerticalAnchorMixed  = -2
 
 # ==============================================================================
