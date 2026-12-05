@@ -2104,7 +2104,7 @@ def _low_contrast(slide_index, shapes, background_hex, template=(), follows_back
             suggestion, source = ("#000000" if dark >= light else "#FFFFFF"), ""
         recolour = (f"make the text {suggestion}{source} (contrast "
                     f"{_contrast_ratio(suggestion, backdrop):.1f}:1): ppt_format_text "
-                    f"color='{suggestion}'")
+                    f"color='{_colour_argument(suggestion, theme_colors)}'")
         on = ""
         fix = f"{recolour[0].upper()}{recolour[1:]}. Or change what is behind it."
         runs = text.get("runs") or []
@@ -2230,6 +2230,17 @@ def _luminance(colour):
     return 0.2126 * red + 0.7152 * green + 0.0722 * blue
 
 
+def _colour_argument(colour, theme_colors):
+    """The ``color`` to pass for a suggested colour: the theme's name for it
+    when the theme has it, so the fix keeps the text following the theme, and
+    the hex value otherwise."""
+    for key in ("dark1", "dark2", "light1", "light2",
+                "accent1", "accent2", "accent3", "accent4", "accent5", "accent6"):
+        if ((theme_colors or {}).get(key) or "").upper() == colour.upper():
+            return key
+    return colour
+
+
 def _theme_text_colours(theme_colors, ratio, needed):
     """The theme's text colours that read on a backdrop, best first.
 
@@ -2341,7 +2352,8 @@ def _gradient_contrast(slide_index, shape, shapes, paint, painted_by, painter, t
         least = min(_contrast_ratio(suggestion, b) for b in everywhere)
         there = "there" if span else "anywhere on it"
         fix = (f"Make the text {suggestion}{source} (contrast {least:.1f}:1 or more {there}): "
-               f"ppt_format_text color='{suggestion}'. Or put it on a card of its own colour.")
+               f"ppt_format_text color='{_colour_argument(suggestion, theme_colors)}'. "
+               "Or put it on a card of its own colour.")
     else:
         fix = (f"No one colour reads on all of the gradient behind '{name}': put it on a card "
                "of its own colour, or move it where the gradient is all dark or all light.")

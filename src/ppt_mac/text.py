@@ -13,9 +13,10 @@ any other way answers -10006, so every font write here goes through
 
 **There is no ``run``.** ``text range`` has characters, words, sentences, lines
 and paragraphs, and nothing between a character and a paragraph. Runs are
-rebuilt by reading each character's formatting in one bulk event and grouping
-the neighbours that match. When PowerPoint refuses the bulk read the range is
-reported as uniformly formatted rather than having runs invented for it.
+rebuilt by reading each character's formatting (``character_fonts``) and
+grouping the neighbours that match. When PowerPoint answers for no character
+the range is reported as uniformly formatted rather than having runs invented
+for it.
 
 **There is no Find or Replace.** Both are done in Python over the text that
 comes back, and a replacement is written into just its own character range so
@@ -148,58 +149,99 @@ def _target_range(text_range, paragraph_index):
 # ---------------------------------------------------------------------------
 # Runs, rebuilt from characters
 # ---------------------------------------------------------------------------
+# The font properties read for each character, in the order the bulk read
+# asks for them and under the names the callers use.
+_CHARACTER_FONT = (
+    ("bold", k.bold),
+    ("italic", k.italic),
+    ("underline", k.underline),
+    ("font_name", k.font_name),
+    ("east_asian_name", k.east_asian_name),
+    ("font_size", k.font_size),
+    ("font_color", k.font_color),
+    ("font_color_theme_index", k.font_color_theme_index),
+)
+
+# How many characters are read one at a time before a range is described as a
+# whole instead. A character costs about a millisecond (16.114), so a slide's
+# worth of text is read in well under a second.
+CHARACTER_READ_LIMIT = 2000
+
+
+def character_fonts(text_range):
+    """Each character of a range with its font, as ``(char, {name: value})``.
+
+    Returns None when PowerPoint will not answer, never a guess.
+
+    The bulk read, ``font color of every character``, is tried first: where
+    PowerPoint answers it, it is one event per property for the whole range.
+    PowerPoint for Mac 16.114 does not. It answers ``content of every
+    character`` with the range's whole text as one string and each font
+    property with one value, and the value is not the range's: a colour that
+    differs reads back black, and a size that differs reads back as the first
+    character's. Taken as the answer, a lead with one pale word in it was
+    checked as all black and passed (2026-12-05). So each character is then
+    read by index, its whole font record in one event, which follows the
+    formatting exactly.
+    """
+    chars = text_range.characters
+    try:
+        texts = chars.content.get()
+        if isinstance(texts, list) and texts:
+            font = chars.font
+            columns = [getattr(font, name).get() for name, _code in _CHARACTER_FONT]
+            if all(isinstance(c, list) and len(c) == len(texts) for c in columns):
+                return [
+                    (char, {name: _clean(column[i])
+                            for (name, _code), column in zip(_CHARACTER_FONT, columns)})
+                    for i, char in enumerate(texts)
+                ]
+    except Exception:
+        logger.debug("Bulk character read refused", exc_info=True)
+
+    try:
+        total = count_of(text_range, k.character)
+        if not isinstance(total, int) or not 0 < total <= CHARACTER_READ_LIMIT:
+            return None
+        content = _text_of(text_range)
+        same_count = len(content) == total
+        result = []
+        for i in range(1, total + 1):
+            record = chars[i].font.properties()
+            if not isinstance(record, dict):
+                return None
+            char = content[i - 1] if same_count else _clean(chars[i].content()) or ""
+            result.append((char, {name: _clean(record.get(code))
+                                  for name, code in _CHARACTER_FONT}))
+        return result
+    except Exception:
+        logger.debug("Character by character read refused", exc_info=True)
+        return None
+
+
 def _character_runs(text_range):
     """Group a range's characters into runs of identical formatting.
 
-    Returns a list of run dicts, or None when PowerPoint will not answer the
-    bulk read. None means "no run detail available", not "one plain run", so
-    the caller decides how to degrade rather than having a guess handed to it.
-
-    Eight events cover the whole range no matter how long it is. The
-    alternative, one event per character per property, is what makes this worth
-    doing, because a 200 character shape would otherwise cost 1,600 round
-    trips.
+    Returns a list of run dicts, or None when PowerPoint will not answer for
+    its characters (``character_fonts``). None means "no run detail
+    available", not "one plain run", so the caller decides how to degrade
+    rather than having a guess handed to it.
     """
-    try:
-        chars = text_range.characters
-        texts = chars.content.get()
-        if not isinstance(texts, list) or not texts:
-            return None
-        font = chars.font
-        columns = [
-            font.bold.get(),
-            font.italic.get(),
-            font.underline.get(),
-            font.font_name.get(),
-            font.east_asian_name.get(),
-            font.font_size.get(),
-            font.font_color.get(),
-        ]
-    except Exception:
-        logger.debug("Bulk character read refused; runs unavailable",
-                     exc_info=True)
+    characters = character_fonts(text_range)
+    if not characters:
         return None
-
-    # A scalar instead of a list, or a short list, means PowerPoint answered
-    # something other than one value per character. Zipping that would quietly
-    # truncate the shape's text, so it is treated as no answer at all.
-    for column in columns:
-        if not isinstance(column, list) or len(column) != len(texts):
-            return None
-
-    bolds, italics, underlines, names, fareast, sizes, colors = columns
 
     runs = []
     position = 1
-    for i, char in enumerate(texts):
-        colour = colors[i]
+    for char, font in characters:
+        colour = font["font_color"]
         key = (
-            _clean(bolds[i]) is True,
-            _clean(italics[i]) is True,
-            _clean(underlines[i]) is True,
-            _clean(names[i]),
-            _clean(fareast[i]),
-            _clean(sizes[i]),
+            font["bold"] is True,
+            font["italic"] is True,
+            font["underline"] is True,
+            font["font_name"],
+            font["east_asian_name"],
+            font["font_size"],
             tuple(colour) if isinstance(colour, list) else None,
         )
         if runs and runs[-1]["_key"] == key:
@@ -229,9 +271,11 @@ def _character_runs(text_range):
 def _uniform_run(text_range):
     """Describe a range as one run, reading its formatting as a whole.
 
-    The honest fallback when per character detail is unavailable. A property
-    that differs across the range reads back as `missing value`, which arrives
-    here as None rather than as a value that was never true of the whole range.
+    The fallback when per character detail is unavailable. A property that
+    differs across the range does not always read back as `missing value`:
+    16.114 answers a mixed colour as black and a mixed size as the first
+    character's, so this is a description of the range, not proof that it is
+    uniform.
     """
     text = _text_of(text_range)
     font = text_range.font
@@ -1032,9 +1076,12 @@ def _get_text_impl(slide_index: int, shape_name_or_index, measure=False) -> dict
     if runs is None:
         runs = _uniform_run(tr)
         result["runs_note"] = (
-            "PowerPoint has no run element on macOS, and it refused the bulk "
-            "character read this shape's runs are rebuilt from, so the text is "
-            "reported as one run using the formatting of the range as a whole."
+            "PowerPoint has no run element on macOS, and it did not answer for "
+            "this shape's characters, which its runs are rebuilt from (or the "
+            f"text is longer than {CHARACTER_READ_LIMIT} characters), so the text "
+            "is reported as one run using the formatting of the range as a "
+            "whole. Where the formatting differs within it, PowerPoint for Mac "
+            "reads a colour as black and a size as the first character's."
         )
     result["runs"] = [dict(run, index=i) for i, run in enumerate(runs, start=1)]
 
