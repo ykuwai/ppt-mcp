@@ -142,14 +142,17 @@ cannot drift apart. Three layouts cover a deck:
             "vertical_anchor": "bottom", "margin_left": 0, "margin_right": 0,
             "margin_top": 0, "margin_bottom": 2},
   "slide_number": {"left": 852, "top": 508, "width": 72, "height": 20,
-                   "font_size": 12, "color": "dark2", "alignment": "right"},
+                   "font_size": 12, "color": "dark2", "alignment": "right",
+                   "margin_left": 0, "margin_right": 0, "margin_top": 0,
+                   "margin_bottom": 0},
   "lines": [{"begin_x": 36, "begin_y": 68, "end_x": 924, "end_y": 68,
              "color": "#A3D2F6", "weight": 2.25}],
   "background_color": "#F7F7F7"}}
 {"tool": "ppt_add_layout", "params": {"name": "タイトルとリード",
   "based_on": "タイトルと罫線",
   "lead": {"left": 36, "top": 84, "width": 888, "height": 64, "font_size": 20,
-           "bold": true, "color": "dark1", "margin_left": 0, "margin_right": 0,
+           "bold": true, "color": "dark1", "font_name": "Segoe UI",
+           "font_name_fareast": "BIZ UDPゴシック", "margin_left": 0, "margin_right": 0,
            "margin_top": 0, "margin_bottom": 0, "line_spacing_pt": 30}}}
 {"tool": "ppt_add_layout", "params": {"name": "タイトルとリード・強調",
   "based_on": "タイトルとリード",
@@ -163,7 +166,8 @@ lead goes on 「タイトルとリード」 and gets its lead with
 `ppt_set_placeholder_text` `placeholder_type` "body"; a page without one goes
 on 「タイトルと罫線」, because an empty lead placeholder is reported. The key
 pages take the 「強調」 layout (the page border below; or the quieter left
-band). Turn the numbers on once with `ppt_set_headers_footers`. The cover,
+band). A layout made with `based_on` is a copy: changing the frame later means
+rebuilding each layout with `replace` true, and the result names the copies. Turn the numbers on once with `ppt_set_headers_footers`. The cover,
 section dividers and photo pages keep their own layouts. On a Mac the tool
 needs the VBA add-in; when it refuses, and in an existing deck or template,
 whose own layouts stay, build the frame on the first content page as below

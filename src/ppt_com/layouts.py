@@ -311,6 +311,20 @@ def _clear_frame(custom_layout):
             shapes(i).Delete()
 
 
+def _other_framed_layouts(master, name):
+    """The other layouts that carry shapes this tool drew."""
+    layouts = master.CustomLayouts
+    found = []
+    for i in range(1, layouts.Count + 1):
+        layout = layouts(i)
+        if layout.Name == name:
+            continue
+        shapes = layout.Shapes
+        if any(shapes(j).Name.startswith(FRAME_PREFIX) for j in range(1, shapes.Count + 1)):
+            found.append(layout.Name)
+    return found
+
+
 def _next_frame_name(custom_layout, kind):
     taken = {custom_layout.Shapes(i).Name for i in range(1, custom_layout.Shapes.Count + 1)}
     n = 1
@@ -444,6 +458,13 @@ def _add_layout_impl(name, based_on, design_index, title, lead, slide_number,
     }
     if custom_layout.Name != name:
         warnings.append(f"name '{name}' reads back '{custom_layout.Name}'")
+    if not created:
+        others = _other_framed_layouts(master, custom_layout.Name)
+        if others:
+            warnings.append(
+                f"Layouts copied from this one with based_on are copies and keep "
+                f"what they had: {', '.join(others)}. Rebuild each with "
+                f"replace true and the same change if the whole deck should follow.")
     if warnings:
         result["warnings"] = warnings
     return result

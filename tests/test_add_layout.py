@@ -413,3 +413,12 @@ def test_without_vba_the_mac_refuses_and_names_the_way_round():
                                m.background_color, m.replace)
     assert "ppt_add_layout" in out["error"]
     assert any("ppt_duplicate_slide" in a for a in out["alternatives"])
+
+
+@windows_only
+def test_replace_names_the_copies_that_do_not_follow(pres):
+    _run(**FRAME)
+    _run(name="強調", based_on="タイトルと罫線", rectangles=[
+        {"left": 4, "top": 4, "width": 952, "height": 532, "line_color": "accent1"}])
+    result = _run(**{**FRAME, "replace": True})
+    assert any("強調" in w and "replace true" in w for w in result["warnings"])
