@@ -115,6 +115,19 @@ class TestArgumentsAreCheckedFirst:
                     None, None, "centre",
                 )
 
+    def test_a_cell_takes_its_margins(self):
+        from ppt_mac.tables import _set_table_cell_impl
+
+        with _fake_deck(["Table"], table=(2, 2)) as deck:
+            result = _set_table_cell_impl(
+                1, "Table", 1, 2, None,
+                None, None, None, None, None, None,
+                None, None, None, 20, 20, None, None,
+            )
+            frame = deck.cell(1, 2).shape.text_frame
+        assert (frame.margin_left(), frame.margin_right()) == (20, 20)
+        assert "warnings" not in result
+
     def test_a_bad_dash_style_never_moves_the_view(self):
         from ppt_mac.formatting import _set_line_impl
 

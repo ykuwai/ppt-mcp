@@ -3812,3 +3812,22 @@ def test_a_shape_rotation_is_checked_before_the_shape_exists():
     assert AddShapeInput(**base, rotation=90).rotation == 90
     with pytest.raises(ValidationError):
         AddShapeInput(**base, rotation=400)
+
+
+def test_a_table_cell_margin_is_checked_before_the_cell_is_touched():
+    from pydantic import ValidationError
+
+    from ppt_com.tables import SetTableCellInput
+
+    base = dict(slide_index=1, shape_name_or_index="Table", row=1, col=2)
+    assert SetTableCellInput(**base, margin_left=20).margin_left == 20
+    with pytest.raises(ValidationError):
+        SetTableCellInput(**base, margin_left=-1)
+
+
+def test_cell_margins_that_do_not_take_are_reported():
+    from ppt_com.tables import _margin_warnings
+
+    read = {"left": 20.0, "right": 7.2}.get
+    notes = _margin_warnings({"left": 20, "right": 20, "top": None, "bottom": None}, read)
+    assert notes == ["margin_right 20 was asked for and the cell reads back 7.2."]
