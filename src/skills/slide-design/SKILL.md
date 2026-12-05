@@ -1,6 +1,6 @@
 ---
 name: slide-design
-description: "How to make business slides that look made by a professional designer and not by an AI: a fixed page frame (short title, a lead sentence that carries the message, an object area that proves it), one accent colour on a pale grey page, white cards without borders or shadows, diagrams with short labels and the explanation outside, numbers and icons placed the way designers place them, Japanese wording and punctuation, and the habits that make slides look AI-made. Use whenever you create, redesign or review PowerPoint slides with the ppt-mcp tools. Patterns with coordinates are in the references; deck-storytelling covers the storyline."
+description: "How to make business slides that look made by a professional designer and not by an AI: a fixed page frame (short title, a lead sentence that carries the message, an object area that proves it), one accent colour, flat cards without borders or shadows on a pale grey or a white page, an existing deck's own look kept when adding to it, diagrams with short labels and the explanation outside, numbers and icons placed the way designers place them, Japanese wording and punctuation, and the habits that make slides look AI-made. Use whenever you create, redesign or review PowerPoint slides with the ppt-mcp tools. Patterns with coordinates are in the references; deck-storytelling covers the storyline."
 ---
 
 # Slide design
@@ -14,6 +14,38 @@ produces the AI look.
 Before the first shape, read [patterns](references/patterns.md) for the
 content pages, [pages](references/pages.md) for the cover, agenda, section
 and closing pages, and [data](references/data.md) for charts and tables.
+
+## Start from the deck you are in
+
+**Adding to or reworking an existing deck, or building on a template the
+user gave.** Its look wins. Read it before the first shape:
+`ppt_get_presentation_info` (fonts, accents), `ppt_get_theme_colors`,
+`ppt_list_placeholders` on a content page, and `ppt_get_slide_preview` of two
+or three of its pages. Then keep its background, its title position, size and
+decoration, its fonts and its colours: do not set the theme colours or the
+background, do not move the title placeholder, do not add the rule of
+section 2 if its pages have no such line. Place new objects inside the area
+its pages already use, starting at its title's left edge. Take from this skill
+what does not fight the deck: section 1, sections 5 to 7 (surfaces, arrows,
+objects, words), and the patterns with their coordinates moved into the
+deck's area. Cards take a colour that differs from its page: #F2F2F2 on a
+white page, white on a grey or coloured one. A lead sentence goes in only
+where the deck's pages already carry one or have room for it, in the deck's
+body font.
+
+**A new deck from nothing.** Use the frame of section 2 and choose the page
+tone once for the whole deck. Ask the user when you are planning the deck
+anyway; otherwise pick by use and say which you picked, so the user can
+switch:
+
+| Tone | Page | Cards, tiles, panels, callouts | Suits |
+|---|---|---|---|
+| Grey page | #F7F7F7 (`ppt_set_slide_background`) | white #FFFFFF | decks shown on screen with many cards and diagrams; looks soft and calm |
+| White page | white (leave the background as it is) | #F2F2F2 (`light2`) | decks that are printed, sent as PDF, or merged with other material; looks plain and familiar |
+
+Never mix the two in one deck. In this skill and its references, "white"
+for a card, tile, panel, row or callout means the card colour of this table,
+and "the page" means the page colour. White text stays white.
 
 ## 1. Never do these
 
@@ -55,8 +87,8 @@ work, so none of them may appear in yours, whatever the content.
 13. **Sentences inside diagram shapes.** A shape holds a label of 2 to 10
     characters; the explanation sits outside it.
 14. **Thin dark arrows.** Arrows are thicker and pale grey (section 5).
-15. **Emoji, clip art, medals, podiums, 3D, glow, pure black text, a pure
-    white page.**
+15. **Emoji, clip art, medals, podiums, 3D, glow, pure black text, white
+    cards on a white page.**
 16. **Abstract words in threes** (「効率化・最適化・高度化」). Write the concrete
     scene and the number.
 
@@ -96,8 +128,9 @@ Every content page has the same four bands, in the same place on every page.
   logo, if the user has one, goes top right: right edge 924, height at most
   28, centred on y 38. Leave it off pages where a photo or colour fills the
   page.
-- Background: `ppt_set_slide_background` with `color` "#F7F7F7" on every
-  slide (`slide_indices`).
+- Background: on the grey tone, `ppt_set_slide_background` with `color`
+  "#F7F7F7" on every slide (`slide_indices`); on the white tone, nothing
+  (section "Start from the deck you are in").
 
 One other frame is allowed, for the whole deck instead of the rule: a band
 `ppt_add_shape` rectangle 0, 0, 960, 64 filled `accent1`, no line, with the
@@ -149,8 +182,8 @@ brand colour (default "#1585DC"), `accent2` "#C00000".
 
 | Use | Colour |
 |---|---|
-| Page | #F7F7F7 |
-| Card, tile, panel | white (#FFFFFF); on a white page, #F2F2F2 |
+| Page | #F7F7F7 (grey tone) or white (white tone); an existing deck keeps its own |
+| Card, tile, panel, callout | white on the grey tone, #F2F2F2 on the white tone |
 | Text | `dark1` #404040 |
 | Secondary text, the side you are not recommending | `dark2` #7F7F7F |
 | What is compared against: other companies, last year, the old way | #D9D9D9 fill, #A6A6A6 or #7F7F7F text |
@@ -163,17 +196,19 @@ brand colour (default "#1585DC"), `accent2` "#C00000".
   in focus. Everything else is grey.
 - Accent text must reach 3:1 on its background and only at 18 pt bold or
   larger; `ppt_check_layout` reports `low_contrast`. The default blue passes on
-  white, on #F7F7F7 and on its own 10 % tint.
+  white, on #F7F7F7, on #F2F2F2 and on its own 10 % tint.
 - Shades of the accent show order (a pyramid, a funnel), darkest where the
   focus is. They are not a way to give each item its own colour.
 
 ## 5. Surfaces and lines
 
-- Cards: `ppt_add_shape` "rectangle", `fill_color` "#FFFFFF",
-  `line_visible` false. No `corner_radius`, no shadow.
+- Cards: `ppt_add_shape` "rectangle", `fill_color` the card colour
+  ("#FFFFFF" on the grey tone, "light2" on the white tone), `line_visible`
+  false. No `corner_radius`, no shadow, no outline to make a white card show
+  on a white page: change its fill instead.
 - Pills: "rounded_rectangle" with `corner_radius` 1, `accent1` fill, white
   bold text, no line. Height 28 to 36.
-- Callouts: a white rectangle and a white "triangle" 20 × 12 touching its edge
+- Callouts: a rectangle and a "triangle" 20 × 12 in the card colour, touching its edge
   and pointing at what it explains, both without a line. The callout explains
   one shape; it is never a full-width box with a wide wedge.
 - Arrows are thick and pale, never thin and dark: a thin dark arrow is visual

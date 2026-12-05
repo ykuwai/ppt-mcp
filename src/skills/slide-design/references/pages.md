@@ -4,7 +4,11 @@ The cover, the agenda, section dividers, the closing page and the company
 pages. They use the same colours and fonts as the content pages; the cover,
 dividers and photo pages may leave out the title rule.
 
-Coordinates are `left, top, width, height` in points on 960 × 540.
+Coordinates are `left, top, width, height` in points on 960 × 540. A
+"white" panel or tag means the deck's card colour: white on the grey tone,
+#F2F2F2 on the white tone (skill, "Start from the deck you are in"). In an
+existing deck, its own cover, agenda and divider pages win; copy one
+(`ppt_duplicate_slide`) rather than building these.
 
 ## Cover
 
@@ -22,7 +26,7 @@ things at most: the title, who it is for, who it is from, the date, and
 
 - The title says what the document is: 「物流拠点集約のご提案」, 「2026年度
   営業体制の見直し」. Not a slogan.
-- Page #F7F7F7 or white. No rule, no slide number.
+- The page in the deck's tone (#F7F7F7 or white). No rule, no slide number.
 - With no photo and no brand colour block, leave the right side empty rather
   than filling it with shapes.
 
@@ -68,7 +72,7 @@ The page asks for what the audience should do. Never only
 | Rows | up to four, pitch 64, from 184 | per row: what (36, w 520, 18 bold `dark1`), who (580, w 160, 16 `dark1`), by when (764, w 160, 16 `dark1`); hairline 0.75 pt #D9D9D9 under each |
 | Header of the rows | 36, 168 − 4, at 14 `dark2` | 「内容」「担当」「期限」 in the three column positions |
 
-Contact details, if the user wants them, go in a white panel at
+Contact details, if the user wants them, go in a panel in the card colour at
 36, 432, 888, 56 with 16 `dark1` text.
 
 ## Company profile

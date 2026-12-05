@@ -17,7 +17,10 @@ Find out, or state what you assume:
 - Whether it is presented live or sent as a file. A file is read without
   you, so its lead sentences must carry the whole argument.
 - How long, or how many pages.
-- The template, the brand colour, the logo, and what must not appear.
+- The template, the brand colour, the logo, and what must not appear. For
+  an existing deck or a template, its look stays. For a new deck without
+  one, the page tone: a pale grey page with white cards, or a white page
+  with light grey cards (slide-design, "Start from the deck you are in").
 
 Write the goal as one sentence: 「経営会議で、物流拠点の集約（B案）の承認を
 得る。」
@@ -113,8 +116,9 @@ The pattern names come from the slide-design skill. Check the outline:
 ## 6. Building
 
 1. Create or open the deck and save it at once.
-2. Set the theme colours, the fonts and the page background (slide-design,
-   sections 2 to 4).
+2. A new deck: set the theme colours, the fonts and the page tone
+   (slide-design, sections 2 to 4). An existing deck or a template: read its
+   look instead and keep it.
 3. Add all pages with their layouts in one `ppt_run_steps` call
    (`ppt_add_slide` with `count`, or one call per page), and put every title
    in its title placeholder. Run `ppt_get_all_text`: the titles are the

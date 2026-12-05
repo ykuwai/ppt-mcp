@@ -3,7 +3,12 @@
 Every pattern sits in the page frame of the skill: title at 36, 12, 760, 52,
 full-width rule at y 68, lead sentence at 36, 84, 888, 64, object area from
 y 168 to 500 and x 36 to 924. Coordinates are `left, top, width, height` in
-points. Without a lead sentence, move every shape up by 72.
+points. Without a lead sentence, move every shape up by 72. In an existing
+deck, move the pattern into the area its pages use instead.
+
+"White" for a card, tile, panel, row, tag, callout or pointer means the
+deck's card colour: white on the grey tone, #F2F2F2 (`light2`) on the white
+tone. White text stays white.
 
 Text that is written into a shape (`ppt_add_shape` `text`) is placed with
 `ppt_set_textframe`: `vertical_anchor` "top", "middle" or "bottom", and the
@@ -176,10 +181,11 @@ it as in the data reference ("Tables"); here only the layout.
   equal.
 - Header row 48 tall: competitors' headers #A6A6A6, our column's header
   `accent1`, white bold 18.
-- Criteria column #F2F2F2 with 16 bold `dark1`; other cells white.
+- Criteria column with 16 bold `dark1`; fills of the criteria and value cells
+  as in the data reference ("Style"), by the deck's tone.
 - Our column's cells 16 bold `accent1`. Marks: ◎ ○ △ ×, centred, 20 pt,
   with a short word under them where needed.
-- White borders of 3 pt between all cells, so the table reads as tiles
+- Borders of 3 pt in the page colour between all cells, so the table reads as tiles
   without grid lines.
 - At most six criteria and four options.
 
@@ -189,8 +195,9 @@ For terms, conditions, specifications, company facts.
 
 - Table at 132, 176, width 696 (centred), rows 52 to 56 tall, at most six.
 - Label column 200: `accent1` fill, 16 bold white, centred.
-- Value column: white fill, 16 `dark1`, left, `margin_left` 20.
-- White borders of 3 pt between rows.
+- Value column: the value fill of the data reference ("Style"), 16 `dark1`,
+  left, `margin_left` 20.
+- Borders of 3 pt in the page colour between rows.
 - Values are short phrases; an aside goes in （ ）.
 
 ## 12. Text page

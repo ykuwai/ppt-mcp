@@ -23,7 +23,7 @@ No 3D, no radar, no pie with more than four slices.
 |---|---|---|
 | Chart | 36, 168, 584, 332 | `ppt_add_chart`, then `ppt_set_chart_data` |
 | Chart heading (optional) | 36, 168, 584, 28 | text box, margins 0, 16 bold `dark1`, centred over the chart; the chart then starts at 200 |
-| Side panel | 644, 168, 280, 332 | rectangle, white, no line |
+| Side panel | 644, 168, 280, 332 | rectangle, the card colour, no line |
 | Side label | 668, 200, 232, 28 | text box, margins 0, 16 bold `dark2` (「2025年度の死亡者数」) |
 | Side number | 668, 232, 232, 72 | text box, margins 0, 48 bold `accent1`, unit at 24 with `ppt_format_text_range` |
 | Side text | 668, 316, 232, 160 | text box, margins 0, 16 `dark1`, two to four lines |
@@ -73,17 +73,21 @@ comparisons on fixed criteria. At most six rows and five columns on a page.
 3. `ppt_set_table_cell` per cell for fills and type: header cells and label
    cells first, then the column or row in focus.
 4. `ppt_set_table_borders` over the whole table: `sides` ["top", "bottom",
-   "left", "right"], `color` "#F7F7F7" (the page) and `weight` 3. The cells then
-   read as tiles with gaps between them, and there are no grid lines.
+   "left", "right"], `color` the page colour ("#F7F7F7" on the grey tone,
+   "#FFFFFF" on the white tone, the deck's own background otherwise) and
+   `weight` 3. The cells then read as tiles with gaps between them, and there
+   are no grid lines.
 
 ### Style
 
-| Cell | Fill | Text |
-|---|---|---|
-| Header row | #A6A6A6; the column in focus `accent1` | 16 bold white, centred |
-| Label column | #F2F2F2 | 16 bold `dark1`, left |
-| Values | white | 16 `dark1`; numbers right-aligned, short text centred, sentences left |
-| The column or row in focus | white | bold, `accent1` |
+| Cell | Fill (grey tone) | Fill (white tone) | Text |
+|---|---|---|---|
+| Header row | #A6A6A6; the column in focus `accent1` | the same | 16 bold white, centred |
+| Label column | #F2F2F2 | #E6E6E6 | 16 bold `dark1`, left |
+| Values | white | #F2F2F2 | 16 `dark1`; numbers right-aligned, short text centred, sentences left |
+| The column or row in focus | white | #F2F2F2 | bold, `accent1` |
+
+The value cells always differ from the page, so the gaps between them show.
 
 - Merge cells that hold the same value (`ppt_merge_table_cells`); leave a
   cell empty rather than writing 「なし」 in every row.
