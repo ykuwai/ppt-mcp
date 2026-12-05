@@ -195,7 +195,7 @@ tall as its content needs and is centred vertically in the object area.
 
 | Role | Size | Weight, colour |
 |---|---|---|
-| Title | 28 | bold, `dark1` |
+| Title | 28 | bold, `accent1` (`dark1` in a sober internal deck; white on a title band) |
 | Lead sentence | 20 | bold, `dark1` |
 | Heading in a card or row | 18 to 20 | bold, `dark1`, or `accent1` for parallel headings |
 | Label in a shape | 16 to 18 | bold |
@@ -219,9 +219,10 @@ tall as its content needs and is centred vertically in the object area.
   Never right-align a sentence or a heading, in Japanese or English: the
   ragged left edge is hard to read. To set text beside a picture or a
   diagram, put the picture on the left or on top and the text on its right,
-  left-aligned. The one exception is a column of dates or years standing
-  against a vertical line (a history, a vertical schedule): those are
-  right-aligned towards the line.
+  left-aligned. Short items that end at a fixed edge are not sentences and
+  may be right-aligned: dates or years standing against a vertical line (a
+  history, a vertical schedule), the slide number, the sender's name in a
+  top corner, numbers in a table column.
 - A line ends on a phrase boundary. No last line of one to three characters
   (`ppt_check_typography`).
 - A one-line text box in the patterns is as tall as its line (28 for 18 pt,

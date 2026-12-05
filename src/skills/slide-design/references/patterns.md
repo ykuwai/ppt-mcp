@@ -98,7 +98,9 @@ grid only when the items really weigh the same; otherwise give it an order:
   six or seven, put the rest in a line of text under the grid or drop them.
 - **Beside the product.** A screen of the service (a picture the user gave,
   or a generated mock without real brand names) on the left, 36, 168, 300,
-  332, `crop_fit` "shape"; the items to its right in two columns of three,
+  332, `crop_fit` "shape" (a cut-out keeps its own proportions instead, no
+  crop, and its visible edge goes on 36: a transparent margin in the image
+  moves its box left of that); the items to its right in two columns of three,
   372 / 264 and 660 / 264, each a 20 bold heading and one line of 16, tops
   176, 288, 400, all left-aligned. Never items on both sides of a centred
   picture: the left ones would have to be right-aligned.
@@ -181,7 +183,7 @@ or all bulleted words.
 
 **Chevron steps.** The steps themselves are arrows. For n steps, chevrons
 of width (888 + 16·(n − 1)) / n overlapping 16, at top 184, height 64: the
-first a "pentagon" (flat back), the others "chevron". The step in focus
+first a "home_plate" (flat back, pointed front), the others "chevron". The step in focus
 `accent1` with white 18 bold text, the others #E8F4FD with `accent1` text.
 Under each, its explanation at 16 `dark1`, left-aligned, from top 272.
 
@@ -194,7 +196,7 @@ Three columns at x = 36, 340, 644, width 280.
 
 | Element | Box | Style |
 |---|---|---|
-| Phase band | x, 176, 280, 44 | "pentagon" (points right), `accent1` for the current phase and #8C8C8C for the others, no line; 18 bold white, centred; the last phase a rectangle |
+| Phase band | x, 176, 280, 44 | "home_plate" (points right), `accent1` for the current phase and #8C8C8C for the others, no line; 18 bold white, centred; the last phase a rectangle |
 | Period | x, 228, 280, 24 | text box, margins 0, 14 `dark2`, centred (「1〜2週目」) |
 | Panel | x, 260, 280, 232 | rectangle, white, no line |
 | Content | panel text, `margin_left` 20, `margin_right` 20, `margin_top` 20, top | headings 16 bold `dark1`, each followed by a 14 pt line in `dark1`; three items at most |

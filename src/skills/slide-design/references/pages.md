@@ -239,7 +239,7 @@ Choose by the content:
 |---|---|
 | 3 or 4 sections, six pages in all at most | Grouped |
 | 3 sections, eight pages in all at most | Timeline |
-| 3 to 5 sections, read as one movement (a course, a project, a talk) | Band flow (patterns.md), the section names over the circles, their pages under them |
+| 3 to 5 sections, read as one movement (a course, a project, a talk) | Band flow (patterns.md), the section names over the circles, their pages under them; with no lead on the agenda, the block centred in 96 → 500 |
 | More pages than that | Numbered rows of the sections alone |
 | 4 to 6 sections, no pages under them | Numbered rows |
 | A talk or webinar with 3 or 4 sections | Circles |
@@ -472,7 +472,8 @@ answers it.
   Write it the way a profile is written: noun-ending lines and 「〜を経て」
   「〜在学中に〜」, not a story in です/ます (「創業のきっかけは〜です」). A greeting
   (代表あいさつ) is a separate short message of two or three sentences in
-  the person's own voice; the two styles may sit on one page.
+  the person's own voice; the two styles may sit on one page: the greeting
+  under the career after a hairline, 368 → 924, 16 `dark1`, no heading.
 - Two to four people: one column each from the grid; photo at the top of the
   column (height equal to its width × 0.75), name 20 bold, role 14 `dark2`,
   two lines of career at 14.

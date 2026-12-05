@@ -33,7 +33,8 @@ Without a side panel the chart takes 36, 168, 888, 332.
 
 ### Make it quiet
 
-1. `ppt_format_chart` with `has_legend` false and no `title`. Name the series
+1. `ppt_format_chart` with `has_legend` false and `has_title` false: a chart
+   of one series otherwise shows its series name above it. Name the series
    in the chart heading, the side text or the lead instead.
 2. Colour every series #D9D9D9 with `ppt_set_chart_series` `color`, then the
    one series the lead is about in the accent (a hex value: read it from
@@ -67,7 +68,7 @@ preview.
 A pie answers one question: how big is this part of the whole. Write on it;
 never make the reader match colours to a legend.
 
-1. `ppt_format_chart` `has_legend` false, no title.
+1. `ppt_format_chart` `has_legend` false, `has_title` false.
 2. One call to `ppt_set_chart_series`: `point_colors` with the part in focus
    in the accent and every other part #BFBFBF (one grey: the parts that are
    not the point do not need telling apart), `point_line_color` "#FFFFFF"
@@ -78,12 +79,15 @@ never make the reader match colours to a legend.
 Then label by how many parts there are:
 
 - **Two or three parts**: the name and the share inside each slice, large.
+  PowerPoint wraps a label at about a fifth of the chart's width, so a name
+  inside must be four characters or fewer (「手作業」「アプリ」); longer names go
+  outside as for four to six parts.
   `show_data_labels` true, `data_label_contents` ["category_name",
   "percentage"], `data_label_position` "center", `data_label_color`
   "#FFFFFF", `data_label_bold` true, `data_label_font_size` 24. On the grey
   slices the white is soft on purpose: the accent slice is the one to read.
 - **Four to six parts**: the share inside (`data_label_contents`
-  ["percentage"], "inside_end", white, bold, 20), the names outside with
+  ["percentage"], "center", white, bold, 20), the names outside with
   leader lines drawn as shapes, because PowerPoint draws its own leader
   lines only now and then. Measure the pie's centre (cx, cy) and radius R
   once on the preview (`pixels_per_point`). For a slice whose middle is at
@@ -93,7 +97,12 @@ Then label by how many parts there are:
   `dark1`; the name standing on the level part of the line, 4 above it,
   left-aligned from its left end (the outer end on the left side, the elbow
   on the right). The name of the part in focus 24 bold `accent1`, the others
-  16 `dark1`; widen the level part to fit the name.
+  16 `dark1`; widen the level part to fit the name, and keep the name 4 pt
+  clear of the elbow.
+- A slice under 15 % cannot hold a 20 pt share: fold it into 「その他」, or
+  write its share after its name outside. Order the parts so no slice's
+  middle falls near 12 or 6 o'clock, where a leader would run off the top
+  or bottom of the object area.
 - Beside the pie, a callout or the side panel says what the slice means
   (「営業担当が買い手に与える影響はほとんどない」), not the number again.
 
