@@ -170,7 +170,7 @@ For a deck of more than ten pages. Up to six items.
 
 ## Section divider
 
-Two ways; use one for the whole deck.
+Three ways; use one for the whole deck.
 
 **The agenda again.** Duplicate the agenda (`ppt_duplicate_slide`) and grey
 out every item but the current one: their numbers #D9D9D9, their text
@@ -198,7 +198,8 @@ layout:
 | Sections | rectangles 180 × 32 at y 468, x 36, 272, 508, 744 | white line 1.5 pt, no fill, 14 bold white, centred; the current one filled white with its text in `accent1` |
 | Joins | `ppt_add_line` between the rectangles at y 484 | white, 1.5 pt (`ppt_set_line`) |
 
-Up to five sections; with five, the rectangles are 152 wide at a pitch of 184.
+Three to five sections. With three, the rectangles are 240 wide at x 36, 360, 684, so
+the last one sits on the band; with five, 152 wide at a pitch of 184.
 
 ## Closing page
 

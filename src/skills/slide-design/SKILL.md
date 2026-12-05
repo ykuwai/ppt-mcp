@@ -199,6 +199,9 @@ tall as its content needs and is centred vertically in the object area.
 - Body text is left-aligned in a column; short labels in a shape are centred.
 - A line ends on a phrase boundary. No last line of one to three characters
   (`ppt_check_typography`).
+- A one-line text box in the patterns is as tall as its line (28 for 18 pt,
+  20 for 12 pt). Give it margins 0 on all four sides (`ppt_set_textframe`),
+  or its default 3.6 pt top and bottom margins make it overflow.
 
 ## 4. Colour
 

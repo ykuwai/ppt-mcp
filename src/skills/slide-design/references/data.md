@@ -47,8 +47,9 @@ Without a side panel the chart takes 36, 168, 888, 332.
 
 To make one bar of a single series stand out, split it into two series over
 the same categories, the focus value in one and the others in the other,
-each with zeros where it has no value, and use "column_stacked": the focus
-series in the accent, the other in #D9D9D9.
+each with `null` where it has no value (`ppt_set_chart_data` `values`; a
+zero would print a "0" label on every other bar), and use
+"column_stacked": the focus series in the accent, the other in #D9D9D9.
 
 ### Draw the point onto it
 
