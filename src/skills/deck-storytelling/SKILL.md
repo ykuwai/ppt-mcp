@@ -82,6 +82,9 @@ following from the one before. If one does not, rewrite it or move the page.
 
 ## 4. Words
 
+For Japanese decks, the slide-design skill's japanese reference has the
+rules for sentences and punctuation; these are the ones that shape a page.
+
 - Concrete scenes and numbers, not abstract nouns: 「月末の請求処理に3日
   かかっています。」, not 「業務の効率化が課題です。」
 - Finish every sentence. No fragments that stop before the verb, no teasers

@@ -152,13 +152,15 @@ For the old way against the new, a problem against its solution.
 | Left band | 36, 168, 400, 44 | rectangle, #8C8C8C, no line; 18 bold white (「これまで」) |
 | Right panel | 524, 168, 400, 332 | rectangle, white, no line |
 | Right band | 524, 168, 400, 44 | rectangle, `accent1`, no line; 18 bold white (「導入後」) |
-| Arrow | 460, 320, 40, 28 | "triangle", rotation 90, #D9D9D9, no line |
-| Items | panel text below the band: 36+24, 228, 352, 256 and 524+24, 228, 352, 256 | text boxes, margins 0; per item a 16 bold heading and a 14 pt line; left in `dark2`, right in `dark1` |
+| Arrow | 466, 320, 28, 40 | "triangle", `rotation` 90, #D9D9D9, no line |
+| Item i (from 0, up to three) | one text box per side: 60, 228 + i·88, 352, 80 and 548, 228 + i·88, 352, 80 | margins 0, `auto_size` "none", top. First paragraph the heading, 20 bold `dark1`; second paragraph one line, 16 `dark1`, `space_before` 4 |
+| The number in each line | its span, with `ppt_format_text_range` | 28 bold, the unit at 16: on the left `accent2` when it is the problem (the 20 minutes, the 5 days), #8C8C8C when it is only the old value; on the right `accent1` |
 
-Both sides list the same items in the same order, so each row reads across.
-Put the difference in numbers where you have them (「3日」 against 「半日」).
-Keep the digits at the line's size here: enlarged digits make some lines
-taller than others and the rows stop reading across.
+Both sides name the same items in the same rows, so each row reads across
+and the eye goes from one number to the other. One box per item keeps the
+rows level however the numbers are sized. Write the line so the number is
+in it (「1件に20分かかります。」 against 「1件5分で済みます。」); an item with
+no number gets none, rather than a number made up for symmetry.
 
 ## 9. Matrix
 

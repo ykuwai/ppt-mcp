@@ -13,7 +13,8 @@ produces the AI look.
 
 Before the first shape, read [patterns](references/patterns.md) for the
 content pages, [pages](references/pages.md) for the cover, agenda, section
-and closing pages, and [data](references/data.md) for charts and tables.
+and closing pages, and [data](references/data.md) for charts and tables. For Japanese text,
+also read [japanese](references/japanese.md).
 
 ## Start from the deck you are in
 
@@ -97,7 +98,7 @@ Every content page has the same four bands, in the same place on every page.
 | Band | Box (pt, on 960 × 540) | Content |
 |---|---|---|
 | Title | 36, 12, 760, 52 | A topic of 2 to 15 characters: 「導入の流れ」「料金プラン」「営業組織の課題」. 28 pt bold, `dark1`, sitting on the rule |
-| Rule | line 36,68 → 924,68 | 3 pt, the accent at 40 % (#A1CEF1 for the default blue), full width |
+| Rule | line 36,68 → 924,68 | 2.25 pt, the accent at 40 % (#A1CEF1 for the default blue), full width |
 | Lead sentence | 36, 84, 888, 64 | The page's one message, 1 or 2 lines. 20 pt bold, `dark1` |
 | Object area | 36, 168 → 924, 500 | The evidence: diagram, cards, chart, table, photo |
 
@@ -110,7 +111,7 @@ Every content page has the same four bands, in the same place on every page.
   template's Japanese font (游ゴシック Light) even after
   `ppt_set_default_fonts`.
 - The rule is thick and pale, not thin and dark: `ppt_add_line`, then
-  `ppt_set_line` with `color` "#A1CEF1" and `weight` 3. With another accent,
+  `ppt_set_line` with `color` "#A1CEF1" and `weight` 2.25. With another accent,
   mix it 40 % into white.
 - The lead sentence is a text box with `margin_left` and `margin_right` 0, so
   its words line up with the title's. Left-align it. Centre it only when
@@ -131,8 +132,8 @@ Every content page has the same four bands, in the same place on every page.
   logo, if the user has one, goes top right: right edge 924, height at most
   28, centred on y 38. Leave it off pages where a photo or colour fills the
   page.
-- Background: on the grey tone, `ppt_set_slide_background` with `color`
-  "#F7F7F7" on every slide (`slide_indices`); on the white tone, nothing
+- Background: on the grey tone, `ppt_set_slide_background` with
+  `fill_type` "solid" and `color` "#F7F7F7" on every slide (`slide_indices`); on the white tone, nothing
   (section "Start from the deck you are in").
 
 One other frame is allowed, for the whole deck instead of the rule: a band
@@ -165,6 +166,7 @@ tall as its content needs and is centred vertically in the object area.
 | Label in a shape | 16 to 18 | bold |
 | Body text | 16 | regular, `dark1` |
 | Note in a callout or beside a diagram | 14 | bold or regular, `dark1` |
+| Note beside a value: its unit, a condition (「（単位：時間）」「税抜」) | 12 to 14 | regular, `dark2` |
 | Source, footnote | 12 | regular, `dark2` |
 | Featured number | 40 to 72 | bold; its unit at half the size |
 
@@ -201,6 +203,12 @@ brand colour (default "#1585DC"), `accent2` "#C00000".
 - Accent text must reach 3:1 on its background and only at 18 pt bold or
   larger; `ppt_check_layout` reports `low_contrast`. The default blue passes on
   white, on #F7F7F7, on #F2F2F2 and on its own 10 % tint.
+- Red for the problem, the accent for the answer. `accent2` may colour the
+  numbers of the side that hurts (the old cost, the delay) and `accent1` the
+  improvement; business readers in Japan and the West read it that way. It
+  is not universal (red means a rise in East Asian share prices), so the
+  page must also say which side is which, in a band or a label, and red
+  against green never carries the meaning alone.
 - Shades of the accent show order (a pyramid, a funnel), darkest where the
   focus is. They are not a way to give each item its own colour.
 
@@ -222,7 +230,7 @@ brand colour (default "#1585DC"), `accent2` "#C00000".
   or not in line: `ppt_add_connector` "straight", then `ppt_format_connector`
   with `color` "#D9D9D9", `weight` 4 to 6, `end_arrow` "triangle". The
   accent colour is for the shapes, not for the arrows between them.
-- Lines are full width or join two things, and pale: the frame rule 3 pt at
+- Lines are full width or join two things, and pale: the frame rule 2.25 pt at
   40 % accent, hairlines between rows 0.75 pt #D9D9D9.
 
 ## 6. Objects
@@ -269,7 +277,9 @@ border, a shadow, a bigger box or an extra colour.
   full sentence ending in 「。」 that says what the page proves.
 - Write concrete scenes and numbers: 「月末の請求処理に3日かかっています。」,
   not 「業務効率に課題があります。」.
-- Finish every sentence. No fragments, no 体言止め teasers.
+- Finish every sentence. No fragments, no 体言止め teasers. Japanese text
+  follows the [japanese](references/japanese.md) reference: て before 「、」,
+  subject and predicate that match, 「・」 for parallel words.
 - Parallel words: 「・」. Ranges: 「〜」. Asides: （ ）. Notes: 「※」. Two-part
   titles: 「比較 ｜ プラン別」 with spaces around 「｜」.
 - Label and content are separated by layout, never by a colon:
@@ -292,6 +302,7 @@ with coordinates.
 | Sizes to compare (market, share) | Size circles |
 | Steps in order | Flow |
 | Steps with more text, or phases | Phase columns |
+| Steps with dates, what happens next | Schedule: flow or table (pages reference) |
 | Old vs new, problem vs solution | Before and after |
 | Items on two axes | Matrix |
 | Options against criteria | Comparison table |

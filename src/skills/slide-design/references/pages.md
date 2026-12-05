@@ -65,15 +65,12 @@ out every item but the current one: their numbers #D9D9D9, their text
 The page asks for what the audience should do. Never only
 「ご清聴ありがとうございました」.
 
-| Element | Box | Style |
-|---|---|---|
-| Title | the frame's title | 「今後の進め方」 or 「ご検討のお願い」 |
-| Lead | the frame's lead | the ask in a sentence with a date: 「12月20日までに、B案で進めるかご判断をお願いします。」 |
-| Header of the rows | 168, height 20, at 14 bold `dark2` | 「内容」「担当」「期限」 at x 36, 580 and 764 |
-| Rows | up to four, pitch 56, from 196, height 40, `vertical_anchor` "middle" | per row: what (36, w 520, 18 bold `dark1`), who (580, w 160, 16 `dark1`), by when (764, w 160, 16 `dark1`); hairline 0.75 pt #D9D9D9 at the row's top + 48, 36 → 924 |
-
-Contact details, if the user wants them, go in a panel in the card colour at
-36, 436, 888, 56 with 16 `dark1` text.
+- Title 「今後の進め方」 or 「ご検討のお願い」; the lead is the ask in a
+  sentence with a date: 「12月20日までに、B案で進めるかご判断をお願いします。」
+- The steps that follow the yes go in a schedule (below): the flow for up to
+  six steps, the table when each step needs who, when and what.
+- Contact details, if the user wants them, go on the cover's sender line or a
+  page of their own, not squeezed under the schedule.
 
 ## Company profile
 
@@ -89,7 +86,43 @@ Contact details, if the user wants them, go in a panel in the card colour at
 
 ## Schedule
 
-For a plan over weeks or months.
+Two forms; choose by the content.
+
+### Flow
+
+For up to six steps in order, each with a date or a period: the start of a
+service, what happens after the contract. Rows centred on c = 192 + i·56
+(i from 0).
+
+| Element | Box | Style |
+|---|---|---|
+| Date | 36, c − 14, 168, 28 | text box, margins 0, 16 bold `accent1`, right-aligned, middle (「12月18日」「1〜2週目」) |
+| Line | `ppt_add_line` 228, first c → 228, last c + 16 | `ppt_set_line` `accent1`, weight 2.25 |
+| Arrowhead | 221, last c + 16, 14, 10 | "triangle", `rotation` 180, `accent1`, no line |
+| Dot | 222, c − 6, 12, 12 | "oval", `accent1`, no line |
+| Step | 252, c − 16, 520, 32 | text box, margins 0, `auto_size` "none", middle, 18 bold `dark1`; an aside in （ ） after it at 14 `dark2` with `ppt_format_text_range` |
+| Who (optional) | 796, c − 14, 128, 28 | "rounded_rectangle", `corner_radius` 1, no line, 14 bold white: `accent1` for the audience's steps (「御社」), #8C8C8C for yours (「当社」) |
+
+A period that covers several steps (「2〜3週間」) can replace their dates: a
+"rounded_rectangle" with `corner_radius` 1 in `accent1` at x 172, width 32,
+from the first step's c − 16 to the last one's c + 16, its text white 16
+bold with `ppt_set_textframe` `orientation` "vertical".
+
+### Table
+
+For more steps, or when each needs a phase, a date, who and what. Build it as
+in the data reference ("Tables"), at 36, 168, width 888, rows 40 to 44:
+
+- Columns: phase 176 (`accent1`, 16 bold white, centred; merge it over the
+  rows of one phase with `ppt_merge_table_cells`), date 136, who 104 (both
+  16 bold `dark1`, centred), what the rest (16 `dark1`, left).
+- Date, who and what take the value fill; borders in the page colour.
+- At most eight rows. More than that is two pages, or a flow of the phases
+  with the detail in the notes.
+
+### Gantt chart
+
+For a plan over weeks or months, where the overlap of the work matters.
 
 | Element | Box | Style |
 |---|---|---|
