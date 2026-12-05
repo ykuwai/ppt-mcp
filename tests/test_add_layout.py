@@ -86,6 +86,8 @@ class _Paragraph:
     def __init__(self):
         self.Alignment = 1
         self.Bullet = _Bullet()
+        self.LineRuleWithin = -1
+        self.SpaceWithin = 0.9
 
 
 class _Range:
@@ -348,13 +350,15 @@ class TestCom:
     def test_a_lead_placeholder_has_no_bullet_and_no_indent(self, pres):
         result = _run(name="タイトルとリード", lead={
             "left": 36, "top": 84, "width": 888, "height": 64, "font_size": 20, "bold": True,
-            "margin_left": 0})
+            "margin_left": 0, "line_spacing_pt": 30})
         layout = pres.Designs(1).SlideMaster._layouts[3]
         lead = layout.Shapes("Lead")
         assert lead.PlaceholderFormat.Type == 2
         assert lead.TextFrame.TextRange.ParagraphFormat.Bullet.Visible == 0
         assert lead.TextFrame.Ruler.Levels(1).LeftMargin == 0
         assert result["placeholders"]["lead"]["font_size"] == 20
+        assert result["placeholders"]["lead"]["line_spacing_pt"] == 30
+        assert lead.TextFrame.TextRange.ParagraphFormat.LineRuleWithin == 0
 
     def test_a_variant_is_based_on_the_first_layout(self, pres):
         _run(**FRAME)

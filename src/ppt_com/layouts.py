@@ -56,6 +56,9 @@ class LayoutTextBox(BaseModel):
     font_name_fareast: Optional[str] = Field(default=None, description="East Asian (Japanese, Chinese, Korean) font")
     char_spacing: Optional[float] = Field(default=None, ge=-20, le=100, description="Space added between characters, in points")
     alignment: Optional[Literal["left", "center", "right"]] = Field(default=None, description="Horizontal alignment")
+    line_spacing_pt: Optional[float] = Field(default=None, gt=0, le=400, description=(
+        "An exact line height in points (a lead at 20 pt takes 30), so the text "
+        "sits in the same place whether or not a number in it is enlarged"))
     vertical_anchor: Optional[Literal["top", "middle", "bottom"]] = Field(default=None, description="Where the text sits in the box")
     margin_left: Optional[float] = Field(default=None, ge=0, description="Inner margin in points")
     margin_right: Optional[float] = Field(default=None, ge=0, description="Inner margin in points")
@@ -248,6 +251,9 @@ def _style_box(shape, spec: LayoutTextBox, body=False):
         set_com_color(font.Color, spec.color)
     if spec.alignment is not None:
         tr.ParagraphFormat.Alignment = _ALIGNS[spec.alignment]
+    if spec.line_spacing_pt is not None:
+        tr.ParagraphFormat.LineRuleWithin = msoFalse
+        tr.ParagraphFormat.SpaceWithin = spec.line_spacing_pt
     if body:
         tr.ParagraphFormat.Bullet.Visible = msoFalse
         tr.IndentLevel = 1
@@ -273,6 +279,8 @@ def _read_box(shape, spec: Optional[LayoutTextBox]):
         "color": int_to_hex(font.Color.RGB),
         "font_name": font.Name, "font_name_fareast": font.NameFarEast,
         "alignment": _ALIGN_NAMES.get(tf.TextRange.ParagraphFormat.Alignment),
+        "line_spacing_pt": (tf.TextRange.ParagraphFormat.SpaceWithin
+                            if tf.TextRange.ParagraphFormat.LineRuleWithin == msoFalse else None),
         "vertical_anchor": _ANCHOR_NAMES.get(tf.VerticalAnchor),
         "margins": [round(tf.MarginLeft, 2), round(tf.MarginRight, 2),
                     round(tf.MarginTop, 2), round(tf.MarginBottom, 2)],
@@ -283,7 +291,7 @@ def _read_box(shape, spec: Optional[LayoutTextBox]):
         got["char_spacing"] = None
     missed = []
     if spec is not None:
-        for key in ("left", "top", "width", "height", "font_size", "char_spacing"):
+        for key in ("left", "top", "width", "height", "font_size", "char_spacing", "line_spacing_pt"):
             want = getattr(spec, key)
             if want is not None and (got[key] is None or abs(got[key] - want) > 0.1):
                 missed.append(f"{key} {want} reads back {got[key]}")

@@ -126,7 +126,51 @@ Every content page has the same four bands, in the same place on every page.
 | Lead sentence | 36, 84, 888, 64 | The page's one message, 1 or 2 lines. 20 pt bold, `dark1`. A claim or a fact to take away, never a description of the page (「〜についてご説明します」「〜の順にお話しします」): that is said aloud. A page with nothing to claim (the agenda, a profile table) has no lead |
 | Object area | 36, 168 → 924, 500 | The evidence: diagram, cards, chart, table, photo |
 
-- The title placeholder is moved and restyled on every slide (it starts at
+**A new deck puts the frame on the slide master first.** Before the first
+content page, `ppt_add_layout` makes the deck's content layouts, and every
+content page is added on one of them (`ppt_add_slide` `layout_name`). The
+title's place and look, the rule, the slide number and the page colour then
+live on the layout, not on each slide: PowerPoint's New Slide gives a person
+the same frame, one call (`replace` true) changes every page, and titles
+cannot drift apart. Three layouts cover a deck:
+
+```json
+{"tool": "ppt_add_layout", "params": {"name": "タイトルと罫線",
+  "title": {"left": 36, "top": 12, "width": 760, "height": 52, "font_size": 28,
+            "bold": true, "color": "accent1", "font_name": "Segoe UI",
+            "font_name_fareast": "BIZ UDPゴシック", "char_spacing": 2,
+            "vertical_anchor": "bottom", "margin_left": 0, "margin_right": 0,
+            "margin_top": 0, "margin_bottom": 2},
+  "slide_number": {"left": 852, "top": 508, "width": 72, "height": 20,
+                   "font_size": 12, "color": "dark2", "alignment": "right"},
+  "lines": [{"begin_x": 36, "begin_y": 68, "end_x": 924, "end_y": 68,
+             "color": "#A3D2F6", "weight": 2.25}],
+  "background_color": "#F7F7F7"}}
+{"tool": "ppt_add_layout", "params": {"name": "タイトルとリード",
+  "based_on": "タイトルと罫線",
+  "lead": {"left": 36, "top": 84, "width": 888, "height": 64, "font_size": 20,
+           "bold": true, "color": "dark1", "margin_left": 0, "margin_right": 0,
+           "margin_top": 0, "margin_bottom": 0, "line_spacing_pt": 30}}}
+{"tool": "ppt_add_layout", "params": {"name": "タイトルとリード・強調",
+  "based_on": "タイトルとリード",
+  "rectangles": [{"left": 4, "top": 4, "width": 952, "height": 532,
+                  "line_color": "accent1", "line_weight": 8}]}}
+```
+
+Use the deck's fonts (Hiragino Sans and Helvetica Neue on a Mac) and its
+rule colour; leave `background_color` out on the white tone. A page with a
+lead goes on 「タイトルとリード」 and gets its lead with
+`ppt_set_placeholder_text` `placeholder_type` "body"; a page without one goes
+on 「タイトルと罫線」, because an empty lead placeholder is reported. The key
+pages take the 「強調」 layout (the page border below; or the quieter left
+band). Turn the numbers on once with `ppt_set_headers_footers`. The cover,
+section dividers and photo pages keep their own layouts. On a Mac the tool
+needs the VBA add-in; when it refuses, and in an existing deck or template,
+whose own layouts stay, build the frame on the first content page as below
+and duplicate that page.
+
+- Without a layout, the title placeholder is moved and restyled on every
+  slide (it starts at
   66, 29, 828, 104): `ppt_update_shape` to the box above, `ppt_set_textframe`
   with `margin_left` 0, `margin_right` 0, `margin_top` 0, `margin_bottom` 2
   and `vertical_anchor` "bottom", so the title's baseline sits just above the
@@ -173,8 +217,10 @@ mix them. An outward-facing deck reads livelier with one of them.
 | Title band | rectangle 0, 0, 960, 64, `accent1`, no line, `zorder` "back"; no rule | white, 28 pt, at 36, 10, 760, 52, `vertical_anchor` "middle": 4 pt below the band's middle, because a title centred in it looks high |
 | Left band | rectangle 0, 0, 12, 540, `accent1`, no line; keeps the rule | as in the main frame: 36, 12, 760, 52, on the rule |
 
-Build the frame on the first content page and duplicate that page, so every
-page has it in the same place.
+Put the chosen frame's band on the layouts as a rectangle (`rectangles`) and
+the title's look in `title`, as above; without a layout, build it on the
+first content page and duplicate that page, so every page has it in the
+same place.
 
 **The page border marks a point, not the deck.** A rectangle 4, 4, 952, 532,
 no fill, line `accent1` 8 pt, `zorder` "back", on the two or three pages that
