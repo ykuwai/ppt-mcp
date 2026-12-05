@@ -29,6 +29,7 @@ windows_only = pytest.mark.skipif(
 class _Shape:
     def __init__(self, shapes, name):
         self._shapes, self.Name, self.Type = shapes, name, 1
+        self.Left = self.Top = 0
 
     @property
     def ZOrderPosition(self):
@@ -36,6 +37,13 @@ class _Shape:
 
     def Delete(self):
         self._shapes.items.remove(self)
+
+    def Duplicate(self):
+        # As on a custom layout: the copy keeps the original's name.
+        copy = _Shape(self._shapes, self.Name)
+        copy.Left, copy.Top = self.Left, self.Top
+        self._shapes.items.append(copy)
+        return lambda i: copy
 
 
 class _Shapes:
@@ -105,7 +113,6 @@ class _Pres:
 def pres(monkeypatch):
     p = _Pres()
     monkeypatch.setattr(layout_target.ppt, "_get_pres_impl", lambda: p)
-    monkeypatch.setattr(layout_target, "goto_slide", lambda *a, **k: pytest.fail("moved the window"))
     return p
 
 
@@ -160,8 +167,9 @@ class TestFindLayout:
         with pytest.raises(ValueError, match="out of range"):
             layout_target.find_layout(pres, "タイトルと罫線", 3)
 
-    def test_a_layout_does_not_move_the_window(self, pres):
-        assert layout_target.open_target(None, "タイトルと罫線", None) is pres.frame
+    def test_a_slide_or_a_layout(self, pres):
+        assert layout_target.target_of(pres, None, "タイトルと罫線", None) is pres.frame
+        assert layout_target.target_of(pres, 2, None, None) is pres.Slides(2)
 
 
 # ---------------------------------------------------------------------------
@@ -230,6 +238,7 @@ def test_a_slide_keeps_its_own_route():
 def test_without_vba_the_mac_refuses_layout_name(module, impl, args):
     import importlib
 
+    pytest.importorskip("appscript")
     mac = importlib.import_module(f"ppt_mac.{module}")
     result = getattr(mac, impl)(*args, "タイトルと罫線", None)
     assert "layout_name" in result["error"]
@@ -247,6 +256,7 @@ class TestCom:
 
         monkeypatch.setattr(shapes.ppt, "_get_pres_impl", lambda: pres)
         monkeypatch.setattr(shapes.ppt, "_get_app_impl", lambda: None)
+        monkeypatch.setattr(shapes, "goto_slide", lambda *a, **k: pytest.fail("moved the window"))
         return shapes
 
     def test_a_line_is_drawn_on_the_layout(self, com, pres):
@@ -260,3 +270,19 @@ class TestCom:
         result = com._delete_shape_impl(None, "Frame Line 1", None, "タイトルと罫線", None)
         assert result["deleted"] == "Frame Line 1"
         assert pres.frame.Shapes.Count == 0
+
+    def test_a_copy_on_a_layout_gets_its_own_name(self, com, pres):
+        result = com._duplicate_shape_impl(None, "Frame Line 1", None, "タイトルと罫線", None)
+        assert result["new_shape_name"] == "Frame Line 2"
+        assert [x.Name for x in pres.frame.Shapes.items] == ["Frame Line 1", "Frame Line 2"]
+
+
+def test_own_name_counts_past_the_names_taken():
+    from ppt_com.shapes import _give_own_name
+
+    shapes = _Shapes(["Edge Band", "Edge Band 2", "Edge Band"])
+    slide = type("S", (), {"Shapes": shapes})()
+    _give_own_name(slide, shapes(3))
+    assert [x.Name for x in shapes.items] == ["Edge Band", "Edge Band 2", "Edge Band 3"]
+    _give_own_name(slide, shapes(3))
+    assert shapes(3).Name == "Edge Band 3"

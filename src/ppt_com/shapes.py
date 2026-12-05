@@ -10,8 +10,8 @@ from typing import Literal, Optional, Union
 
 from pydantic import BaseModel, Field, ConfigDict, field_validator, model_validator
 from ppt_com.layout_target import (
-    check_target, design_index_field, layout_name_field, open_target,
-    reaches_layout, slide_index_field,
+    check_target, design_index_field, layout_name_field,
+    reaches_layout, slide_index_field, target_of,
 )
 
 from utils.offload import run_offloaded
@@ -789,7 +789,9 @@ def _add_shape_impl(
     # Application.ScreenUpdating, so the freeze is done at the Win32 level
     # (see utils.redraw.FrozenRedraw).
     with FrozenRedraw():
-        slide = open_target(slide_index, layout_name, design_index)
+        if layout_name is None:
+            goto_slide(app, slide_index)
+        slide = target_of(pres, slide_index, layout_name, design_index)
         shape = slide.Shapes.AddShape(
             Type=shape_type_int, Left=left, Top=top, Width=width, Height=height,
         )
@@ -923,7 +925,9 @@ def _add_textbox_impl(
 ):
     app = ppt._get_app_impl()
     pres = ppt._get_pres_impl()
-    slide = open_target(slide_index, layout_name, design_index)
+    if layout_name is None:
+        goto_slide(app, slide_index)
+    slide = target_of(pres, slide_index, layout_name, design_index)
     textbox = slide.Shapes.AddTextbox(
         Orientation=msoTextOrientationHorizontal,
         Left=left, Top=top, Width=width, Height=height,
@@ -1001,7 +1005,9 @@ def _add_picture_impl(slide_index, file_path, left, top, width, height,
                       layout_name=None, design_index=None):
     app = ppt._get_app_impl()
     pres = ppt._get_pres_impl()
-    slide = open_target(slide_index, layout_name, design_index)
+    if layout_name is None:
+        goto_slide(app, slide_index)
+    slide = target_of(pres, slide_index, layout_name, design_index)
     # Insert at natural size first to obtain true aspect ratio.
     # Passing Width/Height directly to AddPicture when only one dimension is
     # specified causes COM to set that dimension but leave the other at its
@@ -1059,7 +1065,9 @@ def _add_line_impl(slide_index, begin_x, begin_y, end_x, end_y,
                    layout_name=None, design_index=None):
     app = ppt._get_app_impl()
     pres = ppt._get_pres_impl()
-    slide = open_target(slide_index, layout_name, design_index)
+    if layout_name is None:
+        goto_slide(app, slide_index)
+    slide = target_of(pres, slide_index, layout_name, design_index)
     line = slide.Shapes.AddLine(
         BeginX=begin_x, BeginY=begin_y, EndX=end_x, EndY=end_y,
     )
@@ -1076,7 +1084,7 @@ def _add_line_impl(slide_index, begin_x, begin_y, end_x, end_y,
 def _list_shapes_impl(slide_index, layout_name=None, design_index=None):
     app = ppt._get_app_impl()
     pres = ppt._get_pres_impl()
-    slide = open_target(slide_index, layout_name, design_index, show=False)
+    slide = target_of(pres, slide_index, layout_name, design_index)
     shapes = []
     for i in range(1, slide.Shapes.Count + 1):
         shape = slide.Shapes(i)
@@ -1251,7 +1259,7 @@ def _get_shape_info_impl(slide_index, shape_name, shape_index,
                          layout_name=None, design_index=None):
     app = ppt._get_app_impl()
     pres = ppt._get_pres_impl()
-    slide = open_target(slide_index, layout_name, design_index, show=False)
+    slide = target_of(pres, slide_index, layout_name, design_index)
     shape = _get_shape(slide, None, shape_name=shape_name, shape_index=shape_index)
 
     info = {
@@ -1475,7 +1483,9 @@ def _update_many_impl(slide_index, shape_names, all_shapes, exclude,
     """
     app = ppt._get_app_impl()
     pres = ppt._get_pres_impl()
-    slide = open_target(slide_index, layout_name, design_index)
+    if layout_name is None:
+        goto_slide(app, slide_index)
+    slide = target_of(pres, slide_index, layout_name, design_index)
 
     shapes = [slide.Shapes(i) for i in range(1, slide.Shapes.Count + 1)]
     order = [shape.Name for shape in shapes]
@@ -1517,7 +1527,9 @@ def _update_shape_impl(slide_index, shape_name, shape_index, left, top, width, h
                        layout_name=None, design_index=None):
     app = ppt._get_app_impl()
     pres = ppt._get_pres_impl()
-    slide = open_target(slide_index, layout_name, design_index)
+    if layout_name is None:
+        goto_slide(app, slide_index)
+    slide = target_of(pres, slide_index, layout_name, design_index)
     shape = _get_shape(slide, None, shape_name=shape_name, shape_index=shape_index)
 
     _apply_geometry(shape, left, top, width, height, rotation,
@@ -1580,11 +1592,28 @@ def _update_shape_impl(slide_index, shape_name, shape_index, left, top, width, h
 def _delete_shape_impl(slide_index, shape_name, shape_index, layout_name=None, design_index=None):
     app = ppt._get_app_impl()
     pres = ppt._get_pres_impl()
-    slide = open_target(slide_index, layout_name, design_index)
+    if layout_name is None:
+        goto_slide(app, slide_index)
+    slide = target_of(pres, slide_index, layout_name, design_index)
     shape = _get_shape(slide, None, shape_name=shape_name, shape_index=shape_index)
     deleted_name = shape.Name
     shape.Delete()
     return {"success": True, "deleted": deleted_name}
+
+
+def _give_own_name(slide, shape):
+    """Rename ``shape`` when another shape on ``slide`` has its name."""
+    name = shape.Name
+    names = []
+    for i in range(1, slide.Shapes.Count + 1):
+        names.append(slide.Shapes(i).Name)
+    if names.count(name) < 2:
+        return
+    stem = name.rstrip("0123456789").rstrip() or name
+    n = 2
+    while f"{stem} {n}" in names:
+        n += 1
+    shape.Name = f"{stem} {n}"
 
 
 @reaches_layout
@@ -1592,12 +1621,17 @@ def _duplicate_shape_impl(slide_index, shape_name, shape_index,
                           layout_name=None, design_index=None):
     app = ppt._get_app_impl()
     pres = ppt._get_pres_impl()
-    slide = open_target(slide_index, layout_name, design_index)
+    if layout_name is None:
+        goto_slide(app, slide_index)
+    slide = target_of(pres, slide_index, layout_name, design_index)
     shape = _get_shape(slide, None, shape_name=shape_name, shape_index=shape_index)
     dup = shape.Duplicate()
     new_shape = dup(1)
     new_shape.Left = shape.Left + 20
     new_shape.Top = shape.Top + 20
+    # On a slide the copy gets a name of its own; on a custom layout it keeps
+    # the original's, and the next call by that name would find the original.
+    _give_own_name(slide, new_shape)
     return {
         "success": True,
         "new_shape_name": new_shape.Name,
@@ -1610,7 +1644,9 @@ def _set_zorder_impl(slide_index, shape_name, shape_index, z_order_cmd,
                      layout_name=None, design_index=None):
     app = ppt._get_app_impl()
     pres = ppt._get_pres_impl()
-    slide = open_target(slide_index, layout_name, design_index)
+    if layout_name is None:
+        goto_slide(app, slide_index)
+    slide = target_of(pres, slide_index, layout_name, design_index)
     shape = _get_shape(slide, None, shape_name=shape_name, shape_index=shape_index)
 
     # send_behind_text is not one of PowerPoint's four commands, it is a walk

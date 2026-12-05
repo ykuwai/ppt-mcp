@@ -19,7 +19,6 @@ from typing import Optional
 from pydantic import Field
 
 from backend import ppt
-from utils.navigation import goto_slide
 
 LAYOUT_NAME_DESCRIPTION = (
     "Draw on this custom layout of the slide master instead of a slide: its "
@@ -108,16 +107,13 @@ def find_layout(pres, layout_name: str, design_index: Optional[int]):
     return found[0]
 
 
-def open_target(slide_index, layout_name=None, design_index=None, show=True):
+def target_of(pres, slide_index, layout_name=None, design_index=None):
     """The slide or the custom layout a tool works on.
 
-    A slide is shown in the window first when ``show``, as every write does;
-    a layout has no slide to show.
+    The caller shows a slide in the window itself, with its own goto_slide,
+    before calling this; a layout has no slide to show.
     """
-    pres = ppt._get_pres_impl()
     if layout_name is None:
-        if show:
-            goto_slide(ppt._get_app_impl(), slide_index)
         return pres.Slides(slide_index)
     layout, _ = find_layout(pres, layout_name, design_index)
     return layout

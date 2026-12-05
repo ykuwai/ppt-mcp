@@ -169,8 +169,9 @@ pages take the 「強調」 layout (the page border below; or the quieter left
 band). A layout made with `based_on` is a copy: changing the frame later means
 rebuilding each layout with `replace` true, and the result names the copies.
 A deck with half-bleed picture pages (pages.md) adds a fourth layout,
-「写真と見出し」, `based_on` 「タイトルと罫線」 with the title at 352, 12, 572,
-52 and the rule 352 → 924, so those pages keep a title in its placeholder.
+「写真と見出し」: the first call above with the title at 352, 12, 572, 52 and
+the line 352 → 924, not `based_on` (a copy keeps the 36 → 924 rule, and a
+second line would be added beside it).
 To change a layout later, or to draw more on it (a logo, a band), the shape
 tools take `layout_name` in place of `slide_index` (`ppt_add_shape`,
 `ppt_update_shape`, `ppt_set_fill`, `ppt_delete_shape`, ...); every slide on

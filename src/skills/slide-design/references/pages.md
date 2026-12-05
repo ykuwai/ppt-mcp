@@ -298,8 +298,8 @@ centre c = 96 + (404 − 56·n) / 2 + 28 + 56·i.
 | Time | text box 180, c − 14, 120, 28 | 18 bold `accent1`, right, margins 0 (「15:00」) |
 | Dot | "oval" 323, c − 5, 10, 10 | `accent1`, no line |
 | Spine | `ppt_add_line` x 328 from the first dot to the last | 2 pt #D9D9D9, behind the dots |
-| Kind | "rounded_rectangle" 348, c − 14, 64, 28 | only on a break or an exercise: 「休憩」 #8C8C8C, 「演習」 `accent1`; 14 bold white, centred |
-| Item | text box 424, c − 16, 456, 32 | 18 bold `dark1`, middle, margins 0; its length as an aside 「（10分）」 at 14 `dark2` |
+| Kind | "rounded_rectangle" 348, c − 14, 72, 28 | only on a break or an exercise: 「休憩」 #8C8C8C, 「演習」 `accent1`; 16 bold white, centred, margins 0 |
+| Item | text box 436, c − 16, 456, 32 | 18 bold `dark1`, middle, margins 0; its length as an aside 「（10分）」 at 14 `dark2` |
 
 Items are the section and page names as noun phrases, the same words the
 section dividers and the page titles use.
@@ -439,6 +439,21 @@ For a plan over weeks or months, where the overlap of the work matters.
 
 The lead sentence says when it ends and what decides the date.
 
+## Break page
+
+A break in a session: when it ends, and what comes next.
+
+- The Message page (patterns.md) by default, the page `accent1`; or a photo
+  page when the deck still has a full-page picture to spend (at most three,
+  "Statement pages" below): a calm picture (a cup, a window), never people looking at the
+  camera.
+- The title placeholder keeps 「休憩」 in white at the usual place.
+- The statement: text box 96, 180, 768, 120, 40 bold white, centred: the
+  time to come back, enlarged 1.6× (「15:35に再開します。」), `line_spacing_pt`
+  fixed so the line does not drop.
+- The second line: 96, 316, 768, 40, 18 white, centred: what comes after the
+  break (「後半は、誤解されない描き方です。」).
+
 ## Statement pages
 
 A page that says one thing, between sections or before the conclusion. Only
@@ -476,21 +491,6 @@ The picture inside a dark frame, the statement on it.
 - The statement centred on the photo: text box 72, 200, 816, 140, 36 bold
   white, centred, `char_spacing` 4, `line_spacing_pt` 56, two lines.
 
-### Break page
-
-A break in a session: when it ends, and what comes next.
-
-- The Message page (patterns.md) by default, the page `accent1`; or a photo
-  page when the deck still has a full-page picture to spend (at most three,
-  above): a calm picture (a cup, a window), never people looking at the
-  camera.
-- The title placeholder keeps 「休憩」 in white at the usual place.
-- The statement: text box 96, 180, 768, 120, 40 bold white, centred: the
-  time to come back, enlarged 1.6× (「15:35に再開します。」), `line_spacing_pt`
-  fixed so the line does not drop.
-- The second line: 96, 316, 768, 40, 18 white, centred: what comes after the
-  break (「後半は、誤解されない描き方です。」).
-
 ### Question page
 
 A question the audience answers for themselves, from their own experience
@@ -518,7 +518,7 @@ subject (japanese.md, 言い切る).
   styled as the question, so the outline keeps it; `inconsistent_titles` for
   this page is intended.
 
-### Half-bleed picture page
+## Half-bleed picture page
 
 A person, a place or a case, the picture running off three edges on the
 left and the page's content on the right. On the 「写真と見出し」 layout
@@ -532,7 +532,7 @@ left and the page's content on the right. On the 「写真と見出し」 layout
 - It counts as a picture page, not a full-page one: at most two in a deck,
   never two in a row.
 
-### Quote page
+## Quote page
 
 The words of a real person that carry the point: a customer, an expert, a
 participant. Only words someone said or wrote, with the source; never a
@@ -548,7 +548,7 @@ quote made up, and never one put in the mouth of a real person.
   (`ppt_format_text_range`). No quotation marks and no 「」 round the
   whole: the layout says it is a quote.
 
-### Exercise page
+## Exercise page
 
 A task the audience does in the session, then its answer page.
 

@@ -15,8 +15,8 @@ from pydantic import (
     field_validator, model_validator,
 )
 from ppt_com.layout_target import (
-    check_target, design_index_field, layout_name_field, open_target,
-    reaches_layout, slide_index_field,
+    check_target, design_index_field, layout_name_field,
+    reaches_layout, slide_index_field, target_of,
 )
 
 from utils import deck_text
@@ -1950,7 +1950,9 @@ def _format_text_impl(slide_index, shape_name_or_index,
                        layout_name=None, design_index=None) -> dict:
     app = ppt._get_app_impl()
     pres = ppt._get_pres_impl()
-    slide = open_target(slide_index, layout_name, design_index)
+    if layout_name is None:
+        goto_slide(app, slide_index)
+    slide = target_of(pres, slide_index, layout_name, design_index)
     shape = _get_shape(slide, shape_name_or_index)
 
     if not shape.HasTextFrame:
