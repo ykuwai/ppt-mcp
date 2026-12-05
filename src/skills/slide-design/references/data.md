@@ -50,6 +50,10 @@ the same categories, the focus value in one and the others in the other,
 each with `null` where it has no value (`ppt_set_chart_data` `values`; a
 zero would print a "0" label on every other bar), and use
 "column_stacked": the focus series in the accent, the other in #D9D9D9.
+A stacked chart draws its labels inside the bars, in dark text that cannot
+be read on the accent, and no tool moves or recolours them yet: leave the
+labels off there and write the number above the bar in a text box (18 bold
+`accent1`, centred on the bar, 8 pt above its top) or in a callout.
 
 ### Draw the point onto it
 
