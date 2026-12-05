@@ -2111,7 +2111,7 @@ def _low_contrast(slide_index, shapes, background_hex, template=(), follows_back
         if ours:
             suggestion, source = ours[0], ", the colour of the other text on the slide"
         elif themed:
-            suggestion, source = themed[0], ", the theme's text colour"
+            suggestion, source = themed[0], _theme_source(themed[0])
         else:
             dark, light = _contrast_ratio("#000000", backdrop), _contrast_ratio("#FFFFFF", backdrop)
             suggestion, source = (_soft_black(backdrop, needed) if dark >= light else "#FFFFFF"), ""
@@ -2263,7 +2263,22 @@ def _theme_text_colours(theme_colors, ratio, needed):
     """
     found = [colour for key in ("dark1", "light1", "dark2", "light2")
              if (colour := (theme_colors or {}).get(key)) and ratio(colour) >= needed]
-    return sorted(dict.fromkeys(found), key=ratio, reverse=True)
+    # A theme whose text colour is pure black (Office's own) gives the dark
+    # grey in its place wherever that grey reads: black is what to avoid.
+    if ratio(_SOFT_BLACK) >= needed:
+        found = [_SOFT_BLACK if c.upper() == "#000000" else c for c in found]
+    found = sorted(dict.fromkeys(found), key=ratio, reverse=True)
+    if _SOFT_BLACK in found:
+        found.remove(_SOFT_BLACK)
+        found.insert(0, _SOFT_BLACK)
+    return found
+
+
+def _theme_source(colour):
+    """How a fix names where a theme text colour came from."""
+    if colour == _SOFT_BLACK:
+        return ", a dark grey in place of the theme's black"
+    return ", the theme's text colour"
 
 
 def _text_colours(shapes, exclude, size=None):
@@ -2357,7 +2372,7 @@ def _gradient_contrast(slide_index, shape, shapes, paint, painted_by, painter, t
     themed = _theme_text_colours(theme_colors, lambda c: min(_contrast_ratio(c, b) for b in everywhere),
                                  needed)
     choices = ([(c, ", the colour of the other text on the slide") for c in ours[:1]]
-               + [(c, ", the theme's text colour") for c in themed[:1]] + [
+               + [(c, _theme_source(c)) for c in themed[:1]] + [
         (c, "") for c in (_SOFT_BLACK, "#000000", "#FFFFFF")
         if min(_contrast_ratio(c, b) for b in everywhere) >= needed])
     if choices:

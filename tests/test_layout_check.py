@@ -378,6 +378,16 @@ class TestContrast:
         assert _soft_black("#FFFFFF", 4.5) == "#262626"
         assert _soft_black("#767676", 4.5) == "#000000"
 
+    def test_a_theme_in_black_gets_the_grey_in_its_place(self):
+        # Windows, round 5: the default Office theme's dark1 is black, and the
+        # fix offered it ahead of the grey.
+        theme = {"dark1": "#000000", "light1": "#FFFFFF", "dark2": "#0E2841", "light2": "#E8E8E8"}
+        page = slide(textbox("t", 100, 100, 300, 50, runs=WHITE_TEXT))
+        page["theme_colors"] = theme
+        [finding] = slide_findings(page, W, H)
+        assert "#262626, a dark grey in place of the theme's black" in finding["fix"]
+        assert "ppt_format_text color='#262626'" in finding["fix"]
+
     def test_the_fix_prefers_the_colour_the_other_text_uses(self):
         found = check(textbox("title", 40, 30, 880, 60, z=1),
                       textbox("note", 40, 440, 400, 40, z=2, runs=WHITE_TEXT))
@@ -4884,3 +4894,15 @@ class TestUncheckedLanguages:
         layout_check._with_package([{"slide_index": 1, "shapes": [shape]}],
                                    {"languages": {1: {"Body": ["en-IL"]}}})
         assert shape["languages"] == ["en-IL"]
+
+
+def test_home_plate_is_the_arrow_tipped_band_on_both_platforms():
+    # Round 5: "pentagon" drew the regular pentagon where a step row wanted
+    # the band with a flat back and a point (msoShapePentagon, 51).
+    from ppt_com.shapes import SHAPE_NAME_MAP
+
+    assert SHAPE_NAME_MAP["home_plate"] == 51 and SHAPE_NAME_MAP["pentagon"] == 12
+    if sys.platform == "darwin":
+        from backend.mac_enums import MsoAutoShapeType
+
+        assert "autoshape_pentagon" in str(MsoAutoShapeType[51])
