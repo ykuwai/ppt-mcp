@@ -205,12 +205,16 @@ def com_deck(monkeypatch):
     content = _Layout("Title and Content", [1, 7], 16)
     blank = _Layout("Blank", [], 12)
     other_title_only = _Layout("Title Only", [1], 11)
+    # A template's own layout, in both designs: a name no friendly key
+    # covers, so it is looked up by name.
+    agenda = _Layout("Agenda", [1, 2], 32)
+    other_agenda = _Layout("Agenda", [1, 2], 32)
     design_a = types.SimpleNamespace(
         Name="Design A", SlideMaster=types.SimpleNamespace(
-            Name="Master A", CustomLayouts=_Coll([content, title_only, blank])))
+            Name="Master A", CustomLayouts=_Coll([content, title_only, blank, agenda])))
     design_b = types.SimpleNamespace(
         Name="Design B", SlideMaster=types.SimpleNamespace(
-            Name="Master B", CustomLayouts=_Coll([other_title_only])))
+            Name="Master B", CustomLayouts=_Coll([other_title_only, other_agenda])))
     deck = types.SimpleNamespace(
         Designs=_Coll([design_a, design_b]), SlideMaster=design_a.SlideMaster)
     made = [
@@ -223,6 +227,7 @@ def com_deck(monkeypatch):
         slide.layouts_by_constant = {11: title_only, 12: blank, 16: content}
     deck.Slides = _Coll(made)
     deck.layouts = types.SimpleNamespace(title_only=title_only, other=other_title_only,
+                                         agenda=agenda, other_agenda=other_agenda,
                                          blank=blank, content=content)
     monkeypatch.setattr(slides.ppt, "_get_app_impl", lambda: object(), raising=False)
     monkeypatch.setattr(slides, "_resolve_presentation", lambda app: deck)
@@ -243,8 +248,10 @@ class TestComImplementation:
         assert "Content 2" in result["warnings"][0]
 
     def test_an_ambiguous_name_prefers_the_slides_own_design(self, com_deck):
-        result = slides._set_slide_layout_impl(2, None, None, "Title Only", None, None)
-        assert com_deck.Slides(2).CustomLayout is com_deck.layouts.other
+        # "Title Only" is a friendly name and goes by type; "Agenda" goes by
+        # name, and slide 2 is on design B.
+        result = slides._set_slide_layout_impl(2, None, None, "Agenda", None, None)
+        assert com_deck.Slides(2).CustomLayout is com_deck.layouts.other_agenda
         assert result["layout_ambiguous"] is True
 
     def test_like_slide_index_takes_that_slides_layout(self, com_deck):

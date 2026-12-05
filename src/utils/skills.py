@@ -133,7 +133,9 @@ def load_skill(folder: Path) -> Skill:
         relative = path.relative_to(folder).as_posix()
         if relative.startswith(".") or "/." in relative or "__pycache__" in relative:
             continue
-        text = path.read_bytes().decode("utf-8")
+        # A Windows checkout may turn LF into CRLF; serve LF everywhere so
+        # the manifest is the same on every platform.
+        text = path.read_bytes().decode("utf-8").replace("\r\n", "\n")
         data = text.encode("utf-8")
         files.append(SkillFile(
             path=relative, uri=f"{SCHEME}{folder.name}/{relative}", text=text,
