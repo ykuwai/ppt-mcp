@@ -112,7 +112,8 @@ class AddSlideInput(BaseModel):
         description=(
             "1-based design (slide master) index to search for the layout_name. "
             "If omitted, searches the active presentation's default master first, "
-            "then all designs."
+            "then all designs. " +
+            "With it, layout_name is a layout name in that design, as ppt_list_layouts gives it: a friendly name such as 'title_only' is not looked up by type there."
         ),
     )
     like_slide_index: Optional[int] = Field(
@@ -179,7 +180,8 @@ class SetSlideLayoutInput(BaseModel):
         description=(
             "1-based design (slide master) to look layout_name up in. If "
             "omitted, the design of the first slide being changed is searched "
-            "first, then the default master, then every design."
+            "first, then the default master, then every design. " +
+            "With it, layout_name is a layout name in that design, as ppt_list_layouts gives it: a friendly name such as 'title_only' is not looked up by type there."
         ),
     )
     like_slide_index: Optional[int] = Field(
@@ -714,9 +716,17 @@ def _resolve_named_layout(pres, layout_name: str, design_index: Optional[int],
             for i in range(1, m.CustomLayouts.Count + 1):
                 names.append(m.CustomLayouts(i).Name)
             available[design.Name] = names
+        hint = ""
+        if (design_index is not None
+                and layout_name.lower().strip().replace(" ", "_") in LAYOUT_NAME_MAP):
+            hint = (
+                f" With design_index, '{layout_name}' is looked up by name in that "
+                "design, not as a built-in type: pass a name from the list, or "
+                "drop design_index to use the built-in layout."
+            )
         raise ValueError(
             f"Layout '{layout_name}' not found. "
-            f"Available custom layouts by design: {available}"
+            f"Available custom layouts by design: {available}.{hint}"
         )
 
     if len(matches) == 1:
@@ -1990,8 +2000,7 @@ def register_tools(mcp):
 
         What PowerPoint's Layout button does: the slide stays where it is, its
         placeholders move to the new layout's places and keep their text, and
-        every other shape is left alone. Use this rather than deleting and
-        rebuilding a slide to give it another layout.
+        every other shape is left alone.
 
         Name the slides with slide_index or slide_indices, and the layout with
         exactly one of layout_name (a name from ppt_list_layouts, e.g. 'Title

@@ -126,12 +126,13 @@ compares titles across slides), `ppt_check_typography` for line breaks, a save.
   `comparison`, `content_with_caption`, `picture_with_caption`,
   `two_column_text`) work everywhere; custom names come from `ppt_list_layouts`.
 
-### Change a layout in place, never rebuild the slide
+### Change the layout of an existing slide
 
 `ppt_set_slide_layout` switches existing slides to another layout and keeps
 their content, as PowerPoint's Layout button does. Give `slide_index` or
 `slide_indices`, and exactly one of `layout_name` (plus optional
-`design_index`), `layout` or `like_slide_index`:
+`design_index`), `layout` or `like_slide_index`. With `design_index`, the
+name is that design's own (from `ppt_list_layouts`), never a friendly one:
 
 ```json
 ppt_run({"tool": "ppt_set_slide_layout", "presentation": "Q3.pptx",
@@ -143,7 +144,7 @@ A filled placeholder the new layout has no place for stays where it was: it
 is named under `placeholders_left_over` and in `warnings`, and
 `layout_issues` reports what now overlaps. Move its text into the layout's
 placeholder (`ppt_set_placeholder_text`) and delete it (`ppt_delete_shape`),
-or pick another layout. Never delete and rebuild a slide to change its layout.
+or pick another layout.
 
 On macOS a template's own layout (a name that is not one of the friendly
 ones, or `like_slide_index`) needs the VBA add-in; without it the call is

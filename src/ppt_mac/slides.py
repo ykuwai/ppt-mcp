@@ -284,6 +284,11 @@ def _layout_by_name(app, pres, layout_name: str, design_index: Optional[int],
             f"Layout '{layout_name}' not found. Available custom layouts by "
             f"design: {available} (read from the deck's saved file; a layout "
             "added since the last save is not listed until the deck is saved)"
+            + (f". With design_index, '{layout_name}' is looked up by name in that "
+               "design, not as a built-in type: pass a name from the list, or drop "
+               "design_index to use the built-in layout."
+               if design_index is not None and _friendly_layout(
+                   layout_name.lower().strip().replace(" ", "_")) is not None else "")
         )
     master, layout = matches[0]  # the first design, as Windows prefers the default
     return {
