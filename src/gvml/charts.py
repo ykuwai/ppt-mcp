@@ -961,6 +961,7 @@ def format_chart(
     has_legend: Optional[bool] = None,
     legend_position: Optional[str] = None,
     legend_font_size: Optional[float] = None,
+    has_title: Optional[bool] = None,
 ) -> bytes:
     """Title and legend, the way ``Chart.HasTitle``, ``HasLegend``,
     ``Legend.Position`` and ``Legend.Font.Size`` set them. Raises
@@ -974,6 +975,12 @@ def format_chart(
     if title is not None:
         _set_title(chart, title, _CHART_ORDER)
         _insert_ordered(chart, _val("autoTitleDeleted", 0), _CHART_ORDER)
+
+    if has_title is False:
+        # As HasTitle = False writes it: no title, and none drawn from a lone
+        # series' name either.
+        _remove(chart, "title")
+        _insert_ordered(chart, _val("autoTitleDeleted", 1), _CHART_ORDER)
 
     if has_legend is not None:
         if has_legend:
@@ -1095,8 +1102,13 @@ def chart_summary(chart_xml_bytes: bytes) -> dict:
     title = chart.find(f"{_C}title")
     legend = chart.find(f"{_C}legend")
     pos = legend.find(f"{_C}legendPos") if legend is not None else None
+    deleted = chart.find(f"{_C}autoTitleDeleted")
+    # A chart of one series with no title of its own shows that series' name
+    # above it unless the automatic title is deleted.
+    automatic = (title is None and (deleted is None or deleted.get("val") not in ("1", "true"))
+                 and len(root.findall(f".//{_C}plotArea/*/{_C}ser")) == 1)
     return {
-        "has_title": title is not None,
+        "has_title": title is not None or automatic,
         "title": _title_text(title),
         "has_legend": legend is not None,
         "legend_position": pos.get("val") if pos is not None else None,
@@ -1559,7 +1571,9 @@ def set_series(
         for dpt in ser.findall(f"{_C}dPt"):
             if dpt.find(f"{_C}spPr") is not None:
                 _line_colour(dpt.find(f"{_C}spPr"), line_hex, width)
-    if show_data_labels is not None:
+    # Labels already showing are left as they are: rebuilding them put the
+    # value back in place of a percentage (round 5, 2026-12-05).
+    if show_data_labels is not None and not (show_data_labels and _labels_shown(ser)):
         d = _el("dLbls")
         old = ser.find(f"{_C}dLbls")
         # What the labels already look like (their size, number format,

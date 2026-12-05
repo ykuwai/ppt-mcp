@@ -211,6 +211,27 @@ class FormatChartInput(BaseModel):
         default=None, ge=0,
         description="Chart title left position in points (relative to chart area). Overrides title_position."
     )
+    has_title: Optional[bool] = Field(
+        default=None,
+        description=(
+            "false removes the chart's title, including the one PowerPoint shows "
+            "by itself on a chart of one series (the series name above a pie). "
+            "To show a title, pass title instead."
+        ),
+    )
+
+    @model_validator(mode="after")
+    def _title_or_none(self):
+        if self.has_title is True:
+            raise ValueError("has_title takes only false; to show a title, pass title.")
+        if self.has_title is False:
+            asked = [n for n in ("title", "title_position", "title_top", "title_left")
+                     if getattr(self, n) is not None]
+            if asked:
+                raise ValueError(
+                    f"has_title false removes the title, so {', '.join(asked)} cannot be "
+                    "set in the same call: drop one or the other.")
+        return self
 
 
 class FormatChartAxisInput(BaseModel):
@@ -1335,7 +1356,7 @@ def _format_chart_impl(
     slide_index, shape_name_or_index,
     title, has_legend, legend_position, chart_style, legend_font_size,
     legend_top, legend_left,
-    title_position, title_top, title_left,
+    title_position, title_top, title_left, has_title=None,
 ):
     app = ppt._get_app_impl()
     goto_slide(app, slide_index)
@@ -1347,6 +1368,9 @@ def _format_chart_impl(
     if title is not None:
         chart.HasTitle = True
         chart.ChartTitle.Text = title
+
+    if has_title is False:
+        chart.HasTitle = False
 
     if has_legend is not None:
         chart.HasLegend = has_legend
@@ -1483,12 +1507,16 @@ def _format_chart_impl(
         if title_left is not None:
             ct.Left = title_left
 
-    return {
+    result = {
         "success": True,
         "shape_name": shape.Name,
         "has_title": bool(chart.HasTitle),
         "has_legend": bool(chart.HasLegend),
     }
+    if has_title is False and result["has_title"]:
+        result["warnings"] = ["The chart still has a title after has_title false: "
+                              "delete it in PowerPoint (Chart Elements > Chart Title)."]
+    return result
 
 
 def _format_chart_axis_impl(
@@ -1669,7 +1697,9 @@ def _set_chart_series_impl(
     if color is not None:
         series.Format.Fill.ForeColor.RGB = hex_to_int(color)
 
-    if show_data_labels is not None:
+    # Switching on labels that already show rebuilds them, and the value
+    # comes back in place of a percentage: only a change is written.
+    if show_data_labels is not None and bool(series.HasDataLabels) != show_data_labels:
         series.HasDataLabels = show_data_labels
 
     if line_weight is not None:
@@ -1837,6 +1867,7 @@ def format_chart(params: FormatChartInput) -> str:
             params.legend_font_size,
             params.legend_top, params.legend_left,
             params.title_position, params.title_top, params.title_left,
+            params.has_title,
         )
         return json.dumps(result)
     except Exception as e:

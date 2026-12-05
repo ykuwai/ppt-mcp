@@ -185,6 +185,29 @@ def test_com_sets_the_label_size():
     assert "warnings" not in result
 
 
+class _ResettingSeries(_Series):
+    """Writing HasDataLabels rebuilds the labels, as PowerPoint does."""
+
+    @property
+    def HasDataLabels(self):  # noqa: N802 - COM's name
+        return self._has
+
+    @HasDataLabels.setter
+    def HasDataLabels(self, value):  # noqa: N802 - COM's name
+        self._has = value
+        if value and hasattr(self, "labels"):
+            self.labels.ShowValue, self.labels.ShowPercentage = True, False
+
+
+@windows_only
+def test_com_leaves_labels_that_already_show_alone():
+    # Round 5: show_data_labels=true on a pie showing shares put the values back.
+    series = _ResettingSeries(labels=True, chart_type=5)
+    series.labels.ShowValue, series.labels.ShowPercentage = False, True
+    _series_call(series, None, True, None, 16)
+    assert series.labels.ShowPercentage is True and series.labels.ShowValue is False
+
+
 @windows_only
 def test_com_refuses_a_size_for_labels_that_do_not_show():
     series = _Series(labels=False)
@@ -291,3 +314,31 @@ def test_point_and_label_styles_are_checked_before_anything_is_written():
                 dict(show_data_labels=False, data_label_bold=True)):
         with pytest.raises(ValidationError):
             make(**bad)
+
+
+def test_has_title_is_checked_before_anything_is_written():
+    from pydantic import ValidationError
+
+    from ppt_com.charts import FormatChartInput
+
+    base = dict(slide_index=1, shape_name_or_index="Pie")
+    assert FormatChartInput(**base, has_title=False).has_title is False
+    with pytest.raises(ValidationError, match="pass title"):
+        FormatChartInput(**base, has_title=True)
+    with pytest.raises(ValidationError, match="title_top"):
+        FormatChartInput(**base, has_title=False, title_top=4)
+
+
+@windows_only
+def test_com_removes_the_title():
+    import ppt_com.charts as charts
+
+    chart = SimpleNamespace(HasTitle=True, HasLegend=False)
+    shape = SimpleNamespace(Name="Pie", Chart=chart)
+    with patch.object(charts.ppt, "_get_app_impl", return_value=object()), \
+            patch.object(charts.ppt, "_get_pres_impl",
+                         return_value=SimpleNamespace(Slides=lambda i: object())), \
+            patch.object(charts, "goto_slide"), \
+            patch.object(charts, "_get_chart_shape", return_value=shape):
+        result = charts._format_chart_impl(1, "Pie", *([None] * 10), False)
+    assert chart.HasTitle is False and result["has_title"] is False

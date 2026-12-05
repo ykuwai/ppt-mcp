@@ -414,7 +414,7 @@ def _format_chart_impl(
     slide_index, shape_name_or_index,
     title, has_legend, legend_position, chart_style, legend_font_size,
     legend_top, legend_left,
-    title_position, title_top, title_left,
+    title_position, title_top, title_left, has_title=None,
 ):
     """Title, legend and legend position, written into the chart's XML.
 
@@ -453,13 +453,15 @@ def _format_chart_impl(
 
     def edit(chart_bytes):
         new = _gvml_charts.format_chart(chart_bytes, title, has_legend, legend_position,
-                                        legend_font_size)
+                                        legend_font_size, has_title)
         return new, _gvml_charts.chart_summary(new)
 
     def verify(readback, wanted):
         got = _gvml_charts.chart_summary(readback)
         if title is not None and got["title"] != title:
             return f"the title read back as {got['title']!r}, not {title!r}"
+        if has_title is False and got["has_title"]:
+            return "the chart still has a title"
         if has_legend is not None and got["has_legend"] != has_legend:
             return f"has_legend read back as {got['has_legend']}"
         if legend_position is not None and got["legend_position"] != wanted["legend_position"]:
@@ -472,13 +474,13 @@ def _format_chart_impl(
         got = _gvml_charts.chart_summary(readback)
         return {"has_title": got["has_title"], "has_legend": got["has_legend"]}
 
-    # The four arguments below are every one this tool writes; the rest are
+    # The five arguments below are every one this tool writes; the rest are
     # refused by name above. An argument added to `edit` belongs here too, or
     # a call carrying it would be taken for a call that asked for nothing.
     return _edit_chart(
         "ppt_format_chart", slide_index, shape_name_or_index, edit, verify, describe,
         requested=any(v is not None for v in (title, has_legend, legend_position,
-                                              legend_font_size)),
+                                              legend_font_size, has_title)),
     )
 
 

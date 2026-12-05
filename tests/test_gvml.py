@@ -752,6 +752,19 @@ class TestChartTitleAndLegend:
         with pytest.raises(ValueError, match="Cannot set legend position when chart has no legend"):
             charts.format_chart(gone, legend_position="top")
 
+    def test_a_lone_series_shows_its_name_as_the_title(self):
+        # Round 5: a new pie showed 「Share」 above it, and the summary said
+        # has_title false.
+        assert charts.chart_summary(pie_bytes())["has_title"] is True
+
+    def test_has_title_false_removes_the_automatic_title_too(self):
+        out = charts.format_chart(charts.format_chart(pie_bytes(), title="A"), has_title=False)
+        chart = ET.fromstring(out).find(f"{C}chart")
+        assert "title" not in _children(chart)
+        assert chart.find(f"{C}autoTitleDeleted").get("val") == "1"
+        assert charts.chart_summary(out)["has_title"] is False
+        assert _in_order(_children(chart), charts._CHART_ORDER)
+
     def test_has_legend_and_a_position_in_one_call_apply_in_that_order(self):
         gone = charts.format_chart(chart_bytes(), has_legend=False)
         out = charts.format_chart(gone, has_legend=True, legend_position="bottom")
@@ -955,6 +968,16 @@ class TestPiePointsAndLabels:
         # The percentage alone: the value that show_data_labels turns on is off.
         assert d.find(f"{C}showVal").get("val") == "0"
         assert d.find(f"{C}showPercent").get("val") == "1"
+
+    def test_labels_switched_on_again_keep_what_they_show(self):
+        # Round 5: moving the labels with show_data_labels=true and no
+        # contents turned "38%" back into "38".
+        out = charts.set_series(self._styled(pie_bytes()), 1, show_data_labels=True,
+                                data_label_position="center")
+        got = charts.read_series(out, 1)
+        assert got["data_label_contents"] == ["percentage"]
+        assert got["data_label_position"] == "center"
+        assert got["data_label_color"] == WHITE and got["data_label_font_size"] == 20
 
     def test_slices_powerpoint_wrote_are_recoloured_in_place(self):
         out = charts.set_series(pie_bytes(range(5)), 1, point_colors=[None, ACCENT],
