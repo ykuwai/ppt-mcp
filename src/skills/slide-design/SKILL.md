@@ -235,6 +235,13 @@ tall as its content needs and is centred vertically in the object area.
   may be right-aligned: dates or years standing against a vertical line (a
   history, a vertical schedule), the slide number, the sender's name in a
   top corner, numbers in a table column.
+- Text in rows set off by hairlines sits inside its cell. The hairlines,
+  like the title and the rule, start at the page's left edge (36); the first
+  column's words start 16 in from them (52), so the eye reads them as inside
+  the row. Words flush with a hairline's end look as if they had slipped out
+  of the table. The same goes for a PowerPoint table: keep its cell margins.
+  Only lines that are not a table (the title rule, a divider between two
+  blocks) leave the text on the edge.
 - A line ends on a phrase boundary. No last line of one to three characters
   (`ppt_check_typography`).
 - A one-line text box in the patterns is as tall as its line (28 for 18 pt,
