@@ -14,6 +14,7 @@ that visible at a glance and nothing else.
 | How did it change over time? | "line" (many points) or "column" (up to 6 periods) |
 | What share is one part of the whole? | "pie" with 2 to 6 parts ("Pies" below), or a single "bar_stacked" |
 | Several series over the same categories | "column" with the series side by side |
+| Do two quantities move together? | "scatter" ("Scatter" below) |
 
 No 3D, no radar, no pie with more than six slices: fold the smallest into 「その他」.
 Bars start at zero: a bar's length is its value, and a value axis cut at 80
@@ -33,6 +34,13 @@ the point; then the axis labels show where it starts.
 | Source | 36, 508, 780, 20 | text box, margins 0, 12 `dark2`, left-aligned, clear of the slide number at the right (「※出典 厚生労働省 人口動態統計」) |
 
 Without a side panel the chart takes 36, 168, 888, 332.
+
+Chart pages in a row do not all take the side panel (patterns.md, "Vary the
+pages"). The other forms: the chart full width with a callout on the bar or
+point in focus ("Draw the point onto it"); two small charts side by side,
+36, 168, 432, 300 and 492, 168, 432, 300, each with its heading, for two
+questions on one subject; or the one number as a big number page with the
+chart left out.
 
 ### Make it quiet
 
@@ -65,6 +73,24 @@ series in the accent with its label inside the bar (`data_label_position`
 stacked chart cannot put a label above its bar; for that, a text box (18
 bold `accent1`, centred on the bar, 8 pt above its top), measured on the
 preview.
+
+### Scatter
+
+A scatter answers whether two quantities move together. `ppt_add_chart`
+"scatter"; in `ppt_set_chart_data` the categories are the x values and each
+series the y values.
+
+1. The points in focus in a second series over the same x values, `null`
+   where a point is not in it: that series in the accent, the rest #BFBFBF
+   (`ppt_set_chart_series` `color`).
+2. Name both axes with `ppt_format_chart_axis` `title`, the unit in it
+   (「訪問回数（回）」「受注金額（万円）」). The axes may start above zero:
+   there are no bar lengths to read.
+3. Labels on a scatter can only sit at the point: name the points in focus
+   with text boxes measured on the preview, 16 bold `accent1`, 8 pt from the
+   point.
+4. A trend line only when the lead claims the trend; the side text says that
+   a relation is not a cause when the audience might read it as one.
 
 ### Pies
 

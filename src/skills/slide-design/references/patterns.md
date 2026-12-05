@@ -21,6 +21,70 @@ sentences elsewhere, 「・」 between parallel words, no colons or dashes.
 
 ---
 
+## Choosing a pattern
+
+Choose by the content, not by looks.
+
+| The content is | Pattern |
+|---|---|
+| 2 or 3 parallel points with little text | Row of three (circles or cards) |
+| 2 to 4 parallel points with more text | Stacked rows |
+| 4 to 8 parallel items | Tile grid |
+| Sizes to compare (market, share) | Size circles |
+| Steps in order | Flow |
+| Steps with more text, or phases | Phase columns |
+| Steps with dates, what happens next | Schedule: flow or table (pages.md) |
+| Old vs new, problem vs solution | Before and after |
+| Items on two axes | Matrix |
+| Options against criteria | Comparison table |
+| Conditions, terms, specifications | Label and value table |
+| Trend, comparison of quantities | Chart (data reference) |
+| Notes, cautions, Q&A | Text page |
+| One statement to remember | Message page |
+| The usual way against the better way, shown as two exhibits | Right beside wrong |
+| How to work a screen, a form or an app | Screenshot with steps |
+| What the audience worries about or says | Voices round a figure |
+| Two procedures, one with steps the other leaves out | Two flows compared |
+| Two things that together give a result | Sum |
+| Levels that build on each other, or a funnel | Layers |
+| A person's words that carry the point | Quote page (pages.md) |
+| A person, a place or a case with a picture | Half-bleed picture page (pages.md) |
+| A task the audience does in the session | Exercise page (pages.md) |
+| A break | Break page (pages.md) |
+
+The same pattern can be drawn in more than one way; pick the one the amount
+of text fits.
+
+## Vary the pages
+
+A deck that repeats a few forms looks made by a machine even when every
+page is right. The frame stays put on every content page; what changes from
+page to page is the object area. Before building, fill the outline's pattern
+column for every page and read it down:
+
+- No pattern three pages in a row, and not twice in a row unless the repeat
+  is the point (the same chart with the focus moved). Four chart pages in a
+  row take four forms: chart and side panel, the chart full width with a
+  callout on it, two small charts side by side, a big number.
+- Two exhibits side by side (Before and after, Right beside wrong) at most
+  twice in a deck; a third comparison takes another form (a table, two flows,
+  one exhibit with the fault marked on it).
+- About one page in five leaves the boxed object area: a big number, a
+  message page, a quote, a picture page, voices round a figure. The cover,
+  the question page and the closing count.
+- Leave out the lead where the object says the point itself (a big number,
+  cards with sentence headings, a quote): the page gains 72 pt and the
+  rhythm changes.
+- The same relation can be drawn in more than one form (a flow as chevrons,
+  as a band, as two flows compared; parts as a pie, a stacked bar, a sum).
+  Choose by the amount of text and by what to put in focus, and do not reuse
+  last page's form when another fits as well.
+- Cards are one form among many. A deck where most pages are white boxes on
+  grey reads as a template; draw some pages on the page itself (lines,
+  circles, a picture, big type) with no box at all.
+
+---
+
 ## 1. Row of three: circles
 
 For three parallel points with little text: features, uses, target users.
@@ -312,3 +376,96 @@ asked for.
 - The title placeholder keeps its topic so the outline stays readable; give
   it white text at the usual place, so it reads as a small heading on the
   coloured page.
+
+## 15. Right beside wrong
+
+Two exhibits side by side: the usual way and the better way, a chart drawn
+wrongly and the same chart drawn right. Not the Before and after pattern,
+whose rows read across: here each side is one picture to look at.
+
+| Element | Box | Style |
+|---|---|---|
+| Left pill | 36, 168, 432, 36 | "rounded_rectangle", #8C8C8C, no line; 18 bold white, centred. Name the difference, not the verdict (「軸を80から」, not 「悪い例」) |
+| Right pill | 492, 168, 432, 36 | the same in `accent1` (「軸を0から」) |
+| Left exhibit | card 36, 216, 432, 212; the chart or page inside at 52, 232, 400, 180 | the card colour, no line |
+| Right exhibit | card 492, 216, 432, 212; inside at 508, 232, 400, 180 | the same |
+| Verdict | 36, 440, 432, 56 and 492, 440, 432, 56 | text boxes, margins 0, 18 bold, centred: `dark1` on the left, `accent1` on the right; one sentence each, what the reader sees (「前年の2倍に見えます。」「差は約7%だと読めます。」) |
+
+The wrong exhibit shows the same data as the right one with only the one
+fault changed, in greys; the right one carries the accent. Invented figures
+get 「※数値は説明用の例です」 at 36, 508. No arrow between the two: the pills
+already say which is which.
+
+## 16. Screenshot with steps
+
+How to work a screen: the screen on the left, the steps on the right.
+
+| Element | Box | Style |
+|---|---|---|
+| Screen | 36, 168, 584, 332 | `ppt_add_picture`, `ppt_crop_picture` `crop_fit` "shape" to the part that matters; a 0.75 pt #D9D9D9 line round it when the screen is white |
+| Mark on the screen | round the control, 4 pt larger than it on each side | rectangle, no fill, 3 pt `accent1` line |
+| Number on the mark | "oval" 28, centred on the mark's top-left corner | `accent1`, white digit 16 bold |
+| Step i (from 0, up to four) | circle 644, 176 + i·72, 28, 28; text 684, 176 + i·72, 240, 64 | the circle as above; text margins 0, 16 `dark1`, top: one short sentence with the control's name in bold (「**保存**を押します。」) |
+
+Measure each control on the preview (`pixels_per_point`) before drawing its
+mark. More than four steps: split them over two pages, each with its own
+crop of the screen.
+
+## 17. Voices round a figure
+
+What the audience worries about or says, round one figure. A page with no
+grid on purpose, for a change of pace; no lead when the conclusion is the
+next page's.
+
+| Element | Box | Style |
+|---|---|---|
+| Figure | icon 144, at 408, 320 | `ppt_add_svg_icon` (a person, a group), `dark2` |
+| Voice 1, 2 | 196, 184, 248, 64 and 516, 184, 248, 64 | "rectangular_callout" in the card colour, no line, its pointer turned to the figure (`ppt_update_shape` `adjustments`); 16 bold `dark1`, two lines, centred |
+| Voice 3, 4 | 36, 316, 248, 64 and 676, 316, 248, 64 | the same |
+
+Each voice is a finished sentence in the speaker's words (「資料を作るたびに
+グラフで迷う。」), never a keyword. Three voices drop the fourth box; five or
+more is a list, not this page.
+
+## 18. Two flows compared
+
+The procedure as it is and as it should be, where the better one leaves
+steps out or adds one.
+
+| Element | Box | Style |
+|---|---|---|
+| Left band | 36, 168, 400, 40 | #8C8C8C, 18 bold white, centred (「いまの手順」) |
+| Right band | 524, 168, 400, 40 | `accent1` (「これからの手順」) |
+| Step i (from 0, up to five) | 36, 220 + i·60, 400, 40 and 524, 220 + i·60, 400, 40 | rectangles in the card colour, no line, 16 bold `dark1`, centred; a step only the better flow has in `accent1` with white text |
+| Arrow between steps | "down_arrow" 12 × 12 centred under each step | #BFBFBF |
+| A skipped stretch | one #D9D9D9 line where the steps the other side does not have would be, with a 16 `dark2` note beside it (「確認は2回から1回に」) | |
+
+Line up the steps that both flows share at the same height, so the gap shows
+what was taken out.
+
+## 19. Sum
+
+Two things that together give the result: the method and the tool, the data
+and the question.
+
+| Element | Box | Style |
+|---|---|---|
+| Panel 1 | 36, 168, 396, 200 | the card colour; heading 20 bold `dark1` at 60, 192, 348, 32; text 16 `dark1` at 60, 236, 348, 108 |
+| Plus | text box 432, 236, 96, 64 | 「＋」 48 bold #BFBFBF, centred |
+| Panel 2 | 528, 168, 396, 200 | as panel 1 |
+| Down chevron | "chevron" rotated 90, centred at x 480, 376 → 404 | #D9D9D9 |
+| Result | text box 36, 420, 888, 56 | 28 bold `accent1`, centred: one sentence |
+
+## 20. Layers
+
+Levels that build on each other (a pyramid) or narrow (a funnel), each level
+explained to its right.
+
+| Element | Box | Style |
+|---|---|---|
+| Shape | "triangle" or a funnel built of "trapezoid"s at 36, 168, 400, 332, cut into three to five levels by white lines 4 pt | the levels in the accent from dark (the base, or the top of a funnel) to pale (mix with white 25 % per level) |
+| Hairline per level | from the level's middle at the shape's edge to x 924 | `ppt_add_line`, 0.75 pt #BFBFBF |
+| Heading per level | 468, level's middle − 30, 456, 28 | 18 bold `dark1` |
+| Line per level | 468, level's middle + 2, 456, 28 | 16 `dark1` |
+
+Labels go beside, never inside the narrow levels.

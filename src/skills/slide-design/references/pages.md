@@ -251,6 +251,7 @@ Choose by the content:
 | More pages than that | Numbered rows of the sections alone |
 | 4 to 6 sections, no pages under them | Numbered rows |
 | A talk or webinar with 3 or 4 sections | Circles |
+| A session with times, a break or an exercise | Times |
 | Fewer than 3 sections | No agenda |
 
 **Grouped.** Rows of pitch 60 (48 tall, 12 apart), at most six, the block
@@ -288,6 +289,18 @@ at x 36, 265, 494, 723, centred on y 300; `accent1`, no line; the section
 name as the circle's own text, 20 bold white, centred, two lines of at most
 eight characters.
 
+**Times.** For a study session or a workshop: when each part starts and how
+long it takes. Rows of pitch 56, at most seven, centred in 96 → 500: row i's
+centre c = 96 + (404 − 56·n) / 2 + 28 + 56·i.
+
+| Element | Box | Style |
+|---|---|---|
+| Time | text box 180, c − 14, 120, 28 | 18 bold `accent1`, right, margins 0 (「15:00」) |
+| Dot | "oval" 323, c − 5, 10, 10 | `accent1`, no line |
+| Spine | `ppt_add_line` x 328 from the first dot to the last | 2 pt #D9D9D9, behind the dots |
+| Kind | "rounded_rectangle" 348, c − 14, 64, 28 | only on a break or an exercise: 「休憩」 #8C8C8C, 「演習」 `accent1`; 14 bold white, centred |
+| Item | text box 424, c − 16, 456, 32 | 18 bold `dark1`, middle, margins 0; its length as an aside 「（10分）」 at 14 `dark2` |
+
 Items are the section and page names as noun phrases, the same words the
 section dividers and the page titles use.
 
@@ -306,6 +319,10 @@ every section but the current one: their fills #D9D9D9, their text #6E6E6E
 same way. The current
 section keeps the accent and `dark1`. The title stays the agenda's, so
 `ppt_check_layout` reports `duplicate_titles` on the copies: intended.
+Shown again at most twice in a deck: with four or more sections, show it
+after the break and before the exercise, and let the other sections start
+on their own first page. Four copies of one agenda in twenty pages is a
+quarter of the deck saying the same thing.
 
 **A coloured page.** Use the `section_header` layout. Page `accent1`
 (`ppt_set_slide_background`), or the cover's gradient and circles when the
@@ -459,6 +476,21 @@ The picture inside a dark frame, the statement on it.
 - The statement centred on the photo: text box 72, 200, 816, 140, 36 bold
   white, centred, `char_spacing` 4, `line_spacing_pt` 56, two lines.
 
+### Break page
+
+A break in a session: when it ends, and what comes next.
+
+- The Message page (patterns.md) by default, the page `accent1`; or a photo
+  page when the deck still has a full-page picture to spend (at most three,
+  above): a calm picture (a cup, a window), never people looking at the
+  camera.
+- The title placeholder keeps 「休憩」 in white at the usual place.
+- The statement: text box 96, 180, 768, 120, 40 bold white, centred: the
+  time to come back, enlarged 1.6× (「15:35に再開します。」), `line_spacing_pt`
+  fixed so the line does not drop.
+- The second line: 96, 316, 768, 40, 18 white, centred: what comes after the
+  break (「後半は、誤解されない描き方です。」).
+
 ### Question page
 
 A question the audience answers for themselves, from their own experience
@@ -481,6 +513,59 @@ subject (japanese.md, 言い切る).
 - The question: text box 528, 150, 384, 240, `auto_size` "none", 32 bold
   white, `char_spacing` 3, `line_spacing_pt` 52, `space_after` 24; one or two
   questions of two lines each, broken by hand.
+- No title at the top: at 36, 12 it would sit on the bare photo. Put the
+  question itself in the title placeholder, moved to the question's box and
+  styled as the question, so the outline keeps it; `inconsistent_titles` for
+  this page is intended.
+
+### Half-bleed picture page
+
+A person, a place or a case, the picture running off three edges on the
+left and the page's content on the right. On the 「写真と見出し」 layout
+(skill, section 2): title at 352, 12, 572, 52, rule 352 → 924.
+
+- The picture: `ppt_add_picture` at 0, 0, 320, 540, `ppt_crop_picture`
+  `crop_fit` "shape", in colour.
+- The content in 352 → 924, from 84 (with a lead) or 96: a profile, a
+  quote, three facts in stacked rows. Columns: 352 / 272 and 652 / 272, or
+  one of 572.
+- It counts as a picture page, not a full-page one: at most two in a deck,
+  never two in a row.
+
+### Quote page
+
+The words of a real person that carry the point: a customer, an expert, a
+participant. Only words someone said or wrote, with the source; never a
+quote made up, and never one put in the mouth of a real person.
+
+- No lead: the quote is the point.
+- The person: a photo 36, 120, 280, 260, cropped to the face and shoulders,
+  in colour; name 16 bold `dark1` at 36, 392, 280, 24, centred; role and
+  source 12 `dark2` at 36, 420, 280, 40, centred. Without a photo, an icon
+  96 (`dark2`) at 128, 168.
+- The quote: text box 352, 112, 572, 360, `auto_size` "none", middle, 24 bold
+  `dark1`, `line_spacing_pt` 38, the key phrase in `accent1`
+  (`ppt_format_text_range`). No quotation marks and no 「」 round the
+  whole: the layout says it is a quote.
+
+### Exercise page
+
+A task the audience does in the session, then its answer page.
+
+- Title 「演習」 or 「演習1 売上表を読む」. The lead is the task, the one lead
+  that asks for an action (「表から、前年より売上が減った店舗を3つ選んで
+  ください。」).
+- The material on the left: 36, 168, 584, 332 (a table, a chart, a picture
+  of the sheet).
+- The panel: 644, 168, 280, 332 in the card colour, no line. 「時間」 16 bold
+  `dark1` at 668, 192, 232, 24; 「8分」 48 bold `accent1`, the unit at 24, at
+  668, 220, 232, 64; a hairline 668 → 900 at 300, 0.75 pt #D9D9D9; then up
+  to three steps, a numbered circle 28 at 668, 316 + i·56 and 16 `dark1` text
+  at 708, 316 + i·56, 192, 48 (「1人で考える」「隣の人と比べる」).
+- Work done on paper or in pairs: say so in a 12 `dark2` note at 36, 508.
+- The answer page duplicates it: title 「演習の答え」, the lead states the
+  answer, the answer is marked on the same material in `accent1`, and the
+  panel gives the reason in place of the time and steps.
 
 ## Member introduction
 

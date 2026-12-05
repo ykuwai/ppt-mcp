@@ -167,7 +167,14 @@ lead goes on 「タイトルとリード」 and gets its lead with
 on 「タイトルと罫線」, because an empty lead placeholder is reported. The key
 pages take the 「強調」 layout (the page border below; or the quieter left
 band). A layout made with `based_on` is a copy: changing the frame later means
-rebuilding each layout with `replace` true, and the result names the copies. Turn the numbers on once with `ppt_set_headers_footers`. The cover,
+rebuilding each layout with `replace` true, and the result names the copies.
+A deck with half-bleed picture pages (pages.md) adds a fourth layout,
+「写真と見出し」, `based_on` 「タイトルと罫線」 with the title at 352, 12, 572,
+52 and the rule 352 → 924, so those pages keep a title in its placeholder.
+To change a layout later, or to draw more on it (a logo, a band), the shape
+tools take `layout_name` in place of `slide_index` (`ppt_add_shape`,
+`ppt_update_shape`, `ppt_set_fill`, `ppt_delete_shape`, ...); every slide on
+the layout follows. Turn the numbers on once with `ppt_set_headers_footers`. The cover,
 section dividers and photo pages keep their own layouts. On a Mac the tool
 needs the VBA add-in; when it refuses, and in an existing deck or template,
 whose own layouts stay, build the frame on the first content page as below
@@ -451,28 +458,13 @@ border, a shadow, a bigger box or an extra colour.
 
 ## 8. Choosing a pattern
 
-Choose by the content, not by looks. The patterns reference gives each one
-with coordinates.
-
-| The content is | Pattern |
-|---|---|
-| 2 or 3 parallel points with little text | Row of three (circles or cards) |
-| 2 to 4 parallel points with more text | Stacked rows |
-| 4 to 8 parallel items | Tile grid |
-| Sizes to compare (market, share) | Size circles |
-| Steps in order | Flow |
-| Steps with more text, or phases | Phase columns |
-| Steps with dates, what happens next | Schedule: flow or table (pages reference) |
-| Old vs new, problem vs solution | Before and after |
-| Items on two axes | Matrix |
-| Options against criteria | Comparison table |
-| Conditions, terms, specifications | Label and value table |
-| Trend, comparison of quantities | Chart (data reference) |
-| Notes, cautions, Q&A | Text page |
-| One statement to remember | Message page |
-
-The same pattern can be drawn in more than one way; pick the one the amount
-of text fits, and vary between pages only where the content differs.
+Choose by the content, not by looks: the table at the top of the patterns
+reference names a pattern for each kind of content, and the patterns and
+pages references give each one with coordinates. Then read the outline's
+pattern column down before building ("Vary the pages" there): no pattern
+three pages in a row, two exhibits side by side at most twice, and about
+one page in five out of the boxed object area (a big number, a message, a
+quote, a picture). The frame stays put; the object area changes.
 
 ## 9. Working method
 
@@ -487,9 +479,9 @@ of text fits, and vary between pages only where the content differs.
    arrowhead and what it points at, the last dot of a line, a digit in its
    circle, a label on its bar. Each must stand clear (at least 4 pt) or sit
    exactly where it is meant to.
-5. Pages start as copies of the frame page (deck-storytelling, "Building"),
-   so the frame stays put. When a pattern repeats, duplicate the finished
-   page instead and change its text.
+5. Pages are added on the deck's layouts (section 2), so the frame stays
+   put. When a pattern repeats, duplicate the finished page and change its
+   text, then check "Vary the pages" (patterns reference) before a third copy.
 6. At the end: `ppt_check_layout` with no `slide_index`,
    `ppt_check_typography`, and a preview of every page. List every picture
    with the pages it is on, and ask of each whether it shows that page's
