@@ -493,7 +493,7 @@ How slides should look is in the `slide-design` skill and how to plan a deck in 
 - Colours by theme name (`"accent1"`, `"dark1"`) where a tool takes them, so shapes follow the theme. One accent colour, greys for the rest.
 - Flat shapes: no shadows, gradients or borders on cards. Lines run the full width or join two things.
 - An icon only where it says more than a word would; most slides need none. Never emoji.
-- Font sizes: titles 24–32 pt, the message sentence 20 pt, body text 16 pt or more, notes 12–14 pt, sources 10 pt.
+- Font sizes: titles 24–32 pt, the message sentence 20 pt, body text 16 pt or more, notes 12–14 pt, sources 12 pt.
 
 Standard 16:9 slide = 960 × 540 pt. Always ensure sufficient contrast between text and background.
 

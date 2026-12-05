@@ -27,7 +27,7 @@ No 3D, no radar, no pie with more than four slices.
 | Side label | 668, 200, 232, 28 | text box, margins 0, 16 bold `dark2` (「2025年度の死亡者数」) |
 | Side number | 668, 232, 232, 72 | text box, margins 0, 48 bold `accent1`, unit at 24 with `ppt_format_text_range` |
 | Side text | 668, 316, 232, 160 | text box, margins 0, 16 `dark1`, two to four lines |
-| Source | 36, 504, 888, 20 | text box, margins 0, 10 `dark2`, right-aligned (「※出典 厚生労働省 人口動態統計」) |
+| Source | 36, 508, 780, 20 | text box, margins 0, 12 `dark2`, left-aligned, clear of the slide number at the right (「※出典 厚生労働省 人口動態統計」) |
 
 Without a side panel the chart takes 36, 168, 888, 332.
 
@@ -82,7 +82,7 @@ comparisons on fixed criteria. At most six rows and five columns on a page.
 
 | Cell | Fill (grey tone) | Fill (white tone) | Text |
 |---|---|---|---|
-| Header row | #A6A6A6; the column in focus `accent1` | the same | 16 bold white, centred |
+| Header row | #8C8C8C; the column in focus `accent1` | the same | 16 bold white, centred |
 | Label column | #F2F2F2 | #E6E6E6 | 16 bold `dark1`, left |
 | Values | white | #F2F2F2 | 16 `dark1`; numbers right-aligned, short text centred, sentences left |
 | The column or row in focus | white | #F2F2F2 | bold, `accent1` |

@@ -122,7 +122,12 @@ Every content page has the same four bands, in the same place on every page.
   then starts at 96.
 - Titles must differ from page to page (the deck check reports
   `duplicate_titles`): 「導入の流れ」 and 「運用の流れ」, not two 「流れ」.
-- Slide numbers: `ppt_set_headers_footers` with `slide_number_visible`. A
+- Slide numbers: `ppt_set_headers_footers` with `slide_number_visible`
+  (it is deck-wide: delete the number on the cover with `ppt_delete_shape`).
+  Templates draw the number in a pale grey that fails the contrast check;
+  give it `dark2` at 12 pt and put it at 852, 508, 72, 20, right-aligned, so
+  it ends at 924. Do this on the first finished page; pages duplicated from
+  it keep it. A
   logo, if the user has one, goes top right: right edge 924, height at most
   28, centred on y 38. Leave it off pages where a photo or colour fills the
   page.
@@ -160,13 +165,13 @@ tall as its content needs and is centred vertically in the object area.
 | Label in a shape | 16 to 18 | bold |
 | Body text | 16 | regular, `dark1` |
 | Note in a callout or beside a diagram | 14 | bold or regular, `dark1` |
-| Source, footnote | 10 to 12 | regular, `dark2` |
+| Source, footnote | 12 | regular, `dark2` |
 | Featured number | 40 to 72 | bold; its unit at half the size |
 
 - Fonts: macOS, Hiragino Sans for Japanese and Latin; Windows, BIZ UDPゴシック
   with Segoe UI. Never 游ゴシック, never a Light weight. Set them with
   `ppt_set_default_fonts` and again on every title.
-- Text is `dark1` (#404040), never black. Secondary text is `dark2` (#7F7F7F).
+- Text is `dark1` (#404040), never black. Secondary text is `dark2` (#666666).
 - At most three sizes on a page besides a featured number.
 - Body text is left-aligned in a column; short labels in a shape are centred.
 - A line ends on a phrase boundary. No last line of one to three characters
@@ -175,7 +180,7 @@ tall as its content needs and is centred vertically in the object area.
 ## 4. Colour
 
 Set the theme first with `ppt_set_theme_colors`: `dark1` "#404040",
-`light1` "#FFFFFF", `dark2` "#7F7F7F", `light2` "#F2F2F2", `accent1` the
+`light1` "#FFFFFF", `dark2` "#666666", `light2` "#F2F2F2", `accent1` the
 brand colour (default "#1585DC"), `accent2` "#C00000".
 
 | Use | Colour |
@@ -183,8 +188,9 @@ brand colour (default "#1585DC"), `accent2` "#C00000".
 | Page | #F7F7F7 (grey tone) or white (white tone); an existing deck keeps its own |
 | Card, tile, panel, callout | white on the grey tone, #F2F2F2 on the white tone |
 | Text | `dark1` #404040 |
-| Secondary text, the side you are not recommending | `dark2` #7F7F7F |
-| What is compared against: other companies, last year, the old way | #D9D9D9 fill, #A6A6A6 or #7F7F7F text |
+| Secondary text, the side you are not recommending | `dark2` #666666 |
+| What is compared against: other companies, last year, the old way | #D9D9D9 fill, `dark2` text |
+| A grey band, header or mark with white text (the side not in focus) | #8C8C8C; white text on it only bold and 16 pt or larger |
 | The one thing to look at | `accent1` |
 | Highlight surface (the step in focus) | the accent at 10 %: #E8F3FC for the default blue |
 | A real opposition (increase vs decrease, our column) | `accent2`, once |
@@ -307,7 +313,8 @@ of text fits, and vary between pages only where the content differs.
 4. Run `ppt_check_layout` on the page and look at `ppt_get_slide_preview`.
    Compare the preview with section 1 item by item; a single hit means the
    page is not done.
-5. Build the next page by duplicating a finished one
-   (`ppt_duplicate_slide`) when the pattern repeats, so the frame stays put.
+5. Pages start as copies of the frame page (deck-storytelling, "Building"),
+   so the frame stays put. When a pattern repeats, duplicate the finished
+   page instead and change its text.
 6. At the end: `ppt_check_layout` with no `slide_index`,
    `ppt_check_typography`, and a preview of every page.

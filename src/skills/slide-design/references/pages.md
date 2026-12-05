@@ -19,7 +19,7 @@ things at most: the title, who it is for, who it is from, the date, and
 | Element | Box | Style |
 |---|---|---|
 | Recipient | 36, 32, 600, 28 | text box, margins 0, 16 bold `dark1` (「株式会社〇〇 御中」) |
-| Title | title placeholder at 36, 196, 560, 104 | 36 bold `dark1`, left, `vertical_anchor` "bottom", two lines at most, broken by hand |
+| Title | title placeholder at 36, 196, 560, 104 | 36 bold `dark1`, left, `vertical_anchor` "bottom", margins 0, two lines at most, broken by hand |
 | Subtitle | subtitle placeholder at 36, 312, 560, 32 | 18 `dark2`, left |
 | Sender and date | 36, 476, 560, 28 | text box, margins 0, 14 `dark2` (「株式会社△△ ｜ 2026年12月」) |
 | Picture or colour | 624, 0, 336, 540 | a photo cropped to the box (`ppt_crop_picture` `crop_fit` "shape"), or a rectangle in `accent1`; it runs off the top, right and bottom edges |
@@ -51,7 +51,7 @@ Two ways; use one for the whole deck.
 
 **The agenda again.** Duplicate the agenda (`ppt_duplicate_slide`) and grey
 out every item but the current one: their numbers #D9D9D9, their text
-#A6A6A6. The current item keeps the accent and `dark1`. The title stays
+#8C8C8C. The current item keeps the accent and `dark1`. The title stays
 「目次」.
 
 **A coloured page.** Use the `section_header` layout. Page `accent1`
@@ -69,11 +69,11 @@ The page asks for what the audience should do. Never only
 |---|---|---|
 | Title | the frame's title | 「今後の進め方」 or 「ご検討のお願い」 |
 | Lead | the frame's lead | the ask in a sentence with a date: 「12月20日までに、B案で進めるかご判断をお願いします。」 |
-| Rows | up to four, pitch 64, from 184 | per row: what (36, w 520, 18 bold `dark1`), who (580, w 160, 16 `dark1`), by when (764, w 160, 16 `dark1`); hairline 0.75 pt #D9D9D9 under each |
-| Header of the rows | 36, 168 − 4, at 14 `dark2` | 「内容」「担当」「期限」 in the three column positions |
+| Header of the rows | 168, height 20, at 14 bold `dark2` | 「内容」「担当」「期限」 at x 36, 580 and 764 |
+| Rows | up to four, pitch 56, from 196, height 40, `vertical_anchor` "middle" | per row: what (36, w 520, 18 bold `dark1`), who (580, w 160, 16 `dark1`), by when (764, w 160, 16 `dark1`); hairline 0.75 pt #D9D9D9 at the row's top + 48, 36 → 924 |
 
 Contact details, if the user wants them, go in a panel in the card colour at
-36, 432, 888, 56 with 16 `dark1` text.
+36, 436, 888, 56 with 16 `dark1` text.
 
 ## Company profile
 
@@ -94,7 +94,7 @@ For a plan over weeks or months.
 | Element | Box | Style |
 |---|---|---|
 | Task column | 36, top, 216 wide | text boxes, margins 0, 16 bold `dark1` |
-| Period header | from x 268 to 924, split into equal columns, at 168, height 32 | rectangles, #A6A6A6, no line; 14 bold white, centred (「1月」) |
+| Period header | from x 268 to 924, split into equal columns, at 168, height 32 | rectangles, #8C8C8C, no line; 16 bold white, centred (「1月」) |
 | Row | pitch 48 from 216, at most six | hairline 0.75 pt #D9D9D9 under each, 36 → 924 |
 | Bar | from its start column to its end column, height 20, centred in the row | rectangle, no line; `accent1` for the work this deck is about, #D9D9D9 for the rest |
 | Milestone | a "diamond" 16 × 16 on the row, `accent2` | one or two at most, with a 14 pt label under it |

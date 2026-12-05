@@ -117,13 +117,17 @@ The pattern names come from the slide-design skill. Check the outline:
 2. A new deck: set the theme colours, the fonts and the page tone
    (slide-design, sections 2 to 4). An existing deck or a template: read its
    look instead and keep it.
-3. Add all pages with their layouts in one `ppt_run_steps` call
-   (`ppt_add_slide` with `count`, or one call per page), and put every title
-   in its title placeholder. Run `ppt_get_all_text`: the titles are the
+3. Build the cover, then one content page's frame only: the title
+   restyled, the rule, the slide number (slide-design, section 2).
+4. Make every other content page from that frame with `ppt_duplicate_slide`
+   (`count`), so the frame is never restyled by hand, and put each page's
+   title in its title placeholder in one `ppt_run_steps` call. Agenda,
+   divider and closing pages that need another layout are added the same
+   way or with `ppt_add_slide`. Run `ppt_get_all_text`: the titles are the
    outline, now in the file.
-4. Build the pages one at a time, following the slide-design patterns.
+5. Build the pages one at a time, following the slide-design patterns.
    Finish and check each page before the next.
-5. Write the speaker notes.
+6. Write the speaker notes.
 
 ## 7. Speaker notes
 

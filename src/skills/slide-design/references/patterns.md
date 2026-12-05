@@ -63,8 +63,8 @@ Row height for n rows: h = (332 − 16·(n−1)) / n, top of row i (from 0):
 |---|---|---|
 | Row | 36, top, 888, h | rectangle, white, no line |
 | Icon | 76, top + (h−56)/2, 56, 56 | `accent1`, filled |
-| Heading | 168, top + h/2 − 34, 716, 28 | text box, margins 0, 20 bold `accent1`, left |
-| Text | 168, top + h/2 − 2, 716, 44 | text box, margins 0, 16 `dark1`, left, at most two lines (44 characters each) |
+| Heading | 168, top + (h − 76)/2, 716, 28 | text box, margins 0, 20 bold `accent1`, left |
+| Text | 168, top + (h − 76)/2 + 32, 716, 44 | text box, margins 0, 16 `dark1`, left, at most two lines (44 characters each) |
 
 The headings are parallel noun phrases; the text under each is a full
 sentence. Without icons, start the heading and the text at 68.
@@ -120,8 +120,8 @@ x = 36, 223.2, 410.4, 597.6, 784.8 and no icons.
 | Label | the tile's own text | 18 bold `dark1`, centred, `vertical_anchor` "bottom", `margin_bottom` 28 |
 | Arrow in each gap | gap centre − 14, 249, 28, 20 | "triangle", rotation 90, #D9D9D9, no line |
 | Step in focus | its tile | fill #E8F3FC (the accent at 10 %), label `accent1` |
-| Callout | under the step in focus: width 432, centred on that tile and kept inside 36 to 924, top 384, height 88 | rectangle, white, no line; 16 bold `dark1`, centred, two lines |
-| Callout pointer | tile centre − 10, 372, 20, 12 | "triangle", white, no line |
+| Callout | under the step in focus: width 432, centred on that tile and kept inside 36 to 924, top 358, height 88 | rectangle, white, no line; 16 bold `dark1`, centred, two lines |
+| Callout pointer | tile centre − 10, 346, 20, 12 | "triangle", white, no line |
 
 The labels are what happens at each step (「お申し込み」「ヒアリング」「初期設定」
 「稼働」), not "STEP 1". The callout explains the one step the lead sentence is
@@ -137,7 +137,7 @@ Three columns at x = 36, 340, 644, width 280.
 
 | Element | Box | Style |
 |---|---|---|
-| Phase band | x, 176, 280, 44 | "pentagon" (points right), `accent1` for the current phase and #A6A6A6 for the others, no line; 18 bold white, centred; the last phase a rectangle |
+| Phase band | x, 176, 280, 44 | "pentagon" (points right), `accent1` for the current phase and #8C8C8C for the others, no line; 18 bold white, centred; the last phase a rectangle |
 | Period | x, 228, 280, 24 | text box, margins 0, 14 `dark2`, centred (「1〜2週目」) |
 | Panel | x, 260, 280, 232 | rectangle, white, no line |
 | Content | panel text, `margin_left` 20, `margin_right` 20, `margin_top` 20, top | headings 16 bold `dark1`, each followed by a 14 pt line in `dark1`; three items at most |
@@ -149,15 +149,16 @@ For the old way against the new, a problem against its solution.
 | Element | Box | Style |
 |---|---|---|
 | Left panel | 36, 168, 400, 332 | rectangle, white, no line |
-| Left band | 36, 168, 400, 44 | rectangle, #A6A6A6, no line; 18 bold white (「これまで」) |
+| Left band | 36, 168, 400, 44 | rectangle, #8C8C8C, no line; 18 bold white (「これまで」) |
 | Right panel | 524, 168, 400, 332 | rectangle, white, no line |
 | Right band | 524, 168, 400, 44 | rectangle, `accent1`, no line; 18 bold white (「導入後」) |
 | Arrow | 460, 320, 40, 28 | "triangle", rotation 90, #D9D9D9, no line |
 | Items | panel text below the band: 36+24, 228, 352, 256 and 524+24, 228, 352, 256 | text boxes, margins 0; per item a 16 bold heading and a 14 pt line; left in `dark2`, right in `dark1` |
 
 Both sides list the same items in the same order, so each row reads across.
-Put the difference in numbers where you have them (「3日」 against 「半日」),
-with the digits enlarged.
+Put the difference in numbers where you have them (「3日」 against 「半日」).
+Keep the digits at the line's size here: enlarged digits make some lines
+taller than others and the rows stop reading across.
 
 ## 9. Matrix
 
@@ -165,7 +166,7 @@ For items placed on two axes: urgency and importance, cost and effect.
 
 | Element | Box | Style |
 |---|---|---|
-| Column bands | 172, 168, 364, 36 · 560, 168, 364, 36 | rectangles; the high side `accent1`, the low side #A6A6A6; 16 bold white |
+| Column bands | 172, 168, 364, 36 · 560, 168, 364, 36 | rectangles; the high side `accent1`, the low side #8C8C8C; 16 bold white |
 | Row bands | 36, 216, 124, 130 · 36, 370, 124, 130 | same colours; 16 bold white, centred, two lines |
 | Cells | 172, 216, 364, 130 · 560, 216 · 172, 370 · 560, 370 | rectangles, white, no line |
 | Cell content | cell text, margins 20, top | a 18 bold heading in `accent1`, then up to three 14 pt lines in `dark1` |
@@ -179,8 +180,8 @@ it as in the data reference ("Tables"); here only the layout.
 
 - Table at 36, 176, width 888. First column 216 for the criteria, the rest
   equal.
-- Header row 48 tall: competitors' headers #A6A6A6, our column's header
-  `accent1`, white bold 18.
+- Header row 48 tall: competitors' headers #8C8C8C, our column's header
+  `accent1`, white bold 16.
 - Criteria column with 16 bold `dark1`; fills of the criteria and value cells
   as in the data reference ("Style"), by the deck's tone.
 - Our column's cells 16 bold `accent1`. Marks: ◎ ○ △ ×, centred, 20 pt,
@@ -219,7 +220,7 @@ No lead sentence, no bullets. The heading names the point as a noun phrase
 |---|---|---|
 | Q mark | 36, 176 + i·108, 40, 40 | rectangle, `accent1`, no line; 20 bold white 「Q」 |
 | Question | 92, 176 + i·108, 832, 40 | text box, margins 0, 18 bold `dark1`, middle |
-| A mark | 36, 224 + i·108, 40, 40 | rectangle, #A6A6A6; 20 bold white 「A」 |
+| A mark | 36, 224 + i·108, 40, 40 | rectangle, #8C8C8C; 20 bold white 「A」 |
 | Answer | 92, 224 + i·108, 832, 48 | text box, margins 0, 16 `dark1`, top, two lines |
 
 Write 「Q」 and 「A」 in their squares; never 「Q：」 or 「Q.」 before the text.
