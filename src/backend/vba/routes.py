@@ -176,6 +176,8 @@ ROUTES = {
     ("ppt_com.advanced_ops", "_copy_animation_impl"): ALWAYS,
     ("ppt_com.animation", "_remove_animation_impl"): ALWAYS,
     ("ppt_com.tables", "_set_table_style_impl"): ALWAYS,
+    # A custom layout has no name and no shapes in the dictionary.
+    ("ppt_com.layouts", "_add_layout_impl"): ALWAYS,
     # Through the clipboard on the Mac, which recreates the shape.
     ("ppt_com.charts", "_format_chart_impl"): ALWAYS,
     ("ppt_com.charts", "_format_chart_axis_impl"): ALWAYS,

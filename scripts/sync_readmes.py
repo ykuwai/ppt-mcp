@@ -73,6 +73,7 @@ MOVED = {
     "ppt_get_slide_preview": "Export",
     "ppt_check_layout": "Layout",
     "ppt_batch_apply_formatting": "Advanced",
+    "ppt_add_layout": "Placeholders",
 }
 
 # The three tools catalog mode lists instead of the rest; not counted.

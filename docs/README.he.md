@@ -16,7 +16,7 @@
 <div dir="rtl">
 
 <p align="center">
-  <strong>שליטה ב־PowerPoint בזמן אמת ב־Windows וב־macOS —<br>שרת MCP עם <!--tools-->159<!--/tools--> כלים לסוכני AI ולמפתחים.</strong>
+  <strong>שליטה ב־PowerPoint בזמן אמת ב־Windows וב־macOS —<br>שרת MCP עם <!--tools-->160<!--/tools--> כלים לסוכני AI ולמפתחים.</strong>
 </p>
 
 ---
@@ -385,7 +385,7 @@ ESC מבטל בלי לאשר דבר, כך שאין לו תופעות לוואי 
 
 ## 🍎 תמיכה ב־macOS
 
-**עם תוספת ה־VBA, שפועלת כברירת מחדל, 3 כלים מסרבים ב־macOS; בלעדיה, <!--mac-refusals-->10<!--/mac-refusals-->. כל השאר עובדים.** שמות <!--mac-refusals-->10<!--/mac-refusals--> הכלים מופיעים
+**עם תוספת ה־VBA, שפועלת כברירת מחדל, 3 כלים מסרבים ב־macOS; בלעדיה, <!--mac-refusals-->11<!--/mac-refusals-->. כל השאר עובדים.** שמות <!--mac-refusals-->11<!--/mac-refusals--> הכלים מופיעים
 ב־[MACOS_PORT.md](../MACOS_PORT.md), סעיף 6.1, ובדיקה אוטומטית מוודאת שהרשימה מעודכנת.
 
 אותם כלים, אותם ארגומנטים, אותן תשובות. מה שמשתנה הוא מה שמילון הסקריפטים

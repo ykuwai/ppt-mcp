@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <strong>Control de PowerPoint en tiempo real en Windows y macOS:<br>un servidor MCP con <!--tools-->159<!--/tools--> herramientas para agentes de IA y desarrolladores.</strong>
+  <strong>Control de PowerPoint en tiempo real en Windows y macOS:<br>un servidor MCP con <!--tools-->160<!--/tools--> herramientas para agentes de IA y desarrolladores.</strong>
 </p>
 
 ---
@@ -411,7 +411,7 @@ Lo que se pierde en modo catálogo es el control por herramienta en el cliente: 
 
 ## 🍎 Compatibilidad con macOS
 
-**Con el complemento VBA, activado por defecto, 3 herramientas se niegan a funcionar en macOS; sin él, <!--mac-refusals-->10<!--/mac-refusals-->. El resto funciona.** Las <!--mac-refusals-->10<!--/mac-refusals--> aparecen por nombre en
+**Con el complemento VBA, activado por defecto, 3 herramientas se niegan a funcionar en macOS; sin él, <!--mac-refusals-->11<!--/mac-refusals-->. El resto funciona.** Las <!--mac-refusals-->11<!--/mac-refusals--> aparecen por nombre en
 la sección 6.1 de [MACOS_PORT.md](../MACOS_PORT.md), y una prueba se encarga de que esa lista sea exacta.
 
 Las mismas herramientas, los mismos argumentos, las mismas respuestas. Lo que

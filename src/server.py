@@ -657,6 +657,13 @@ try:
 except ImportError:
     logger.debug("placeholders module not yet available")
 
+# Layout tools
+try:
+    from ppt_com.layouts import register_tools as register_layout_tools
+    register_layout_tools(mcp)
+except ImportError:
+    logger.debug("layouts module not yet available")
+
 # Formatting tools
 try:
     from ppt_com.formatting import register_tools as register_formatting_tools

@@ -535,10 +535,10 @@ through a text style's `ruler`.
 The table above is by area. This is the list a user actually wants, and it is
 checked against the code by a test, so it cannot quietly go stale.
 
-**159 tools. 149 do the job. 10 always refuse.** These are the counts without
-the VBA bridge (6.3); with it, seven of the ten work (tags, selecting
+**160 tools. 149 do the job. 11 always refuse.** These are the counts without
+the VBA bridge (6.3); with it, eight of the eleven work (tags, selecting
 shapes, table styles, removing and copying one animation, a freeform node's
-editing type), and so do most refused arguments.
+editing type, adding a slide layout), and so do most refused arguments.
 
 | Why | Tools |
 |---|---|
@@ -547,6 +547,7 @@ editing type), and so do most refused arguments.
 | No tags anywhere in the dictionary | `ppt_set_tag`, `ppt_get_tags` |
 | Deleting one effect answers -50 and clearing its shape costs the slide | `ppt_remove_animation`, `ppt_copy_animation` |
 | No table style, only the text direction | `ppt_set_table_style` |
+| A custom layout cannot be copied, has no name and answers no shapes | `ppt_add_layout` |
 | No ExecuteMso and no StartNewUndoEntry | `ppt_execute_mso`, `ppt_start_undo_entry` |
 | No Boolean merge verbs (union, combine, intersect, subtract, fragment), and no shape range to merge | `ppt_merge_shapes` |
 
