@@ -927,14 +927,37 @@ def _add_line_impl(slide_index, begin_x, begin_y, end_x, end_y,
     _verify_created(
         line, None, None, expected_type=k.shape_type_line, what="line"
     )
+    warning = _place_line_box(line, begin_x, begin_y, end_x, end_y)
     name = line.name()
     placed = place_in_zorder(slide, line, zorder)
-    return {
+    result = {
         "success": True,
         "shape_name": name,
         "shape_index": placed.get("z_position", line.z_order_position()),
         **placed,
     }
+    if warning:
+        result["warnings"] = [warning]
+    return result
+
+
+def _place_line_box(line, begin_x, begin_y, end_x, end_y):
+    """Put a line's box where its two ends say, and report it if it will not go.
+
+    PowerPoint for Mac flips a line drawn left or up, but leaves its box's
+    corner at the begin point: (500, 100) to (100, 300) came out as a line
+    from (900, 100) to (500, 300) (16.114, 2026-12-05).
+    """
+    left, top = min(begin_x, end_x), min(begin_y, end_y)
+    if abs(line.left_position() - left) > 0.5:
+        line.left_position.set(left)
+    if abs(line.top() - top) > 0.5:
+        line.top.set(top)
+    got = (line.left_position(), line.top())
+    if abs(got[0] - left) > 0.5 or abs(got[1] - top) > 0.5:
+        return (f"The line's box is at ({got[0]:g}, {got[1]:g}), not ({left:g}, {top:g}): "
+                "move it with ppt_update_shape left and top.")
+    return None
 
 
 def _list_shapes_impl(slide_index):
