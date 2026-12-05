@@ -494,7 +494,18 @@ class SetParagraphFormatInput(BaseModel):
     alignment: Optional[str] = Field(
         default=None, description="'left', 'center', 'right', 'justify', or 'distribute'"
     )
-    line_spacing: Optional[float] = Field(default=None, description="Line spacing multiplier")
+    line_spacing: Optional[float] = Field(default=None, gt=0, description="Line spacing multiplier")
+    line_spacing_pt: Optional[float] = Field(
+        default=None,
+        gt=0,
+        description=(
+            "Line spacing as an exact height in points, instead of a multiple. "
+            "Every line is then that tall whatever its characters' sizes, so a "
+            "number enlarged inside a sentence rises above the line instead of "
+            "pushing the line down. About 1.5 times the text's size: 30 for "
+            "20 pt text. Not with line_spacing."
+        ),
+    )
     space_before: Optional[float] = Field(default=None, description="Space before paragraph in points")
     space_after: Optional[float] = Field(default=None, description="Space after paragraph in points")
     indent_level: Optional[int] = Field(default=None, ge=1, le=9, description="Indent level (1-9)")
@@ -509,6 +520,15 @@ class SetParagraphFormatInput(BaseModel):
             "until it is. Set it on every right-to-left paragraph."
         ),
     )
+
+    @model_validator(mode="after")
+    def one_kind_of_line_spacing(self):
+        if self.line_spacing is not None and self.line_spacing_pt is not None:
+            raise ValueError(
+                "line_spacing is a multiple and line_spacing_pt an exact height "
+                "in points; give one of them, not both"
+            )
+        return self
 
 
 class SetBulletInput(BaseModel):
@@ -1992,9 +2012,20 @@ def _format_text_range_impl(slide_index, shape_name_or_index, start, length,
     return {"status": "success", "shape_name": shape.Name, **applied}
 
 
+def _line_spacing_warning(asked, exact, rule_lines, got):
+    """A sentence when the line spacing read back is not the one asked for."""
+    if bool(rule_lines) == exact or got is None or abs(got - asked) > 0.05:
+        kind = "an exact height of" if exact else "a multiple of"
+        return (f"Line spacing of {kind} {asked} was asked for and the paragraph "
+                f"reads back {got} {'lines' if rule_lines else 'pt'}. Set it again "
+                "with ppt_set_paragraph_format.")
+    return None
+
+
 def _set_paragraph_format_impl(slide_index, shape_name_or_index, paragraph_index,
                                  alignment, line_spacing, space_before, space_after,
-                                 indent_level, first_line_indent, direction=None) -> dict:
+                                 indent_level, first_line_indent, direction=None,
+                                 line_spacing_pt=None) -> dict:
     # Checked before anything is written, so a bad value changes nothing.
     if alignment is not None and alignment not in ALIGNMENT_MAP:
         raise ValueError(
@@ -2036,9 +2067,16 @@ def _set_paragraph_format_impl(slide_index, shape_name_or_index, paragraph_index
     if alignment is not None:
         pf.Alignment = ALIGNMENT_MAP[alignment]
 
-    if line_spacing is not None:
-        pf.LineRuleWithin = msoTrue
-        pf.SpaceWithin = line_spacing
+    warnings = []
+    for asked, exact in ((line_spacing, False), (line_spacing_pt, True)):
+        if asked is None:
+            continue
+        pf.LineRuleWithin = msoFalse if exact else msoTrue
+        pf.SpaceWithin = asked
+        warning = _line_spacing_warning(asked, exact, pf.LineRuleWithin == msoTrue,
+                                        pf.SpaceWithin)
+        if warning:
+            warnings.append(warning)
 
     if space_before is not None:
         pf.LineRuleBefore = msoFalse
@@ -2054,11 +2092,14 @@ def _set_paragraph_format_impl(slide_index, shape_name_or_index, paragraph_index
     if first_line_indent is not None:
         pf.FirstLineIndent = first_line_indent
 
-    return {
+    result = {
         "status": "success",
         "shape_name": shape.Name,
         "paragraph_index": paragraph_index or "all",
     }
+    if warnings:
+        result["warnings"] = warnings
+    return result
 
 
 def _set_bullet_impl(slide_index, shape_name_or_index, paragraph_index,
@@ -2555,7 +2596,7 @@ def set_paragraph_format(params: SetParagraphFormatInput) -> str:
             params.slide_index, params.shape_name_or_index, params.paragraph_index,
             params.alignment, params.line_spacing, params.space_before,
             params.space_after, params.indent_level, params.first_line_indent,
-            params.direction,
+            params.direction, params.line_spacing_pt,
         )
         report_layout(result, params.slide_index,
                       touched_names(result) or [params.shape_name_or_index])

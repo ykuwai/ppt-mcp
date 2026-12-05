@@ -118,7 +118,9 @@ Every content page has the same four bands, in the same place on every page.
   everything below it is centred too and symmetric (a single circle, one
   statement); a centred lead over a left-aligned grid looks unstable. Break a
   two-line lead by hand with `\u000b` at a phrase boundary. At 20 pt a line
-  holds about 44 Japanese characters.
+  holds about 44 Japanese characters. Give it `ppt_set_paragraph_format`
+  `line_spacing_pt` 30, so it sits in the same place on every page whether or
+  not a number in it is enlarged.
 - A page whose object says everything on its own has no lead: the object area
   then starts at 96.
 - Titles must differ from page to page (the deck check reports
@@ -265,6 +267,12 @@ border, a shadow, a bigger box or an extra colour.
 - A number is said where it lives: in the lead sentence with only the digits
   enlarged in `accent1` (`ppt_format_text_range` with `search_text`), on the
   bar of a chart, in a table cell, inside a circle whose size shows it.
+- Enlarged digits inside a sentence make PowerPoint's line taller, which
+  pushes the whole sentence down. Give every paragraph that has them an exact
+  line height, `ppt_set_paragraph_format` `line_spacing_pt` at 1.5 times the
+  text's size (30 for 20 pt, 24 for 16 pt): the line stays where it was and
+  the digits rise above it. Enlarge them to at most 1.6 times the text, or
+  they reach into the line above.
 - When a number stands alone in a card, its label comes first, above or to
   the left, smaller: 「導入社数」 then 「211社」. The digits are 2 to 4 times the
   label's size and the unit about half the digits (`ppt_format_text_range`).

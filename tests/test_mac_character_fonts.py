@@ -145,3 +145,74 @@ def test_the_contrast_fix_names_the_theme_colour():
     assert _colour_argument("#404040", theme) == "dark1"
     assert _colour_argument("#000000", theme) == "#000000"
     assert _colour_argument("#404040", None) == "#404040"
+
+
+# ---------------------------------------------------------------------------
+# Exact line spacing: a number enlarged in a lead pushed the line down,
+# because a multiple grows with the tallest character. An exact height does
+# not (16.114, 2026-12-05).
+# ---------------------------------------------------------------------------
+class _ParagraphFormat:
+    def __init__(self, takes=True):
+        self.line_rule_within = _Value(True)
+        self.space_within = _Value(1.0)
+        self.takes = takes
+        self.line_rule_within.set = self._set_rule
+        self.space_within.set = self._set_space
+
+    def _set_rule(self, value):
+        if self.takes:
+            self.line_rule_within.value = value
+
+    def _set_space(self, value):
+        if self.takes:
+            self.space_within.value = value
+
+
+def _paragraph_call(monkeypatch, takes=True, **kwargs):
+    import ppt_mac.text as text
+    from types import SimpleNamespace
+
+    pf = _ParagraphFormat(takes)
+    target = SimpleNamespace(paragraph_format=pf)
+    shape = SimpleNamespace(text_frame=SimpleNamespace(text_range=target),
+                            name=lambda: "Lead", has_text_frame=lambda: True)
+    monkeypatch.setattr(text.ppt, "_get_app_impl", lambda: None)
+    monkeypatch.setattr(text.ppt, "_get_pres_impl",
+                        lambda: SimpleNamespace(slides={1: object()}))
+    monkeypatch.setattr(text, "goto_slide", lambda app, index: None)
+    monkeypatch.setattr(text, "_get_shape", lambda slide, name: shape)
+    monkeypatch.setattr(text, "_require_text_frame", lambda shape: None)
+    monkeypatch.setattr(text, "_target_range", lambda tr, index: target)
+    result = text._set_paragraph_format_impl(
+        1, "Lead", None, None, None, None, None, None, None, None, **kwargs)
+    return pf, result
+
+
+@macos_only
+def test_line_spacing_in_points_is_an_exact_height(monkeypatch):
+    pf, result = _paragraph_call(monkeypatch, line_spacing_pt=30)
+
+    assert pf.line_rule_within() is False
+    assert pf.space_within() == 30
+    assert "warnings" not in result
+
+
+@macos_only
+def test_line_spacing_that_does_not_take_is_reported(monkeypatch):
+    _, result = _paragraph_call(monkeypatch, takes=False, line_spacing_pt=30)
+
+    assert any("exact height of 30" in w for w in result["warnings"])
+
+
+def test_line_spacing_is_a_multiple_or_points_not_both():
+    from pydantic import ValidationError
+
+    from ppt_com.text import SetParagraphFormatInput
+
+    base = dict(slide_index=1, shape_name_or_index="Lead")
+    assert SetParagraphFormatInput(**base, line_spacing_pt=30).line_spacing_pt == 30
+    with pytest.raises(ValidationError):
+        SetParagraphFormatInput(**base, line_spacing=1.2, line_spacing_pt=30)
+    with pytest.raises(ValidationError):
+        SetParagraphFormatInput(**base, line_spacing_pt=0)

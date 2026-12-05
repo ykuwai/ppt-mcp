@@ -1280,7 +1280,8 @@ def _format_text_range_impl(slide_index, shape_name_or_index, start, length,
 
 def _set_paragraph_format_impl(slide_index, shape_name_or_index, paragraph_index,
                                alignment, line_spacing, space_before, space_after,
-                               indent_level, first_line_indent, direction=None) -> dict:
+                               indent_level, first_line_indent, direction=None,
+                               line_spacing_pt=None) -> dict:
     from ppt_com.text import ALIGNMENT_MAP
 
     # Translated before goto_slide, so a misspelled alignment costs neither an
@@ -1331,9 +1332,20 @@ def _set_paragraph_format_impl(slide_index, shape_name_or_index, paragraph_index
         pf.alignment.set(align_word)
         applied += 1
 
-    if line_spacing is not None:
-        pf.line_rule_within.set(True)
-        pf.space_within.set(line_spacing)
+    warnings = []
+    for asked, exact in ((line_spacing, False), (line_spacing_pt, True)):
+        if asked is None:
+            continue
+        from ppt_com.text import _line_spacing_warning
+
+        # `line rule within` false makes `space within` a height in points,
+        # the same switch as COM's LineRuleWithin.
+        pf.line_rule_within.set(not exact)
+        pf.space_within.set(asked)
+        warning = _line_spacing_warning(asked, exact, _clean(pf.line_rule_within()) is True,
+                                        _clean(pf.space_within()))
+        if warning:
+            warnings.append(warning)
         applied += 1
 
     if space_before is not None:
@@ -1354,11 +1366,14 @@ def _set_paragraph_format_impl(slide_index, shape_name_or_index, paragraph_index
 
 
     if first_line_indent is None:
-        return {
+        result = {
             "status": "success",
             "shape_name": shape.name(),
             "paragraph_index": paragraph_index or "all",
         }
+        if warnings:
+            result["warnings"] = warnings
+        return result
 
     reason = (
         "PowerPoint for Mac's paragraph format has no first line indent, and "
@@ -1376,7 +1391,7 @@ def _set_paragraph_format_impl(slide_index, shape_name_or_index, paragraph_index
         "paragraph_index": paragraph_index or "all",
         "partial": True,
         "unsupported": ["first_line_indent"],
-        "warnings": [reason],
+        "warnings": warnings + [reason],
     }
 
 

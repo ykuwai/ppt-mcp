@@ -154,7 +154,7 @@ For the old way against the new, a problem against its solution.
 | Right band | 524, 168, 400, 44 | rectangle, `accent1`, no line; 18 bold white (「導入後」) |
 | Arrow | 466, 320, 28, 40 | "triangle", `rotation` 90, #D9D9D9, no line |
 | Item i (from 0, up to three) | one text box per side: 60, 228 + i·88, 352, 80 and 548, 228 + i·88, 352, 80 | margins 0, `auto_size` "none", top. First paragraph the heading, 20 bold `dark1`; second paragraph one line, 16 `dark1`, `space_before` 4 |
-| The number in each line | its span, with `ppt_format_text_range` | 28 bold, the unit at 16: on the left `accent2` when it is the problem (the 20 minutes, the 5 days), #8C8C8C when it is only the old value; on the right `accent1` |
+| The number in each line | its span, with `ppt_format_text_range`, and the box's `line_spacing_pt` 24 so the line does not drop | 24 bold, the unit at 16: on the left `accent2` when it is the problem (the 20 minutes, the 5 days), #8C8C8C when it is only the old value; on the right `accent1` |
 
 Both sides name the same items in the same rows, so each row reads across
 and the eye goes from one number to the other. One box per item keeps the
