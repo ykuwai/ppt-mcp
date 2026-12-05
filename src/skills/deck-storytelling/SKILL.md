@@ -1,134 +1,138 @@
 ---
 name: deck-storytelling
-description: "Turn a brief, notes or a document into a presentation storyline before any slide is built: audience and goal, the answer first (pyramid principle), a headline-only outline (ghost deck) for approval, slide-count heuristics, an executive summary, and speaker notes written with ppt_set_slide_notes. Use at the start of any new deck or a major rework, when the user gives material and asks for slides, or when a deck feels like a list of facts rather than an argument. Then build with the slide-design and ppt-mcp-workflow skills."
+description: "Plan a presentation before building it: who it is for and what they should do afterwards, the order of pages for the kind of document (sales deck, proposal, report, company introduction, seminar, white paper), one message per page written as the page's lead sentence, a page-by-page outline the user approves before any slide is made, and speaker notes. Use at the start of any new deck or a major rework, when the user gives material and asks for slides. Then build each page with the slide-design skill."
 ---
 
 # Deck storytelling
 
-Decide what the deck argues before deciding what it looks like. A beautiful
-slide that argues nothing is still a bad slide. Do this in chat first; it costs
-no PowerPoint calls and saves rebuilding.
+Decide what each page says before deciding how it looks. Do it in the chat,
+with the user, before the first PowerPoint call.
 
-## 1. Pin down the brief (ask if missing, otherwise state your assumption)
+## 1. The brief
 
-| Question | Why it matters |
-|---|---|
-| Who is in the room, and what do they already know? | Sets jargon, depth, how much background |
-| What should they decide or do afterwards? | The closing slide and the whole argument point here |
-| Presented live, or read alone (sent as a file)? | Live: sparse slides + notes. Read: fuller sentences on the slide |
-| How long? | Slide count (section 4) |
-| Constraints: template, language, brand, confidentiality? | Fonts, colours, layouts |
+Find out, or state what you assume:
 
-Write the goal as one sentence: 「経営会議で、物流拠点集約(B案)の承認を得る」.
+- Who reads it, and what they already know.
+- What they should do afterwards: approve, buy, agree, understand.
+- Whether it is presented live or sent as a file. A file is read without
+  you, so its lead sentences must carry the whole argument.
+- How long, or how many pages.
+- The template, the brand colour, the logo, and what must not appear.
 
-## 2. Answer first: the pyramid
+Write the goal as one sentence: 「経営会議で、物流拠点の集約（B案）の承認を
+得る。」
 
-1. **Governing thought**: the one-sentence answer to the audience's question.
-   「B案で物流コストを3年で20%削減できるため、12月に承認してほしい」
-2. **Three (2–4) key reasons** that together prove it, mutually exclusive and
-   collectively exhaustive (MECE): each a sentence, not a topic.
-3. **Evidence** under each reason: data, examples, comparisons. One slide per
-   piece of evidence that deserves its own headline.
+## 2. The order of the pages
 
-Order reasons by what the audience must believe first (often: the problem is
-real → the option works → the risk is manageable → the cost is justified).
+The order depends on what the deck is for. Start from the one that fits and
+leave out what the user has no material for.
 
-For a situation the audience does not yet see, open with SCQ:
-**Situation** (agreed facts) → **Complication** (what changed / what hurts) →
-**Question** (what should we do?) → then the answer.
+**Sales deck** (the goal is an order):
+cover, the company in numbers, the problem the department has, the problem
+the person has, the service as the answer, one page per strength, comparison
+with other services, the effect in numbers, a customer case, prices, a cost
+simulation, how to start, questions and answers, company profile, the next
+step. The comparison, the case, the simulation and the questions decide most
+deals; give them the most care.
 
-## 3. Ghost deck: headlines before slides
+**Proposal to a decision maker** (the goal is approval): the conclusion and
+the ask first, then the background, the current figures, the options, why
+this option, how it rolls out, the risks and what is done about them, the
+ask again with a date.
 
-Write the outline as a numbered list of slide headlines, each an assertion,
-plus the pattern you intend and the evidence it needs. Show it to the user and
-get agreement before building.
+**Report to one's own organisation** (the goal is agreement): the
+conclusion, the background and purpose, the data, the open questions, the
+options.
 
-```
-1. [title]   物流拠点集約で、3年で物流コストを20%削減する
-2. [summary] 結論：B案を12月に承認いただきたい(3つの理由)
-3. [chart]   物流コストは売上の伸びを上回って増え続けている
-4. [chart]   増加分の6割は拠点間の横持ち輸送が占める
-5. [section] 打ち手：2拠点への集約
-6. [compare] B案はA案より初期費用が1,400万円少なく、4か月早く稼働する
-7. [kpi]     集約後はリードタイム−35%、在庫回転1.4倍を見込む
-8. [process] 移行は3段階で、出荷を止めずに進められる
-9. [table]   主なリスクは3つで、いずれも対策がある
-10. [close]  12月20日までにB案の承認をお願いします
-```
+**Seminar or study** (the goal is understanding): the theme, the background
+and the question, the method, the results, what they mean. Do not jump to
+the conclusion.
 
-Test the outline before building:
+**Company introduction**: cover, company profile, mission, history, results,
+a message from the head, members, organisation, business overview, each
+business with its strengths and results, contact.
 
-- Read only the headlines: is the argument complete and in a logical order?
-- Does each headline follow from the previous one ("so what?" / "why?")?
-- Could any two slides merge? Does any headline hide two messages?
-- Is every claim backed by a slide or a note with its evidence?
+**White paper**: cover, what the reader gains, 10 to 20 pages of problem,
+solution and cases, 3 to 5 pages on the service, the next step.
 
-The patterns in brackets map to the slide-design skill's layout patterns.
+Add an agenda when the deck has more than ten pages, and repeat it at each
+section with the current section highlighted (slide-design, pages
+reference). The last page asks for the next step; it is never only
+「ご清聴ありがとうございました」.
 
-## 4. How many slides
+## 3. One message per page
 
-| Setting | Rule of thumb |
-|---|---|
-| Live talk | ~1 content slide per 1.5–2 minutes (20 min ≈ 10–13 slides) |
-| Executive decision meeting | 5–10 main slides + appendix; summary on slide 2 |
-| Pre-read document deck | Denser slides allowed (full-sentence bullets), still one message each |
-| Lightning talk (5 min) | 5–8 slides, mostly big numbers and images |
+Every content page has a title and a lead sentence (slide-design, section 2):
 
-Push detail into an appendix section (`ppt_add_section`, name it 「Appendix」 /
-「参考資料」) rather than into the main flow.
+- The **title** says what the page is about, in a short noun phrase:
+  「物流コストの推移」「拠点別の横持ち輸送」「B案の費用」. Titles differ from
+  page to page.
+- The **lead sentence** says what the page shows, as a finished sentence of
+  one or two lines: 「物流コストは売上の伸びを上回って増え続けています。」
+- Everything in the object area is evidence for the lead. What is not
+  evidence goes on another page or into the notes.
 
-## 5. Executive summary slide
+When a page needs two leads, it is two pages. Splitting is better than
+crowding: show the same diagram twice with a different part highlighted
+rather than one diagram with two highlights.
 
-- Slide 2 for any decision deck. It states the answer and the 3 reasons, each
-  with its key number, in the order of the deck.
-- Built from the outline: the governing thought as the title, the reasons as
-  the three rows (slide-design pattern "Executive summary").
-- If the audience read only this slide, they would know what you want and why.
+Read the leads alone, in order. They must make the whole argument, each
+following from the one before. If one does not, rewrite it or move the page.
 
-## 6. Build order with ppt-mcp
+## 4. Words
 
-1. Agree on the ghost deck (above).
-2. Create or open the deck, set fonts and theme (ppt-mcp-workflow skill).
-3. Add all slides with the right layouts in one call: `ppt_add_slide` with
-   `count` (then `ppt_set_slide_layout` where a slide needs another
-   layout), or
-   one `ppt_add_slide` per slide inside one `ppt_run_steps`.
-4. Put every headline into its title placeholder first
-   (`ppt_set_placeholder_text`), and give each title the same size and
-   weight (`ppt_format_text`, 40 pt, bold). Steps 3–4 are the one place where a single
-   `ppt_run_steps` may cover the whole deck: a skeleton of slides and titles
-   only. Run `ppt_get_all_text`: the `#` lines are your
-   storyline, now in the file, and the deck-wide `ppt_check_layout` catches
-   missing or duplicate titles early.
-5. Build each slide's body, one slide at a time (slide-design patterns).
-6. Write speaker notes (section 7).
-7. Review: the slide-design review checklist.
+- Concrete scenes and numbers, not abstract nouns: 「月末の請求処理に3日
+  かかっています。」, not 「業務の効率化が課題です。」
+- Finish every sentence. No fragments that stop before the verb, no teasers
+  (「その答えは次のページで」).
+- No colons or dashes: not 「結論：」「課題：」, not 「—」. Parallel words are
+  joined with 「・」, not 「、」.
+- Use the reader's words. A term the audience does not use gets a short
+  explanation in （ ） the first time.
+- Numbers keep their unit and their period: 「2025年度は4.2億円」.
+
+## 5. The outline
+
+Before building, show the user a table of every page and get their
+agreement:
+
+| # | Title | Lead sentence | Pattern | Evidence |
+|---|---|---|---|---|
+| 1 | 物流拠点集約のご提案 | (cover) | cover | |
+| 2 | ご判断いただきたいこと | 12月20日までに、B案で拠点を集約するかご判断をお願いします。 | stacked rows | three reasons with their numbers |
+| 3 | 物流コストの推移 | 物流コストは5年で1.6倍になり、売上の伸びを上回っています。 | chart | cost and sales, 2021〜2025 |
+| 4 | 増加の内訳 | 増えた分の6割は、拠点間の横持ち輸送です。 | chart | breakdown, one series highlighted |
+
+The pattern names come from the slide-design skill. Check the outline:
+
+- The leads alone tell the story, in an order the audience can follow.
+- Each lead says one thing and is backed by the evidence column.
+- No two titles are the same.
+- Nothing is there because "decks usually have it".
+
+## 6. Building
+
+1. Create or open the deck and save it at once.
+2. Set the theme colours, the fonts and the page background (slide-design,
+   sections 2 to 4).
+3. Add all pages with their layouts in one `ppt_run_steps` call
+   (`ppt_add_slide` with `count`, or one call per page), and put every title
+   in its title placeholder. Run `ppt_get_all_text`: the titles are the
+   outline, now in the file.
+4. Build the pages one at a time, following the slide-design patterns.
+   Finish and check each page before the next.
+5. Write the speaker notes.
 
 ## 7. Speaker notes
 
-Write notes with `ppt_set_slide_notes` (`slide_index`, `notes_text`); read them
-back with `ppt_get_slide_notes`.
+`ppt_set_slide_notes` with `notes_text`; `\n` between paragraphs.
 
-- Live talks: what to **say**, not what is on the slide. 3–6 short lines:
-  the point, the evidence to mention, the transition to the next slide.
-- Pre-read decks: the sources, definitions and caveats that would clutter the
-  slide.
-- Format with `\n` between paragraphs. Notes formatting affects printed notes
-  and PDF only.
+- Presented live: what to say, not what is on the page. Three to six short
+  sentences: the point, the evidence to mention, the bridge to the next page.
+- Sent as a file: the sources, the definitions and the caveats that would
+  crowd the page.
+- Full sentences, without 「要点：」 style labels.
 
 ```json
-{"tool": "ppt_set_slide_notes", "params": {"slide_index": 4, "notes_text": "要点：増加分の6割は横持ち輸送。\n根拠：2025年度実績、拠点間輸送 4.2億円。\n補足：燃料費の影響は除外済み。\nつなぎ：だから拠点そのものを減らす、が次の話。"}}
+{"tool": "ppt_set_slide_notes", "params": {"slide_index": 4, "notes_text": "増えた分の6割は横持ち輸送です。\n2025年度の拠点間輸送は4.2億円でした。\n燃料費の影響は除いてあります。\nだから拠点の数そのものを減らす、というのが次のページの話です。"}}
 ```
-
-## 8. Common story failures
-
-| Symptom | Fix |
-|---|---|
-| Titles are topics (「現状」「課題」「施策」) | Rewrite each as the conclusion of that slide |
-| The answer appears on slide 12 | Move it to slide 2; the rest is support |
-| Every slide has the same weight | Use section dividers, big-number slides and a clear climax |
-| Data without a "so what" | Add the takeaway as the headline; move the data to the body |
-| Ends with 「ご清聴ありがとうございました」 | End with the ask: decision, owner, date |
-
-More outline skeletons (proposal, project report, analysis, training) are in
-[outline-templates](references/outline-templates.md).

@@ -1,170 +1,281 @@
 ---
 name: slide-design
-description: "Design rules for slides that look professionally made: one message per slide with an assertion headline, a fixed grid on the 960x540 pt 16:9 canvas, a type scale for projection (Japanese and Latin fonts), a restrained theme-based colour system, whitespace and alignment, charts, tables, icons, photos and diagrams, deck structure, and a pre-delivery checklist. Use whenever you create, redesign or review PowerPoint slides, especially with the ppt-mcp tools; includes ready-made layout patterns with coordinates. Load the ppt-mcp-workflow skill for how to call the tools and deck-storytelling for the storyline."
+description: "How to make business slides that look made by a professional designer and not by an AI: a fixed page frame (short title, a lead sentence that carries the message, an object area that proves it), one accent colour on a pale grey page, white cards without borders or shadows, diagrams with short labels and the explanation outside, numbers and icons placed the way designers place them, Japanese wording and punctuation, and the habits that make slides look AI-made. Use whenever you create, redesign or review PowerPoint slides with the ppt-mcp tools. Patterns with coordinates are in the references; deck-storytelling covers the storyline."
 ---
 
 # Slide design
 
-A slide is read in about three seconds while someone talks. Design for that:
-one message, a clear first place for the eye, nothing that competes with it.
+These rules come from studying several hundred slides made by a Japanese
+professional slide-design studio, and from a user who points out what makes
+AI-made slides look AI-made. Follow them literally. When a rule here and your
+own sense of "modern design" disagree, the rule wins: your own sense is what
+produces the AI look.
 
-Start every slide by writing its headline, then pick a pattern from
-[layout-patterns](references/layout-patterns.md), then place shapes on the grid
-below. Never place a shape at a coordinate that is not on the grid.
+Before the first shape, read [patterns](references/patterns.md) for the
+content pages, [pages](references/pages.md) for the cover, agenda, section
+and closing pages, and [data](references/data.md) for charts and tables.
 
-## 1. One message, assertion headline
+## 1. Never do these
 
-- The title is a full sentence stating the conclusion, not a topic label.
-  - Topic: 「売上推移」 / "Revenue trend"
-  - Assertion: 「東日本だけが計画を3四半期連続で下回った」 / "Only the East
-    region missed plan, three quarters running"
-- Fit it in **two lines at 40 pt**: about 40 Japanese characters or 80 Latin
-  characters across the 828 pt content width. Longer means two messages.
-- Everything on the slide proves the headline. Delete what does not.
-- Read the titles alone, in order: they must tell the whole story
-  (deck-storytelling skill).
+Each of these marks a slide as AI-made. None of them appears in professional
+work, so none of them may appear in yours, whatever the content.
 
-## 2. The grid (960 × 540 pt, 16:9)
+1. **A short accent line or bar.** No short vertical bar left of a heading, no
+   short horizontal line above or under a title, no coloured stripe on the left
+   edge of a card. A line runs the full width of the page or not at all.
+2. **An English eyebrow label.** No small bold coloured "SUMMARY", "OUTLINE",
+   "POINT", "STEP" above a title or heading.
+3. **A KPI row.** No row of big numbers with small captions under them. Put a
+   number in a sentence, a chart, a table, or after its label (section 6).
+4. **A small icon in the top-left corner of a card.** An icon is large and
+   centred, or left of a row and centred on it, or absent (section 6).
+5. **Colons and dashes.** No 「結論：」「課題：」「これまで：」, no
+   "Label: text", no "—" or "–" joining words or starting a line, no dash
+   bullets. A label and its content are told apart by layout (section 7).
+   Times (10:00) and unit notes (単位：万円) are the only colons.
+6. **Chips.** No pale tinted fill with a darker rounded border of the same hue
+   and text in that hue. A label in a shape is white text on a solid accent
+   fill, or dark grey text on a grey fill, with no border.
+7. **Decoration on cards.** No border, no shadow, no gradient, no rounded
+   corners on cards and tiles. A card is a flat rectangle one step lighter or
+   darker than the page. Only pills (fully rounded) and callouts are not
+   rectangles.
+8. **Unfinished sentences.** No slogan-like fragments that stop before the
+   verb (「まずはこの質問から」「3つのポイント」「次の一手へ」). Every sentence
+   ends: 「〜します」「〜が足りていません」「〜で決まります」.
+9. **Words listed with 「、」.** Parallel words are joined with 「・」:
+   「営業・マーケティング・CS」, not 「営業、マーケティング、CS」. 「、」 is
+   for clauses inside a sentence.
+10. **A long assertion as the title, in a large font.** The title is a short
+    topic; the message goes in the lead sentence (section 2).
+11. **Small things floating in a big empty page.** The object area is used to
+    its edges; what is left over is shared evenly above and below.
+12. **Many colours.** One accent colour and greys. A second colour only for a
+    real opposition, in one place (section 4).
+13. **Sentences inside diagram shapes.** A shape holds a label of 2 to 10
+    characters; the explanation sits outside it.
+14. **Thin dark arrows.** Arrows are thicker and pale grey (section 5).
+15. **Emoji, clip art, medals, podiums, 3D, glow, pure black text, a pure
+    white page.**
+16. **Abstract words in threes** (「効率化・最適化・高度化」). Write the concrete
+    scene and the number.
 
-Check the size with `ppt_get_presentation_info` first; 4:3 decks are 720×540.
+## 2. The page frame
 
-| Element | Value |
+Every content page has the same four bands, in the same place on every page.
+
+| Band | Box (pt, on 960 × 540) | Content |
+|---|---|---|
+| Title | 36, 12, 760, 52 | A topic of 2 to 15 characters: 「導入の流れ」「料金プラン」「営業組織の課題」. 28 pt bold, `dark1`, sitting on the rule |
+| Rule | line 36,68 → 924,68 | 3 pt, the accent at 40 % (#A1CEF1 for the default blue), full width |
+| Lead sentence | 36, 84, 888, 64 | The page's one message, 1 or 2 lines. 20 pt bold, `dark1` |
+| Object area | 36, 168 → 924, 500 | The evidence: diagram, cards, chart, table, photo |
+
+- The title placeholder is moved and restyled on every slide (it starts at
+  66, 29, 828, 104): `ppt_update_shape` to the box above, `ppt_set_textframe`
+  with `margin_left` 0, `margin_right` 0, `margin_top` 0, `margin_bottom` 2
+  and `vertical_anchor` "bottom", so the title's baseline sits just above the
+  rule, and `ppt_format_text` with size 28, bold, colour `dark1`, and both `font_name`
+  and `font_name_fareast`. Without the font names the title keeps the
+  template's Japanese font (游ゴシック Light) even after
+  `ppt_set_default_fonts`.
+- The rule is thick and pale, not thin and dark: `ppt_add_line`, then
+  `ppt_set_line` with `color` "#A1CEF1" and `weight` 3. With another accent,
+  mix it 40 % into white.
+- The lead sentence is a text box with `margin_left` and `margin_right` 0, so
+  its words line up with the title's. Left-align it. Centre it only when
+  everything below it is centred too and symmetric (a single circle, one
+  statement); a centred lead over a left-aligned grid looks unstable. Break a
+  two-line lead by hand with `\u000b` at a phrase boundary. At 20 pt a line
+  holds about 44 Japanese characters.
+- A page whose object says everything on its own has no lead: the object area
+  then starts at 96.
+- Titles must differ from page to page (the deck check reports
+  `duplicate_titles`): 「導入の流れ」 and 「運用の流れ」, not two 「流れ」.
+- Slide numbers: `ppt_set_headers_footers` with `slide_number_visible`. A
+  logo, if the user has one, goes top right: right edge 924, height at most
+  28, centred on y 38. Leave it off pages where a photo or colour fills the
+  page.
+- Background: `ppt_set_slide_background` with `color` "#F7F7F7" on every
+  slide (`slide_indices`).
+
+One other frame is allowed, for the whole deck instead of the rule: a band
+`ppt_add_shape` rectangle 0, 0, 960, 64 filled `accent1`, no line, with the
+title in white, 28 pt, at 36, 6, 760, 52 with `vertical_anchor` "middle". Never mix frames in one deck.
+
+### Grid inside the object area
+
+Width 888 from x 36. Gaps are 24, so every split lines up:
+
+| Split | Left edges, width |
 |---|---|
-| Side margins | 66 pt (matches the default Office title placeholder) |
-| Content width | 828 pt (66 → 894) |
-| Columns | 12 × 47 pt, gutter 24 pt; column k starts at 66 + (k−1)·71 |
-| Title zone | top 28, height ~104 (title placeholder) |
-| Content zone | top 144 → bottom 486 (342 pt tall) |
-| Footer zone | 500 → 529 (slide number, source) |
-| Spacing unit | 8 pt; gaps of 8 / 16 / 24 / 32 / 48 |
+| 2 | 36, 492 · width 432 |
+| 3 | 36, 340, 644 · width 280 |
+| 4 | 36, 264, 492, 720 · width 204 |
+| 4 with arrows (gap 48) | 36, 270, 504, 738 · width 186 |
+| 5 | 36, 218.4, 400.8, 583.2, 765.6 · width 158.4 |
+| 2/3 + 1/3 | 36 width 584 · 644 width 280 |
 
-Common splits (left edge / width):
-
-| Split | Boxes |
-|---|---|
-| 2 columns | 66 / 402, 492 / 402 |
-| 3 columns | 66 / 260, 350 / 260, 634 / 260 |
-| 4 columns | 66 / 189, 279 / 189, 492 / 189, 705 / 189 |
-| 2/3 + 1/3 | 66 / 544, 634 / 260 |
-| 1/3 + 2/3 | 66 / 260, 350 / 544 |
-
-A template with a different title position: read it with
-`ppt_list_placeholders` and recompute: column width = (content width − 11 ×
-gutter) / 12. Keep the same title position on every content slide; the deck
-check reports `inconsistent_titles`.
-
-Text boxes go on the column lines like every other shape: their words start
-7.2 pt inside, as the title placeholder's do, so body text lines up with the
-title. Only to line text up with a non-text edge at x (an icon, a card's inner
-padding) put the box at x − 7.2, or set its insets to 0 with
-`ppt_set_textframe`.
-
-Filled shapes (cards, bands, header strips) sit on the column lines too, so
-their own text starts 7.2 pt in, level with the title's words.
-`ppt_check_layout` reports such a shape as `title_edge`; keep the grid.
+Gaps between cards are the same on the whole page. A group of cards is as
+tall as its content needs and is centred vertically in the object area.
 
 ## 3. Type
 
-Sizes for projection, in this order of importance:
-
-| Role | Size | Weight |
+| Role | Size | Weight, colour |
 |---|---|---|
-| Slide title (headline) | 40 pt (40–48) | bold / W6 |
-| Subheading, card heading | 24–28 pt | bold / W6 |
-| Body | 20–24 pt (up to 28) | regular / W3–W4 |
-| Caption, source, label | 16–18 pt | regular |
-| Big number | 96–140 pt | bold |
+| Title | 28 | bold, `dark1` |
+| Lead sentence | 20 | bold, `dark1` |
+| Heading in a card or row | 18 to 20 | bold, `dark1`, or `accent1` for parallel headings |
+| Label in a shape | 16 to 18 | bold |
+| Body text | 16 | regular, `dark1` |
+| Note in a callout or beside a diagram | 14 | bold or regular, `dark1` |
+| Source, footnote | 10 to 12 | regular, `dark2` |
+| Featured number | 40 to 72 | bold; its unit at half the size |
 
-- **Never below 16 pt.** If it does not fit, cut words; do not shrink.
-- At most 3 sizes on one slide besides a big number.
-- Line spacing: body 1.1–1.2 (`ppt_set_paragraph_format` `line_spacing`),
-  headings 0.9–1.0; `space_after` 6–12 pt between paragraphs.
-- Fonts: BIZ UDPゴシック + Segoe UI on Windows; Hiragino Sans (W6 for headings)
-  + Helvetica Neue or Arial on macOS. Not 游ゴシック (thin when projected), no
-  Light/Thin weights, no Mincho for body on screens.
-- Left-align body text. Centre only titles of title/section slides, big
-  numbers and short labels. Never justify short Japanese lines.
-- Japanese: break headlines at phrase (文節) boundaries with `\v`; no 1–3
-  character last lines (`ppt_check_typography`). Detail in
-  [typography](references/typography.md).
+- Fonts: macOS, Hiragino Sans for Japanese and Latin; Windows, BIZ UDPゴシック
+  with Segoe UI. Never 游ゴシック, never a Light weight. Set them with
+  `ppt_set_default_fonts` and again on every title.
+- Text is `dark1` (#404040), never black. Secondary text is `dark2` (#7F7F7F).
+- At most three sizes on a page besides a featured number.
+- Body text is left-aligned in a column; short labels in a shape are centred.
+- A line ends on a phrase boundary. No last line of one to three characters
+  (`ppt_check_typography`).
 
 ## 4. Colour
 
-- **60-30-10**: 60% background (white or near-white), 30% neutrals (dark text,
-  light grey surfaces), 10% one accent. A second accent only for meaning
-  (negative, warning, "our option").
-- Put the palette in the theme (`ppt_set_theme_colors`), then refer to it by
-  name (`"accent1"`, `"dark1"`, `"light2"`) wherever a tool accepts names, so a
-  later theme change recolours everything.
-- Contrast: body text ≥ 4.5:1 against its background, large text (≥ 18 pt, or
-  ≥ 14 pt bold) ≥ 3:1. `ppt_check_layout` measures it (`low_contrast`).
-- Accent is for the one thing to look at: the key number, the highlighted
-  bar, the recommended option. Not for decoration.
-- Ready palettes with verified contrast: [color](references/color.md).
+Set the theme first with `ppt_set_theme_colors`: `dark1` "#404040",
+`light1` "#FFFFFF", `dark2` "#7F7F7F", `light2` "#F2F2F2", `accent1` the
+brand colour (default "#1585DC"), `accent2` "#C00000".
 
-## 5. Whitespace, alignment, hierarchy
+| Use | Colour |
+|---|---|
+| Page | #F7F7F7 |
+| Card, tile, panel | white (#FFFFFF); on a white page, #F2F2F2 |
+| Text | `dark1` #404040 |
+| Secondary text, the side you are not recommending | `dark2` #7F7F7F |
+| What is compared against: other companies, last year, the old way | #D9D9D9 fill, #A6A6A6 or #7F7F7F text |
+| The one thing to look at | `accent1` |
+| Highlight surface (the step in focus) | the accent at 10 %: #E8F3FC for the default blue |
+| A real opposition (increase vs decrease, our column) | `accent2`, once |
 
-- Leave at least 20% of the content zone empty. Crowding is the most common
-  amateur signal.
-- Every edge lines up with something: a column line, the title's left edge, or
-  another shape. `ppt_align_shapes` and `ppt_distribute_shapes` fix slips.
-- Same element, same place on every slide: titles, page numbers, source lines,
-  logos. Copy a finished slide (`ppt_duplicate_slide`) or its look
-  (`ppt_add_slide` with `like_slide_index`) rather than re-placing by hand.
-- Hierarchy by size and weight first, colour second, boxes last. A card
-  (filled rounded rectangle, `corner_radius_pt` 8–12, no border, no shadow or
-  a very soft one) only when items are parallel and need grouping.
-- Inside a card keep ≥ 24 pt padding; text pressed to the edge is reported as
-  `cramped_text`.
-- Proximity: a label is closer to its object (8 pt) than to the next object
-  (≥ 24 pt).
+- One accent. Use it boldly where it means something: a filled circle behind
+  a white icon, the header row of a table, the one bar that matters, the step
+  in focus. Everything else is grey.
+- Accent text must reach 3:1 on its background and only at 18 pt bold or
+  larger; `ppt_check_layout` reports `low_contrast`. The default blue passes on
+  white, on #F7F7F7 and on its own 10 % tint.
+- Shades of the accent show order (a pyramid, a funnel), darkest where the
+  focus is. They are not a way to give each item its own colour.
 
-## 6. Content types
+## 5. Surfaces and lines
 
-- **Bullets:** at most 5, each one line, no sub-bullets beyond one level. If
-  items are parallel, make cards or columns; if sequential, a process; if
-  numeric, a chart or a big number. Never a wall of text.
-- **Charts:** choose by the question (comparison → bar, trend → line,
-  part-to-whole of ≤ 4 parts → stacked bar or one pie). Grey everything,
-  accent the one series that proves the headline, label directly, drop the
-  legend, start bars at 0. See [data-viz](references/data-viz.md).
-- **Tables:** for exact lookup values only. Horizontal hairlines, no vertical
-  lines, header in bold or a light fill, numbers right-aligned, highlight the
-  row or column that matters. ≤ 6 rows × 5 columns on one slide.
-- **Icons:** Material Symbols via `ppt_search_icons` + `ppt_add_svg_icon`, one
-  style (`rounded` or `outlined`) for the whole deck, one colour (`accent1` or
-  `dark2`), the same size within a row (40–56 pt). Never emoji.
-- **Photos:** full-bleed (0, 0, 960, 540) or exactly a grid area; crop to the
-  box with `ppt_crop_picture` (`crop_fit`), never stretch. Text on a photo
-  needs a dark overlay (black, 40–60% opaque) or a solid band. Real photos
-  over clip art; one photo style per deck.
-- **Diagrams:** boxes and arrows on the grid, one shape type, one line weight
-  (1.5–2 pt), connectors (`ppt_add_connector`) instead of loose lines so they
-  stay attached. Five to seven nodes at most per slide.
+- Cards: `ppt_add_shape` "rectangle", `fill_color` "#FFFFFF",
+  `line_visible` false. No `corner_radius`, no shadow.
+- Pills: "rounded_rectangle" with `corner_radius` 1, `accent1` fill, white
+  bold text, no line. Height 28 to 36.
+- Callouts: a white rectangle and a white "triangle" 20 × 12 touching its edge
+  and pointing at what it explains, both without a line. The callout explains
+  one shape; it is never a full-width box with a wide wedge.
+- Arrows are thick and pale, never thin and dark: a thin dark arrow is visual
+  noise. Between two shapes, put a filled arrow in the gap: `ppt_add_shape`
+  "triangle" (rotation 90 to point right, 180 down) or "right_arrow",
+  `fill_color` "#D9D9D9", no line, about 20 wide and 28 tall in a 48 gap,
+  centred on the shapes' middle. A connector, when the shapes are far apart
+  or not in line: `ppt_add_connector` "straight", then `ppt_format_connector`
+  with `color` "#D9D9D9", `weight` 4 to 6, `end_arrow` "triangle". The
+  accent colour is for the shapes, not for the arrows between them.
+- Lines are full width or join two things, and pale: the frame rule 3 pt at
+  40 % accent, hairlines between rows 0.75 pt #D9D9D9.
 
-## 7. Deck structure
+## 6. Objects
 
-| Slide | Pattern | Notes |
-|---|---|---|
-| Title | Title layout | Assertion-style title, subtitle with audience and date |
-| Executive summary | 3 points or 1 big claim | The answer first |
-| Agenda | 3–5 numbered items | Optional for < 10 slides |
-| Section divider | Section header layout | Number + short name, accent background allowed |
-| Content | Patterns in layout-patterns | One message each |
-| Closing | Decision / next steps | What you ask of the audience, owner, date; not "Thank you" alone |
+### Shapes hold labels; explanations go outside
 
-Repeating structure is a feature: build one content slide of each pattern,
-check it, then duplicate and retext.
+A box, circle or step holds a label of 2 to 10 characters, perhaps an icon.
+The sentence that explains it goes in a callout pointing at it, or in a
+column beside it lined up with it, or under it as a short block. Write the
+label into the shape's own text with `vertical_anchor` set so it sits where
+the pattern says.
 
-## 8. Before you call it done
+### One place of emphasis
 
-Run the full list in [review-checklist](references/review-checklist.md).
-The short version:
+The step, card or bar the lead sentence is about gets the emphasis: the 10 %
+accent surface with the label in `accent1`, or the solid accent fill with
+white text. The others stay white or grey. Never emphasise with a thicker
+border, a shadow, a bigger box or an extra colour.
 
-1. Titles read alone tell the story; each is an assertion within two lines.
-2. Every shape on the grid; titles in the same place on every slide.
-3. No text below 16 pt; at most 3 sizes per slide.
-4. One accent colour, used only for emphasis; contrast passes.
-5. No bullet walls, no emoji, no stretched pictures, no leftover placeholders.
-6. `ppt_check_layout` (whole deck) clean or only intended findings;
-   `ppt_check_typography` clean; preview of every slide looked at.
+### Icons
+
+- Only where an icon says what a word would say less well. Most pages have
+  none. One style for the deck (`style` "rounded", `filled` true), one colour
+  (`accent1`, or white on an accent circle).
+- Centred in its card or circle and large: 30 to 40 % of the container's
+  width (72 to 104 pt in a 280-wide card), or left of a row, centred on the
+  row's height, at about half that height (48 to 64 pt).
+- Never small in a corner. Never a different colour per icon.
+
+### Numbers
+
+- A number is said where it lives: in the lead sentence with only the digits
+  enlarged in `accent1` (`ppt_format_text_range` with `search_text`), on the
+  bar of a chart, in a table cell, inside a circle whose size shows it.
+- When a number stands alone in a card, its label comes first, above or to
+  the left, smaller: 「導入社数」 then 「211社」. The digits are 2 to 4 times the
+  label's size and the unit about half the digits (`ppt_format_text_range`).
+- An increase or decrease is shown with an arrow beside the number, not with
+  a "+" in a different colour.
+
+## 7. Words
+
+- Titles are noun phrases without 「。」: 「料金プラン」. The lead sentence is a
+  full sentence ending in 「。」 that says what the page proves.
+- Write concrete scenes and numbers: 「月末の請求処理に3日かかっています。」,
+  not 「業務効率に課題があります。」.
+- Finish every sentence. No fragments, no 体言止め teasers.
+- Parallel words: 「・」. Ranges: 「〜」. Asides: （ ）. Notes: 「※」. Two-part
+  titles: 「比較 ｜ プラン別」 with spaces around 「｜」.
+- Label and content are separated by layout, never by a colon:
+  two columns (label left, text right), a line break with a change of size or
+  weight, a band or pill holding the label, or a table's header column.
+- Bullets are rare. A list is better as short bold headings each followed by
+  a smaller line of text. When you do need bullets, `ppt_set_bullet` with
+  "unnumbered" and "●" at 0.8 size, in `dark2`; never "-" or "–".
+
+## 8. Choosing a pattern
+
+Choose by the content, not by looks. The patterns reference gives each one
+with coordinates.
+
+| The content is | Pattern |
+|---|---|
+| 2 or 3 parallel points with little text | Row of three (circles or cards) |
+| 2 to 4 parallel points with more text | Stacked rows |
+| 4 to 8 parallel items | Tile grid |
+| Sizes to compare (market, share) | Size circles |
+| Steps in order | Flow |
+| Steps with more text, or phases | Phase columns |
+| Old vs new, problem vs solution | Before and after |
+| Items on two axes | Matrix |
+| Options against criteria | Comparison table |
+| Conditions, terms, specifications | Label and value table |
+| Trend, comparison of quantities | Chart (data reference) |
+| Notes, cautions, Q&A | Text page |
+| One statement to remember | Message page |
+
+The same pattern can be drawn in more than one way; pick the one the amount
+of text fits, and vary between pages only where the content differs.
+
+## 9. Working method
+
+1. Write the title and the lead sentence of the page first. If the lead does
+   not say something the audience did not know, the page is not needed.
+2. Pick the pattern. Write every label and text before placing shapes, and
+   check them against section 7.
+3. Build the page in one `ppt_run_steps` call, then act on `layout_issues`.
+4. Run `ppt_check_layout` on the page and look at `ppt_get_slide_preview`.
+   Compare the preview with section 1 item by item; a single hit means the
+   page is not done.
+5. Build the next page by duplicating a finished one
+   (`ppt_duplicate_slide`) when the pattern repeats, so the frame stays put.
+6. At the end: `ppt_check_layout` with no `slide_index`,
+   `ppt_check_typography`, and a preview of every page.

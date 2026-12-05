@@ -1,0 +1,232 @@
+# Content patterns
+
+Every pattern sits in the page frame of the skill: title at 36, 12, 760, 52,
+full-width rule at y 68, lead sentence at 36, 84, 888, 64, object area from
+y 168 to 500 and x 36 to 924. Coordinates are `left, top, width, height` in
+points. Without a lead sentence, move every shape up by 72.
+
+Text that is written into a shape (`ppt_add_shape` `text`) is placed with
+`ppt_set_textframe`: `vertical_anchor` "top", "middle" or "bottom", and the
+margins named in the pattern. A text box that must line up with a card edge
+gets `margin_left` and `margin_right` 0.
+
+Labels in these patterns are examples of length and tone. Write your own,
+following the skill's rules on words: short noun labels in shapes, finished
+sentences elsewhere, 「・」 between parallel words, no colons or dashes.
+
+---
+
+## 1. Row of three: circles
+
+For three parallel points with little text: features, uses, target users.
+
+| Element | Box (c = 176, 480, 784) | Style |
+|---|---|---|
+| Circle | c−116, 176, 232, 232 | "oval", `accent1`, no line |
+| Icon | c−44, 204, 88, 88 | white, filled |
+| Text in the circle | the circle's own text | 16 bold white, centred, `vertical_anchor` "bottom", `margin_bottom` 40, two lines of at most 10 characters |
+| Pointer | c−10, 420, 20, 12 | "triangle", white, no line |
+| Tag | c−116, 432, 232, 56 | rectangle, white, no line; 22 bold `dark1`, centred, middle |
+
+The tag names who or what the point is for (「個人」「法人」「自治体」); the text
+in the circle says what it does there. Circles may be `dark2` instead of the
+accent when the deck's accent is reserved for something else on the page.
+
+## 2. Row of three: cards
+
+The same use with a little more text, or when each point needs a name.
+
+| Element | Box (x = 36, 340, 644) | Style |
+|---|---|---|
+| Card | x, 176, 280, 316 | rectangle, white, no line |
+| Icon | x+92, 204, 96, 96 | `accent1`, filled |
+| Text | x+24, 320, 232, 80 | text box, 18 bold `dark1`, centred, two lines of at most 12 characters |
+| Pill | x+40, 428, 200, 32 | "rounded_rectangle", `corner_radius` 1, `accent1`, no line; 16 bold white |
+
+The text states the point as a short sentence or phrase (「リード数が足りない」);
+the pill names the answer or the category (「インサイドセールス」). With no good
+icon, drop it and start the text at 216 with a 20 pt heading above it.
+
+## 3. Stacked rows
+
+For two to four parallel points that each need a sentence or two.
+
+Row height for n rows: h = (332 − 16·(n−1)) / n, top of row i (from 0):
+168 + i·(h + 16). For three rows h = 100: tops 168, 284, 400.
+
+| Element | Box | Style |
+|---|---|---|
+| Row | 36, top, 888, h | rectangle, white, no line |
+| Icon | 76, top + (h−56)/2, 56, 56 | `accent1`, filled |
+| Heading | 168, top + h/2 − 34, 716, 28 | text box, margins 0, 20 bold `accent1`, left |
+| Text | 168, top + h/2 − 2, 716, 44 | text box, margins 0, 16 `dark1`, left, at most two lines (44 characters each) |
+
+The headings are parallel noun phrases; the text under each is a full
+sentence. Without icons, start the heading and the text at 68.
+
+## 4. Tile grid
+
+For four to eight parallel items, each named in a word or two: services,
+document types, industries.
+
+Two rows of four, tiles 204 × 154 at x = 36, 264, 492, 720 and top 168 and
+346.
+
+| Element | Box | Style |
+|---|---|---|
+| Tile | x, top, 204, 154 | rectangle, white, no line |
+| Icon | x+70, top+28, 64, 64 | `accent1`, filled |
+| Label | the tile's own text | 16 bold `dark1`, centred, `vertical_anchor` "bottom", `margin_bottom` 20 |
+
+Six items: two rows of three with the 3-column split (tiles 280 × 154). Fewer
+than four: use a row of three.
+
+## 5. Size circles
+
+For sizes whose difference is the point: market size (TAM, SAM, SOM), share.
+
+- Diameter in proportion to the square root of the value, the largest 300:
+  d = 300·√(value / largest). A circle under 120 gets its text below it
+  instead of inside.
+- Circles stand on one line: bottom at y 488, so top = 488 − d.
+- Gaps of 48; the whole row is centred on x 480.
+- The circle in focus is `accent1`; the others `accent1` too when all matter
+  equally, or #D9D9D9 when one is the subject.
+
+| Element | Style |
+|---|---|
+| Label (inside, above the number) | 18 bold white |
+| Number | 40 bold white for the largest, scaled down with the circle; unit at half size with `ppt_format_text_range` |
+
+Write label and number as two paragraphs of the circle's own text, centred.
+
+## 6. Flow
+
+For three to five steps in order: how to start, how the service runs.
+
+Four steps: tiles 186 × 150 at x = 36, 270, 504, 738, top 184 (gaps 48).
+Three steps: width 264 at x = 36, 348, 660. Five steps: width 139.2 at
+x = 36, 223.2, 410.4, 597.6, 784.8 and no icons.
+
+| Element | Box | Style |
+|---|---|---|
+| Tile | x, 184, w, 150 | rectangle, white, no line |
+| Icon | x + w/2 − 28, 212, 56, 56 | `accent1`, filled |
+| Label | the tile's own text | 18 bold `dark1`, centred, `vertical_anchor` "bottom", `margin_bottom` 28 |
+| Arrow in each gap | gap centre − 14, 249, 28, 20 | "triangle", rotation 90, #D9D9D9, no line |
+| Step in focus | its tile | fill #E8F3FC (the accent at 10 %), label `accent1` |
+| Callout | under the step in focus: width 432, centred on that tile and kept inside 36 to 924, top 384, height 88 | rectangle, white, no line; 16 bold `dark1`, centred, two lines |
+| Callout pointer | tile centre − 10, 372, 20, 12 | "triangle", white, no line |
+
+The labels are what happens at each step (「お申し込み」「ヒアリング」「初期設定」
+「稼働」), not "STEP 1". The callout explains the one step the lead sentence is
+about. Without a step in focus, leave out the callout and centre the row in
+the object area.
+
+## 7. Phase columns
+
+For phases or steps that each need several lines: a project plan, an
+onboarding programme.
+
+Three columns at x = 36, 340, 644, width 280.
+
+| Element | Box | Style |
+|---|---|---|
+| Phase band | x, 176, 280, 44 | "pentagon" (points right), `accent1` for the current phase and #A6A6A6 for the others, no line; 18 bold white, centred; the last phase a rectangle |
+| Period | x, 228, 280, 24 | text box, margins 0, 14 `dark2`, centred (「1〜2週目」) |
+| Panel | x, 260, 280, 232 | rectangle, white, no line |
+| Content | panel text, `margin_left` 20, `margin_right` 20, `margin_top` 20, top | headings 16 bold `dark1`, each followed by a 14 pt line in `dark1`; three items at most |
+
+## 8. Before and after
+
+For the old way against the new, a problem against its solution.
+
+| Element | Box | Style |
+|---|---|---|
+| Left panel | 36, 168, 400, 332 | rectangle, white, no line |
+| Left band | 36, 168, 400, 44 | rectangle, #A6A6A6, no line; 18 bold white (「これまで」) |
+| Right panel | 524, 168, 400, 332 | rectangle, white, no line |
+| Right band | 524, 168, 400, 44 | rectangle, `accent1`, no line; 18 bold white (「導入後」) |
+| Arrow | 460, 320, 40, 28 | "triangle", rotation 90, #D9D9D9, no line |
+| Items | panel text below the band: 36+24, 228, 352, 256 and 524+24, 228, 352, 256 | text boxes, margins 0; per item a 16 bold heading and a 14 pt line; left in `dark2`, right in `dark1` |
+
+Both sides list the same items in the same order, so each row reads across.
+Put the difference in numbers where you have them (「3日」 against 「半日」),
+with the digits enlarged.
+
+## 9. Matrix
+
+For items placed on two axes: urgency and importance, cost and effect.
+
+| Element | Box | Style |
+|---|---|---|
+| Column bands | 172, 168, 364, 36 · 560, 168, 364, 36 | rectangles; the high side `accent1`, the low side #A6A6A6; 16 bold white |
+| Row bands | 36, 216, 124, 130 · 36, 370, 124, 130 | same colours; 16 bold white, centred, two lines |
+| Cells | 172, 216, 364, 130 · 560, 216 · 172, 370 · 560, 370 | rectangles, white, no line |
+| Cell content | cell text, margins 20, top | a 18 bold heading in `accent1`, then up to three 14 pt lines in `dark1` |
+
+The cell the lead sentence is about gets the #E8F3FC fill.
+
+## 10. Comparison table
+
+For options against the same criteria: plans, us against competitors. Build
+it as in the data reference ("Tables"); here only the layout.
+
+- Table at 36, 176, width 888. First column 216 for the criteria, the rest
+  equal.
+- Header row 48 tall: competitors' headers #A6A6A6, our column's header
+  `accent1`, white bold 18.
+- Criteria column #F2F2F2 with 16 bold `dark1`; other cells white.
+- Our column's cells 16 bold `accent1`. Marks: ◎ ○ △ ×, centred, 20 pt,
+  with a short word under them where needed.
+- White borders of 3 pt between all cells, so the table reads as tiles
+  without grid lines.
+- At most six criteria and four options.
+
+## 11. Label and value table
+
+For terms, conditions, specifications, company facts.
+
+- Table at 132, 176, width 696 (centred), rows 52 to 56 tall, at most six.
+- Label column 200: `accent1` fill, 16 bold white, centred.
+- Value column: white fill, 16 `dark1`, left, `margin_left` 20.
+- White borders of 3 pt between rows.
+- Values are short phrases; an aside goes in （ ）.
+
+## 12. Text page
+
+For cautions, terms and notes, where the content is a list of short points.
+
+| Element | Box | Style |
+|---|---|---|
+| Item i (from 0), up to five | 36, 104 + i·80, 888, 72 | one text box per item, margins 0 |
+| Heading | first paragraph | 20 bold `dark1` |
+| Text | second paragraph | 16 `dark2`, flush left under the heading; `ppt_set_paragraph_format` `space_before` 4 |
+
+No lead sentence, no bullets. The heading names the point as a noun phrase
+(「審査について」); the text below is one or two full sentences.
+
+## 13. Q&A
+
+| Element | Box (row i from 0, up to three, pitch 108) | Style |
+|---|---|---|
+| Q mark | 36, 176 + i·108, 40, 40 | rectangle, `accent1`, no line; 20 bold white 「Q」 |
+| Question | 92, 176 + i·108, 832, 40 | text box, margins 0, 18 bold `dark1`, middle |
+| A mark | 36, 224 + i·108, 40, 40 | rectangle, #A6A6A6; 20 bold white 「A」 |
+| Answer | 92, 224 + i·108, 832, 48 | text box, margins 0, 16 `dark1`, top, two lines |
+
+Write 「Q」 and 「A」 in their squares; never 「Q：」 or 「Q.」 before the text.
+
+## 14. Message page
+
+For the one statement the audience must remember: a mission, the decision
+asked for.
+
+- No title rule and no lead. Page `accent1` (`ppt_set_slide_background`) or a
+  photo with a black overlay at 0.5 transparency.
+- The statement: text box 96, 180, 768, 120, 32 bold white, centred, two
+  lines broken by hand at a phrase boundary.
+- An optional second line: 96, 316, 768, 40, 18 white, centred.
+- The title placeholder keeps its topic so the outline stays readable; give
+  it white text at the usual place, so it reads as a small heading on the
+  coloured page.
