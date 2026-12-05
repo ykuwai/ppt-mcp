@@ -170,7 +170,7 @@ layout:
 | Photo | 0, 0, 960, 540 | `ppt_crop_picture` `crop_fit` "shape", `zorder` "back" |
 | Dark layer | 0, 0, 960, 540 | black, `fill_transparency` 0.5, no line, `zorder` "behind_text" |
 | Band | 744, 0, 216, 540 | `accent1`, no line, `zorder` "behind_text" |
-| Section | text box 36, 28, 400, 28 | 18 bold white (「02 ｜ 打ち手」) |
+| Section | text box 36, 28, 400, 28 | 18 bold white (「02 ｜ 対策」) |
 | Statement | title placeholder at 66, 180, 828, 140 | 40 bold white, left, `char_spacing` 2, `line_spacing_pt` 60, two lines |
 | Sections | rectangles 180 × 32 at y 468, x 36, 272, 508, 744 | white line 1.5 pt, no fill, 14 bold white, centred; the current one filled white with its text in `accent1` |
 | Joins | `ppt_add_line` between the rectangles at y 484 | white, 1.5 pt (`ppt_set_line`) |
