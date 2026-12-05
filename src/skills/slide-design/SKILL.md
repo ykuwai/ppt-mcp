@@ -109,8 +109,10 @@ Every content page has the same four bands, in the same place on every page.
   rule, and `ppt_format_text` with size 28, bold, colour `dark1`, and both `font_name`
   and `font_name_fareast`. Without the font names the title keeps the
   template's Japanese font (游ゴシック Light) even after
-  `ppt_set_default_fonts`.
-- The rule is thick and pale, not thin and dark: `ppt_add_line`, then
+  `ppt_set_default_fonts`. A Japanese title also takes `char_spacing` 2 in
+  the same call: spread a little, a short title reads as a heading rather
+  than as a sentence. Body text and leads keep the font's own spacing.
+- The rule is pale and not thin: `ppt_add_line`, then
   `ppt_set_line` with `color` "#A1CEF1" and `weight` 2.25. With another accent,
   mix it 40 % into white.
 - The lead sentence is a text box with `margin_left` and `margin_right` 0, so

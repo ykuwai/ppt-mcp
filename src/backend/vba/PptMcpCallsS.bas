@@ -477,6 +477,17 @@ Public Function CallS(o As Object, kind As String, m As String, f() As String, n
                     Case Else: CallS = False
                 End Select
             End If
+        Case "Spacing"
+            If kind = "l" Then
+                o.Spacing = ArgOf(f(3))
+            ElseIf kind = "s" Then
+                Set o.Spacing = ArgOf(f(3))
+            Else
+                Select Case n
+                    Case 0: Assign r, o.Spacing
+                    Case Else: CallS = False
+                End Select
+            End If
         Case "Split"
             If kind = "l" Then
                 o.Split = ArgOf(f(3))

@@ -1091,9 +1091,23 @@ def _get_text_impl(slide_index: int, shape_name_or_index, measure=False) -> dict
     return result
 
 
+def _apply_char_spacing(text_range, spacing, start=None, length=None):
+    """Set the space between characters, on the whole range or one span.
+
+    ``spacing`` of ``font`` is in points, as COM's TextFrame2 Font.Spacing,
+    and a ``thru`` range takes it in one write and reads it back (16.114).
+    """
+    from ppt_com.text import _char_spacing_warning
+
+    target = text_range if start is None else _character_range(text_range, start, length)
+    target.font.spacing.set(spacing)
+    got = _clean(target.font.spacing())
+    return _char_spacing_warning(spacing, got if isinstance(got, (int, float)) else None)
+
+
 def _format_text_impl(slide_index, shape_name_or_index,
                       font_name, font_name_fareast, font_size, bold, italic, underline,
-                      color, font_color_theme, highlight_color) -> dict:
+                      color, font_color_theme, highlight_color, char_spacing=None) -> dict:
     app = ppt._get_app_impl()
     goto_slide(app, slide_index)
     pres = ppt._get_pres_impl()
@@ -1105,11 +1119,13 @@ def _format_text_impl(slide_index, shape_name_or_index,
         # reaches one (#220). A highlight is not a run property there.
         if (isinstance(shape_name_or_index, str)
                 and shape_name_or_index not in _top_level_names(slide_index)):
-            if highlight_color is not None:
+            if highlight_color is not None or char_spacing is not None:
+                what = "a highlight" if highlight_color is not None else "char_spacing"
                 raise ValueError(
                     f"'{shape_name_or_index}' is not on slide {slide_index} at the "
-                    "top level. If it is inside a group, a highlight cannot be "
-                    "written there; everything else ppt_format_text takes can be."
+                    f"top level. If it is inside a group, {what} cannot be "
+                    "written there; everything else ppt_format_text takes can be. "
+                    "Ungroup it (ppt_ungroup_shapes), format it, and group it again."
                 ) from None
             from ppt_mac.groups import format_member_text
 
@@ -1127,6 +1143,11 @@ def _format_text_impl(slide_index, shape_name_or_index,
         tr.font, font_name, font_name_fareast, font_size, bold, italic,
         underline, color, font_color_theme,
     )
+
+    if char_spacing is not None:
+        spaced = _apply_char_spacing(tr, char_spacing)
+        if spaced:
+            warnings.append(spaced)
 
     warning = None
     if highlight_color is not None:
@@ -1178,6 +1199,11 @@ def _format_span(shape, tr, full_text, start, length, spec) -> tuple:
         "color": spec.get("color"),
         "font_color_theme": spec.get("font_color_theme"),
     })
+
+    if spec.get("char_spacing") is not None and length >= 1:
+        spaced = _apply_char_spacing(tr, spec["char_spacing"], start, length)
+        if spaced:
+            warnings.append(spaced)
 
     unsupported = []
     if spec.get("highlight_color") is not None:
@@ -1252,7 +1278,8 @@ def _format_text_ranges_impl(slide_index, shape_name_or_index, base, ranges) -> 
 def _format_text_range_impl(slide_index, shape_name_or_index, start, length,
                             search_text, occurrence,
                             font_name, font_name_fareast, font_size, bold, italic, underline,
-                            color, font_color_theme, highlight_color) -> dict:
+                            color, font_color_theme, highlight_color,
+                            char_spacing=None) -> dict:
     from ppt_com.text import _resolve_span
 
     shape, tr = _text_frame_of(slide_index, shape_name_or_index)
@@ -1267,6 +1294,7 @@ def _format_text_range_impl(slide_index, shape_name_or_index, start, length,
             "underline": underline, "color": color,
             "font_color_theme": font_color_theme,
             "highlight_color": highlight_color,
+            "char_spacing": char_spacing,
         })
 
     result = {"status": "success", "shape_name": shape.name(), **entry}

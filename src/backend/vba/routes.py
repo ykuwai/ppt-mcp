@@ -145,6 +145,10 @@ def group_member(arguments) -> bool:
     ExecuteMso, neither of which the Mac has, and it would fail after the
     first write.
     """
+    # Character spacing is TextFrame2's, which the add-in does not write out;
+    # the Apple Event route says why a group's member cannot take it.
+    if arguments.get("char_spacing") is not None:
+        return False
     if arguments.get("highlight_color") is not None or any(
         isinstance(run, dict) and run.get("highlight_color") is not None
         for run in arguments.get("runs") or []

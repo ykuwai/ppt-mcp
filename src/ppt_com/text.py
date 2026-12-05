@@ -169,6 +169,21 @@ class TextFormatSpec(BaseModel):
         return v
 
 
+class SpanFormatSpec(TextFormatSpec):
+    """The formatting ppt_format_text_range gives a span or the frame."""
+
+    char_spacing: Optional[float] = Field(
+        default=None,
+        ge=-20.0,
+        le=100.0,
+        description=(
+            "Space between characters, in points: positive spreads the text, "
+            "negative tightens it, 0 is the font's own spacing. A large "
+            "Japanese heading often reads better at 1 to 3."
+        ),
+    )
+
+
 class RunSpec(TextFormatSpec):
     """A piece of text and the formatting it is written with."""
 
@@ -182,7 +197,7 @@ class RunSpec(TextFormatSpec):
     )
 
 
-class TextRangeSpec(TextFormatSpec):
+class TextRangeSpec(SpanFormatSpec):
     """One span of a text frame, and what to do to it.
 
     Prefer search_text. start is a 1-based character offset into a string
@@ -351,6 +366,16 @@ class FormatTextInput(BaseModel):
         default=None,
         description="Text highlight (marker) color as '#RRGGBB' hex string, or 'clear' to remove highlight. Requires Office 2019+.",
     )
+    char_spacing: Optional[float] = Field(
+        default=None,
+        ge=-20.0,
+        le=100.0,
+        description=(
+            "Space between characters, in points: positive spreads the text, "
+            "negative tightens it, 0 is the font's own spacing. A large "
+            "Japanese heading often reads better at 1 to 3."
+        ),
+    )
 
     @field_validator("color")
     @classmethod
@@ -402,7 +427,18 @@ class FormatTextRangeInput(BaseModel):
         description="Text highlight (marker) color as '#RRGGBB' hex string, or 'clear' to remove highlight. Requires Office 2019+.",
     )
 
-    base: Optional[TextFormatSpec] = Field(
+    char_spacing: Optional[float] = Field(
+        default=None,
+        ge=-20.0,
+        le=100.0,
+        description=(
+            "Space between characters, in points: positive spreads the text, "
+            "negative tightens it, 0 is the font's own spacing. A large "
+            "Japanese heading often reads better at 1 to 3."
+        ),
+    )
+
+    base: Optional[SpanFormatSpec] = Field(
         default=None,
         description=(
             "Formatting for the whole text frame, applied before ranges. Set "
@@ -457,7 +493,7 @@ class FormatTextRangeInput(BaseModel):
                     "start", "length", "search_text", "font_name",
                     "font_name_fareast", "font_size", "bold", "italic",
                     "underline", "color", "font_color_theme",
-                    "highlight_color",
+                    "highlight_color", "char_spacing",
                 ) if getattr(self, name) is not None
             ]
             if single:
@@ -1848,9 +1884,30 @@ def _apply_font_props(font, font_name, font_name_fareast, font_size, bold, itali
         font.Color.ObjectThemeColor = get_theme_color_index(font_color_theme)
 
 
+def _char_spacing_warning(asked, got):
+    """A sentence when the character spacing read back is not the one asked for."""
+    if got is None or abs(got - asked) > 0.05:
+        return (f"char_spacing {asked} was asked for and the text reads back "
+                f"{got}. Set it again with ppt_format_text_range.")
+    return None
+
+
+def _apply_char_spacing(shape, spacing, start=None, length=None):
+    """Set the space between characters, on the whole frame or one span.
+
+    The legacy TextRange's Font has no spacing; TextFrame2's has, in points,
+    and counts characters the same way as TextRange.Characters.
+    """
+    target = shape.TextFrame2.TextRange
+    if start is not None:
+        target = target.Characters(start, length)
+    target.Font.Spacing = spacing
+    return _char_spacing_warning(spacing, target.Font.Spacing)
+
+
 def _format_text_impl(slide_index, shape_name_or_index,
                        font_name, font_name_fareast, font_size, bold, italic, underline,
-                       color, font_color_theme, highlight_color) -> dict:
+                       color, font_color_theme, highlight_color, char_spacing=None) -> dict:
     app = ppt._get_app_impl()
     goto_slide(app, slide_index)
     pres = ppt._get_pres_impl()
@@ -1866,13 +1923,20 @@ def _format_text_impl(slide_index, shape_name_or_index,
     if highlight_color is not None:
         _apply_highlight(shape, highlight_color)
 
-    return {
+    warning = None
+    if char_spacing is not None:
+        warning = _apply_char_spacing(shape, char_spacing)
+
+    result = {
         "status": "success",
         "shape_name": shape.Name,
         "formatted_text": tr.Text,
         "start": tr.Start,
         "length": tr.Length,
     }
+    if warning:
+        result["warnings"] = [warning]
+    return result
 
 
 def _resolve_span(full_text, shape_name, start, length, search_text, occurrence):
@@ -1939,11 +2003,16 @@ def _format_span(shape, tr, start, length, spec) -> dict:
     )
     if spec.get("highlight_color") is not None:
         _apply_highlight(shape, spec["highlight_color"], start, length)
-    return {
+    entry = {
         "formatted_text": target.Text,
         "start": target.Start,
         "length": target.Length,
     }
+    if spec.get("char_spacing") is not None:
+        warning = _apply_char_spacing(shape, spec["char_spacing"], start, length)
+        if warning:
+            entry["warnings"] = [warning]
+    return entry
 
 
 def _text_frame_of(slide_index, shape_name_or_index):
@@ -1996,7 +2065,8 @@ def _format_text_ranges_impl(slide_index, shape_name_or_index, base, ranges) -> 
 def _format_text_range_impl(slide_index, shape_name_or_index, start, length,
                               search_text, occurrence,
                               font_name, font_name_fareast, font_size, bold, italic, underline,
-                              color, font_color_theme, highlight_color) -> dict:
+                              color, font_color_theme, highlight_color,
+                              char_spacing=None) -> dict:
     shape, tr = _text_frame_of(slide_index, shape_name_or_index)
 
     start, length = _com_span(
@@ -2007,8 +2077,8 @@ def _format_text_range_impl(slide_index, shape_name_or_index, start, length,
         "underline": underline, "color": color,
         "font_color_theme": font_color_theme,
         "highlight_color": highlight_color,
+        "char_spacing": char_spacing,
     })
-
     return {"status": "success", "shape_name": shape.Name, **applied}
 
 
@@ -2529,7 +2599,7 @@ def format_text(params: FormatTextInput) -> str:
             params.font_name, params.font_name_fareast,
             params.font_size, params.bold, params.italic,
             params.underline, params.color, params.font_color_theme,
-            params.highlight_color,
+            params.highlight_color, params.char_spacing,
         )
         warn = font_size_warning(params.font_size)
         if warn:
@@ -2577,7 +2647,7 @@ def format_text_range(params: FormatTextRangeInput) -> str:
             params.font_name, params.font_name_fareast,
             params.font_size, params.bold, params.italic,
             params.underline, params.color, params.font_color_theme,
-            params.highlight_color,
+            params.highlight_color, params.char_spacing,
         )
         warn = font_size_warning(params.font_size)
         if warn:
