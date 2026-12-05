@@ -175,8 +175,9 @@ Make one:
   of a service: several of them overlapping in a cascade, each with a soft
   shadow, running off the right or bottom edge; or one in a device frame.
 - Generated: ask for the object alone on a transparent background ("PNG
-  with a transparent background, the object only, no floor, no shadow"); if
-  the image comes back on white instead, ask for "pure white #FFFFFF
+  with a fully transparent background, the object only, no floor, no
+  shadow"); Codex's image generation returns a real transparent PNG for
+  that (`sips -g hasAlpha` says yes). If an image comes back on white instead, ask for "pure white #FFFFFF
   background" and make that colour transparent with `ppt_set_picture_format`
   `transparent_color` "#FFFFFF". Check the preview on the page colour: a
   pale halo round the edge means the background was not pure white; place
