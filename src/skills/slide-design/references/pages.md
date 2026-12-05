@@ -164,7 +164,9 @@ Choose by the content:
 
 | Content | Agenda |
 |---|---|
-| 3 or 4 sections with 2 to 4 pages each | Grouped, or Timeline when there is a picture for the right half |
+| 3 or 4 sections, six pages in all at most | Grouped |
+| 3 sections, eight pages in all at most, and a picture for the right half | Timeline |
+| More pages than that | Numbered rows of the sections alone |
 | 4 to 6 sections, no pages under them | Numbered rows |
 | A talk or webinar with 3 or 4 sections | Circles |
 | Fewer than 3 sections | No agenda |
@@ -178,7 +180,8 @@ Choose by the content:
 | Page | rectangle 352, row top, 428, 48 | the card colour, no line; its name 18 bold `dark1`, left, `margin_left` 24, middle, `char_spacing` 2 |
 
 **Timeline.** The sections on the left half, a picture on the right
-(`ppt_add_picture` 540, 96, 384, 404, `crop_fit` "shape").
+(`ppt_add_picture` 540, 96, 384, 404, `crop_fit` "shape"; give it the text
+block's top and bottom when the block is shorter).
 
 | Element | Box | Style |
 |---|---|---|
@@ -206,13 +209,17 @@ section dividers and the page titles use.
 ## Section divider
 
 Use one way for the whole deck, and keep it light. Three photo dividers in an
-eleven-page deck read as the same page three times. In a deck of fewer than
-fifteen pages, use the agenda again, or no dividers.
+eleven-page deck read as the same page three times. Any deck may use the
+agenda again, or no dividers; a coloured page or a photo divider is only for
+a deck of more than fifteen pages.
 
-**The agenda again.** Duplicate the agenda (`ppt_duplicate_slide`) and grey
-out every section but the current one: their fills #D9D9D9, their text
-#8C8C8C. The current section keeps the accent and `dark1`. The title stays
-「目次」.
+**The agenda again.** Before each section but the first (which follows the
+agenda directly), duplicate the agenda (`ppt_duplicate_slide`) and grey out
+every section but the current one: their fills #D9D9D9, their text #8C8C8C.
+In the Timeline, grey the dots and the names the same way. The current
+section keeps the accent and `dark1`. The title stays the agenda's, so
+`ppt_check_layout` reports `duplicate_titles` on the copies: intended. The
+picture stays; the deck's other pictures should then be different ones.
 
 **A coloured page.** Use the `section_header` layout. Page `accent1`
 (`ppt_set_slide_background`), or the cover's gradient and circles when the
@@ -357,7 +364,11 @@ answers it.
 
 - The photo on the left half: `ppt_add_picture` at 0, 0, 480, 540, then
   `ppt_crop_picture` `crop_fit` "shape" and `ppt_set_picture_format`
-  `color_type` "grayscale".
+  `color_type` "grayscale". A wide picture cropped to a half page keeps its
+  middle; when the subject is off centre, move the crop with `crop_anchor`
+  (for a wide picture 0 keeps the left edge, 1 the right edge).
+- The panel beside it is the one block allowed on a photo page: it does not
+  lie on the photo, it shares the page with it.
 - A rectangle 480, 0, 480, 540 in `dark1` (#404040), no line.
 - The question: text box 528, 150, 384, 240, `auto_size` "none", 32 bold
   white, `char_spacing` 3, `line_spacing_pt` 52, `space_after` 24; one or two

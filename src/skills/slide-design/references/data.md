@@ -74,7 +74,8 @@ comparisons on fixed criteria. At most six rows and five columns on a page.
 ### Build
 
 1. `ppt_add_table` with `rows`, `cols`, `left` 36, `top` 176, `width` 888,
-   `col_widths` and `row_heights` (header 48, rows 48 to 56).
+   `col_widths` and `row_heights` (header 48, rows 48 to 56; with six rows, 44
+   so the table ends above 500).
 2. `ppt_set_table_data` with every cell's text.
 3. `ppt_set_table_cell` per cell for fills and type: header cells and label
    cells first, then the column or row in focus.

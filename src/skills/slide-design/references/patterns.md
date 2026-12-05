@@ -67,7 +67,10 @@ Row height for n rows: h = (332 − 16·(n−1)) / n, top of row i (from 0):
 | Text | 168, top + (h − 76)/2 + 32, 716, 44 | text box, margins 0, 16 `dark1`, left, at most two lines (44 characters each) |
 
 The headings are parallel noun phrases; the text under each is a full
-sentence. Without icons, start the heading and the text at 68.
+sentence. Without icons, start the heading and the text at 68. With one-line
+text the block is 56 tall: the heading at top + (h − 56)/2, the text 32 below
+it, 24 tall. A numbered circle may stand in for the icon: an oval 40 at
+84, top + (h − 40)/2 (SKILL.md, numbered circles).
 
 ## 4. Tile grid
 
@@ -90,18 +93,21 @@ than four: use a row of three.
 
 For sizes whose difference is the point: market size (TAM, SAM, SOM), share.
 
-- Diameter in proportion to the square root of the value, the largest 300:
-  d = 300·√(value / largest). A circle under 120 gets its text below it
-  instead of inside.
-- Circles stand on one line: bottom at y 488, so top = 488 − d.
-- Gaps of 48; the whole row is centred on x 480.
+- Diameter in proportion to the square root of the value, the largest 252:
+  d = 252·√(value / largest). A circle under 140 gets its label and number
+  below it instead of inside, in `dark1`, in a text box under the circle.
+- Circles stand on one line: bottom at y 420, so top = 420 − d, which leaves
+  420 → 488 for the text under a small circle.
+- Gaps of 48; the whole row is centred on x 480, or on the 2/3 column's
+  middle when a side panel takes the last third (data.md).
 - The circle in focus is `accent1`; the others `accent1` too when all matter
-  equally, or #D9D9D9 when one is the subject.
+  equally, or #D9D9D9 when one is the subject. Text on a #D9D9D9 circle is
+  `dark1`, never white.
 
 | Element | Style |
 |---|---|
 | Label (inside, above the number) | 18 bold white |
-| Number | 40 bold white for the largest, scaled down with the circle; unit at half size with `ppt_format_text_range` |
+| Number | 40 bold white for the largest, scaled down with the circle but never under 24; unit at half size, at least 16, with `ppt_format_text_range` |
 
 Write label and number as two paragraphs of the circle's own text, centred.
 

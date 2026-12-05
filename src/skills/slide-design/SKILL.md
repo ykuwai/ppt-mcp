@@ -158,7 +158,7 @@ mix them. An outward-facing deck reads livelier with one of them.
 
 | Frame | Shapes, on every content page | Title |
 |---|---|---|
-| Title band | rectangle 0, 0, 960, 64, `accent1`, no line; no rule | white, 28 pt, at 36, 6, 760, 52, `vertical_anchor` "middle" |
+| Title band | rectangle 0, 0, 960, 64, `accent1`, no line, `zorder` "back"; no rule | white, 28 pt, at 36, 6, 760, 52, `vertical_anchor` "middle" |
 | Page border | rectangle 4, 4, 952, 532, no fill, line `accent1` 8 pt, `zorder` "back"; keeps the rule | as above, in `dark1` |
 | Left band | rectangle 0, 0, 12, 540, `accent1`, no line; keeps the rule | as above, in `dark1` |
 
@@ -235,8 +235,9 @@ the grey page both keep 3:1; never Office's own accents, which look dull),
 - One accent. Use it boldly where it means something: a filled circle behind
   a white icon, the header row of a table, the one bar that matters, the step
   in focus. Everything else is grey.
-- Accent text must reach 3:1 on its background and only at 18 pt bold or
-  larger; `ppt_check_layout` reports `low_contrast`. The default blue passes on
+- Accent text must reach 3:1 on its background, so it is bold (16 pt bold is
+  large text) or at least 24 pt; a unit beside an accent number is bold like
+  it. `ppt_check_layout` reports `low_contrast`. The default blue passes on
   white, on #F7F7F7, on #F2F2F2 and on its own 10 % tint.
 - Red for the problem, the accent for the answer. `accent2` may colour the
   numbers of the side that hurts (the old cost, the delay) and `accent1` the
@@ -302,12 +303,13 @@ border, a shadow, a bigger box or an extra colour.
   "middle", about half the circle's height (16 bold in a 32 circle, 20 in a
   40). As a rule, not the characters ①②③.
 - `ppt_set_textframe` margins 0 on all four sides, so two digits fit.
-- PowerPoint sets a digit on its baseline, so it often looks a little low in
-  the circle. Look at the preview, zoomed in, and when it does, raise it by
-  giving the circle a bottom margin larger than the top one
-  (`ppt_set_textframe` `margin_bottom` 2 to 4, `margin_top` 0); move it left
-  or right the same way when it looks off centre. Every circle of the row
-  gets the same margins.
+- PowerPoint sets a digit on its baseline, so it rarely sits in the exact
+  middle, and which way it misses depends on the font: often a little low,
+  about 1 pt high in Hiragino Sans. Look at the preview, zoomed in. When the
+  digit looks low, raise it with a bottom margin larger than the top one
+  (`ppt_set_textframe` `margin_bottom` 2 to 4, `margin_top` 0); when it looks
+  high, the other way round; left or right the same way. Leave a miss of
+  1 pt or less. Every circle of the row gets the same margins.
 
 ### Numbers
 
