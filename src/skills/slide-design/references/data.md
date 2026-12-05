@@ -65,6 +65,12 @@ One or two marks at most, in the accent or #A6A6A6:
   four or five words, pointing at the bar or point;
 - a pale band (#E8F4FD rectangle, `zorder` "back") behind the period the lead
   talks about.
+- for growth that is the point, a bold rising arrow over the bars: a thick
+  line (`ppt_add_line` from above the first bar's top to above the last
+  one's, weight 8 to 12, `accent1` at `transparency` 0.2 to 0.4) ending in
+  `end_arrow` "stealth" (`ppt_format_connector`, `end_arrow_length` "long",
+  `end_arrow_width` "wide"), with the growth (「2.3倍」) beside its head,
+  24 bold `accent1`. It replaces the bar label, not adds to it.
 
 ## Tables
 

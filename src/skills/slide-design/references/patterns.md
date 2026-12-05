@@ -96,11 +96,12 @@ grid only when the items really weigh the same; otherwise give it an order:
   its top left + 32, heading 24 bold, two lines of 16), the others in a 2 × 2
   grid of 204 × 154 tiles at x 492 and 720, top 168 and 346. Five items; for
   six or seven, put the rest in a line of text under the grid or drop them.
-- **Around the product.** A screen of the service (a picture the user gave,
-  or a generated mock without real brand names) at 312, 168, 336, 332,
-  `crop_fit` "shape"; three items down each side, 36 / 252 and 672 / 252,
-  each a 20 bold heading and one line of 16, tops 176, 288, 400, the left
-  ones right-aligned towards the screen.
+- **Beside the product.** A screen of the service (a picture the user gave,
+  or a generated mock without real brand names) on the left, 36, 168, 300,
+  332, `crop_fit` "shape"; the items to its right in two columns of three,
+  372 / 264 and 660 / 264, each a 20 bold heading and one line of 16, tops
+  176, 288, 400, all left-aligned. Never items on both sides of a centred
+  picture: the left ones would have to be right-aligned.
 - **In groups.** Two or three groups with a heading each (「作る」「知らせる」
   「守る」), the tiles of a group side by side under it.
 
@@ -139,7 +140,7 @@ x = 36, 223.2, 410.4, 597.6, 784.8 and no icons.
 | Tile | x, 184, w, 150 | rectangle, white, no line |
 | Icon | x + w/2 − 28, 212, 56, 56 | `accent1`, filled |
 | Label | the tile's own text | 18 bold `dark1`, centred, `vertical_anchor` "bottom", `margin_bottom` 28 |
-| Arrow in each gap | gap centre − 14, 249, 28, 20 | "triangle", rotation 90, #D9D9D9, no line |
+| Arrow in each gap | gap centre − 10, 245, 20, 28 | "chevron", #D9D9D9, no line |
 | Step in focus | its tile | fill #E8F4FD (the accent at 10 %), label `accent1` |
 | Callout | under the step in focus: width 432, centred on that tile and kept inside 36 to 924, top 358, height 88 | rectangle, white, no line; 16 bold `dark1`, centred, two lines |
 | Callout pointer | tile centre − 10, 346, 20, 12 | "triangle", white, no line |
@@ -148,6 +149,41 @@ The labels are what happens at each step (「お申し込み」「ヒアリン�
 「稼働」), not "STEP 1". The callout explains the one step the lead sentence is
 about. Without a step in focus, leave out the callout and centre the row in
 the object area.
+
+### Other forms of a flow
+
+A deck often has three or four flows (the agenda, how the service runs, the
+schedule, a history). Give each its own form, so no two read as the same
+page. The forms:
+
+| Form | For | Where |
+|---|---|---|
+| Tiles with arrows | 3 to 5 steps named in a word or two | above |
+| Band flow | 3 to 5 phases, each with a few lines under it: a course, a project, the agenda | below |
+| Chevron steps | 3 to 6 steps where one is in focus | below |
+| Dots on a line, vertical | dated steps, a schedule | pages.md, Schedule |
+| Years on a line, vertical | a history: years right-aligned against the line | pages.md, Schedule, with the dates as years |
+| Phase columns | phases that each need several lines | section 7 |
+
+**Band flow.** A pale band runs the full width with the steps on it, like a
+road. For n steps (3 to 5), column width w = 888 / n, centre
+cx = 36 + w·(i + 0.5), band centre c = 300.
+
+| Element | Box | Style |
+|---|---|---|
+| Band | "chevron" 36, c − 18, 888, 36 | the accent at 10 % (#E8F4FD), no line: notched at the left, pointed at the right |
+| Circle | "oval" cx − 32, c − 32, 64, 64 | `accent1`, line 8 pt in the page colour (white or #F7F7F7), so it sits in a ring cut out of the band; the digit 28 bold white (SKILL.md, numbered circles), or a white icon 36 instead |
+| Phase name | text box cx − w/2, c − 88, w, 40 | 24 bold `accent1`, centred, margins 0 |
+| Under it | text box cx − w/2 + 16, c + 56, w − 32, up to 140 | 16 to 18 `dark1`, left-aligned: one sentence, or two to four bulleted words (`ppt_set_bullet`) |
+
+Keep what is under the circles the same kind across the row: all sentences,
+or all bulleted words.
+
+**Chevron steps.** The steps themselves are arrows. For n steps, chevrons
+of width (888 + 16·(n − 1)) / n overlapping 16, at top 184, height 64: the
+first a "pentagon" (flat back), the others "chevron". The step in focus
+`accent1` with white 18 bold text, the others #E8F4FD with `accent1` text.
+Under each, its explanation at 16 `dark1`, left-aligned, from top 272.
 
 ## 7. Phase columns
 
@@ -173,7 +209,7 @@ For the old way against the new, a problem against its solution.
 | Left band | 36, 168, 400, 44 | rectangle, #8C8C8C, no line; 18 bold white (「これまで」) |
 | Right panel | 524, 168, 400, 332 | rectangle, white, no line |
 | Right band | 524, 168, 400, 44 | rectangle, `accent1`, no line; 18 bold white (「導入後」) |
-| Arrow | 466, 320, 28, 40 | "triangle", `rotation` 90, #D9D9D9, no line |
+| Arrow | 470, 314, 20, 40 | "chevron", #D9D9D9, no line |
 | Item i (from 0, up to three) | one text box per side: 60, 228 + i·88, 352, 80 and 548, 228 + i·88, 352, 80 | margins 0, `auto_size` "none", top. First paragraph the heading, 20 bold `dark1`; second paragraph one line, 16 `dark1`, `space_before` 4 |
 | The number in each line | its span, with `ppt_format_text_range`, and the box's `line_spacing_pt` 24 so the line does not drop | 24 bold, the unit at 16: on the left `accent2` when it is the problem (the 20 minutes, the 5 days), #8C8C8C when it is only the old value; on the right `accent1` |
 

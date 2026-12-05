@@ -166,6 +166,33 @@ lower third", "empty space on the left"); never run text across faces.
 A product shot is prompted in the shape of its box (a portrait tablet for a
 near-square box) on a background the colour of the page, or plain white.
 
+**Cut-out objects.** A picture with its background removed (a device, a
+product, a stack of documents, screenshots laid out at an angle) sits on
+the page itself and looks far more designed than a photo in a rectangle.
+Make one:
+
+- Screenshots of the service, when the user has them, are the best picture
+  of a service: several of them overlapping in a cascade, each with a soft
+  shadow, running off the right or bottom edge; or one in a device frame.
+- Generated: ask for the object alone on a transparent background ("PNG
+  with a transparent background, the object only, no floor, no shadow"); if
+  the image comes back on white instead, ask for "pure white #FFFFFF
+  background" and make that colour transparent with `ppt_set_picture_format`
+  `transparent_color` "#FFFFFF". Check the preview on the page colour: a
+  pale halo round the edge means the background was not pure white; place
+  it on a white page or generate again.
+- Never cut a person out this way.
+
+**Several pictures.** Two or three pictures side by side say more than one
+big one when the page lists places, products or scenes: the same size,
+gaps of 8 to 16, as one block (a column of three landscape pictures on the
+right of a company profile, a row under a lead).
+
+**Content pages rarely need one.** A picture on a content page must prove
+something (the product, the place, the people the page is about) and takes
+a third of the page at most. A mood picture beside a list only crowds it;
+leave it out.
+
 **What a picture may show.** A picture belongs on the page whose content it
 shows. A person at work belongs on the problem, background or customer-voice
 pages; never on the structure pages (agenda, summary, schedule, closing),
@@ -211,6 +238,7 @@ Choose by the content:
 |---|---|
 | 3 or 4 sections, six pages in all at most | Grouped |
 | 3 sections, eight pages in all at most | Timeline |
+| 3 to 5 sections, read as one movement (a course, a project, a talk) | Band flow (patterns.md), the section names over the circles, their pages under them |
 | More pages than that | Numbered rows of the sections alone |
 | 4 to 6 sections, no pages under them | Numbered rows |
 | A talk or webinar with 3 or 4 sections | Circles |
@@ -224,20 +252,12 @@ Choose by the content:
 | Section | rectangle 180, top of its first row, 160, down to the bottom of its last row | `accent1`, no line; its name 18 bold white, centred |
 | Page | rectangle 352, row top, 428, 48 | the card colour, no line; its name 18 bold `dark1`, left, `margin_left` 24, middle, `char_spacing` 2 |
 
-**Timeline.** The sections on the left half; on the right, what the talk
-will give the audience, never a stock picture (the agenda shows structure,
-and a person in it stands for nothing):
-
-- A panel 540, 96, 384, 404 (or the text block's top and bottom), the card
-  colour, no line. In it a heading 「本日お伝えすること」 18 bold `accent1`,
-  then one row per section: a 28 numbered circle at x 572 (SKILL.md,
-  numbered circles) and beside it the section's sentence in its own text
-  box at x 612, width 280, 16 `dark1`, two lines at most, its top level with
-  the circle's. Heading and rows (pitch 72) are centred in the panel
-  together: the heading's top = panel top + (panel height − (40 + 72·n −
-  16)) / 2, the first row 40 below it.
-- Or the service's logo or one screen of it, centred in the right half, when
-  the user gave them.
+**Timeline.** The sections and their pages on the left half; on the right,
+level with each section name, what that section shows: one sentence, 18
+`dark1`, in its own text box at 540, the name's top, 384, two lines at most.
+No panel, no heading over it, and never a stock picture (the agenda shows
+structure, and a person in it stands for nothing). The service's logo or
+one screen of it may take the right half instead, when the user gave them.
 
 | Element | Box | Style |
 |---|---|---|
@@ -324,9 +344,11 @@ The page asks for what the audience should do. Never only
 | Hairline | 156 → 804 at the row's bottom + 4 | 0.75 pt #D9D9D9 |
 
 - No lead sentence; the block of 648 is centred.
-- With a picture of the company (its office, its people at work, its
+- With pictures of the company (its office, its people at work, its
   product): the rows on the left from x 36, label 36 / 140, value 196 / 420,
-  hairline 36 → 616; the picture 640, 0, 320, 540 running off the top, right
+  hairline 36 → 616; on the right either three landscape pictures stacked,
+  640, 284 wide, 104 tall, at tops 168, 282 and 396 (the same crop for
+  all), or one picture 640, 0, 320, 540 running off the top, right
   and bottom edges (640, 64, 320, 476 below a title band). With the page
   border or the left band, bring the frame to the front over the picture
   (`ppt_set_shape_zorder` "bring_to_front"), stop the rule and the title at
@@ -348,8 +370,7 @@ service, what happens after the contract. Rows centred on c = 192 + i·56
 | Element | Box | Style |
 |---|---|---|
 | Date | 36, c − 14, 168, 28 | text box, margins 0, 18 bold `accent1`, right-aligned, middle (「12月18日」「1〜2週目」) |
-| Line | `ppt_add_line` 228, first c → 228, last c + 16 | `ppt_set_line` `accent1`, weight 2.25 |
-| Arrowhead | 221, last c + 16, 14, 10 | "triangle", `rotation` 180, `accent1`, no line |
+| Line | `ppt_add_line` 228, first c → 228, last c + 24 | `ppt_set_line` `accent1`, weight 2.25; `ppt_format_connector` `end_arrow` "stealth", `end_arrow_length` "long", `end_arrow_width` "wide" |
 | Dot | 222, c − 6, 12, 12 | "oval", `accent1`, no line |
 | Who (optional) | 252, c − 14, 72, 28 | "rounded_rectangle", `corner_radius` 1, no line, 16 bold white, margins 0: `accent1` for the audience's steps (「御社」), #8C8C8C for yours (「当社」) |
 | Step | 252, c − 16, 520, 32, or 340, c − 16, 584, 32 after a "who" | text box, margins 0, `auto_size` "none", middle, 18 bold `dark1`; an aside in （ ） after it at 14 `dark2` with `ppt_format_text_range` |
@@ -444,7 +465,13 @@ answers it.
 - Photos are rectangles with square corners, the same size and crop for
   everyone (`ppt_crop_picture` `crop_fit` "shape"). Never circles.
 - One person: photo 36, 168, 300, 332; name 24 bold at 368, 176; role 16
-  `dark2` under it; career as two or three short paragraphs at 16.
+  `dark2` under it; then the career as a résumé, one line per step with its
+  year, 16, the year in a column of its own (「2001年　東京大学経済学部 卒業」
+  「2008年　〇〇コンサルティングを経て独立」「2019年　株式会社〇〇を設立」).
+  Write it the way a profile is written: noun-ending lines and 「〜を経て」
+  「〜在学中に〜」, not a story in です/ます (「創業のきっかけは〜です」). A greeting
+  (代表あいさつ) is a separate short message of two or three sentences in
+  the person's own voice; the two styles may sit on one page.
 - Two to four people: one column each from the grid; photo at the top of the
   column (height equal to its width × 0.75), name 20 bold, role 14 `dark2`,
   two lines of career at 14.

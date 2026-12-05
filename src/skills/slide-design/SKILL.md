@@ -114,7 +114,7 @@ Every content page has the same four bands, in the same place on every page.
 
 | Band | Box (pt, on 960 × 540) | Content |
 |---|---|---|
-| Title | 36, 12, 760, 52 | A topic of 2 to 15 characters: 「導入の流れ」「料金プラン」「営業組織の課題」. 28 pt bold, `dark1`, sitting on the rule |
+| Title | 36, 12, 760, 52 | A topic of 2 to 15 characters: 「導入の流れ」「料金プラン」「営業組織の課題」. 28 pt bold, `accent1`, sitting on the rule. `dark1` suits a sober internal deck; the accent catches the eye and ties the title to the rule |
 | Rule | line 36,68 → 924,68 | 2.25 pt, the accent at 40 % (#A3D2F6 for the default blue), full width |
 | Lead sentence | 36, 84, 888, 64 | The page's one message, 1 or 2 lines. 20 pt bold, `dark1` |
 | Object area | 36, 168 → 924, 500 | The evidence: diagram, cards, chart, table, photo |
@@ -164,11 +164,16 @@ mix them. An outward-facing deck reads livelier with one of them.
 | Frame | Shapes, on every content page | Title |
 |---|---|---|
 | Title band | rectangle 0, 0, 960, 64, `accent1`, no line, `zorder` "back"; no rule | white, 28 pt, at 36, 10, 760, 52, `vertical_anchor` "middle": 4 pt below the band's middle, because a title centred in it looks high |
-| Page border | rectangle 4, 4, 952, 532, no fill, line `accent1` 8 pt, `zorder` "back"; keeps the rule | as in the main frame: 36, 12, 760, 52, `dark1`, on the rule |
-| Left band | rectangle 0, 0, 12, 540, `accent1`, no line; keeps the rule | as in the main frame: 36, 12, 760, 52, `dark1`, on the rule |
+| Left band | rectangle 0, 0, 12, 540, `accent1`, no line; keeps the rule | as in the main frame: 36, 12, 760, 52, on the rule |
 
 Build the frame on the first content page and duplicate that page, so every
-page has it in the same place. The cover and photo pages leave it out.
+page has it in the same place.
+
+**The page border marks a point, not the deck.** A rectangle 4, 4, 952, 532,
+no fill, line `accent1` 8 pt, `zorder` "back", on the two or three pages that
+carry the deck's main points (the summary, the one number the deck is
+about, the ask), over whatever frame the deck has. On every page it marks
+nothing. The cover and photo pages leave it out.
 
 ### Grid inside the object area
 
@@ -211,6 +216,12 @@ tall as its content needs and is centred vertically in the object area.
 - Text is `dark1` (#404040), never black. Secondary text is `dark2` (#666666).
 - At most three sizes on a page besides a featured number.
 - Body text is left-aligned in a column; short labels in a shape are centred.
+  Never right-align a sentence or a heading, in Japanese or English: the
+  ragged left edge is hard to read. To set text beside a picture or a
+  diagram, put the picture on the left or on top and the text on its right,
+  left-aligned. The one exception is a column of dates or years standing
+  against a vertical line (a history, a vertical schedule): those are
+  right-aligned towards the line.
 - A line ends on a phrase boundary. No last line of one to three characters
   (`ppt_check_typography`).
 - A one-line text box in the patterns is as tall as its line (28 for 18 pt,
@@ -265,11 +276,13 @@ the grey page both keep 3:1; never Office's own accents, which look dull),
   one shape; it is never a full-width box with a wide wedge.
 - Arrows are thick and pale, never thin and dark: a thin dark arrow is visual
   noise. Between two shapes, put a filled arrow in the gap: `ppt_add_shape`
-  "triangle" (rotation 90 to point right, 180 down) or "right_arrow",
-  `fill_color` "#D9D9D9", no line, about 20 wide and 28 tall in a 48 gap,
-  centred on the shapes' middle. A connector, when the shapes are far apart
-  or not in line: `ppt_add_connector` "straight", then `ppt_format_connector`
-  with `color` "#D9D9D9", `weight` 4 to 6, `end_arrow` "triangle". The
+  "chevron" (rotation 90 to point down), `fill_color` "#D9D9D9", no line,
+  about 20 wide and 28 tall in a 48 gap, centred on the shapes' middle. Its
+  notched back makes it read as an arrowhead; a plain "triangle" reads as a
+  play button and is what generated slides use. A line or connector ends in
+  `end_arrow` "stealth" (`ppt_format_connector`, with `end_arrow_length`
+  "long" and `end_arrow_width` "wide" on a thick line), never "triangle":
+  `ppt_add_connector` "straight", `color` "#D9D9D9", `weight` 4 to 6. The
   accent colour is for the shapes, not for the arrows between them.
 - Lines are full width or join two things, and pale: the frame rule 2.25 pt at
   40 % accent, hairlines between rows 0.75 pt #D9D9D9.
@@ -359,11 +372,11 @@ border, a shadow, a bigger box or an extra colour.
   weight, a band or pill holding the label, or a table's header column.
 - Bullets are rare. A list is better as short bold headings each followed by
   a smaller line of text. When you do need bullets, PowerPoint's own bullet:
-  `ppt_set_bullet` `bullet_type` "unnumbered" with no `bullet_char`,
-  `font_name` "Arial", `size` 1.2, `color` the accent's hex from
-  `ppt_get_theme_colors` (it takes a hex, not a theme name). Without the
-  font the bullet takes the theme's heading font, and in Hiragino Sans or
-  Helvetica Neue its dot is too small to see. Never "-", "–" or 「・」 as the bullet, and never
+  `ppt_set_bullet` `bullet_type` "unnumbered" and `color` the accent's hex
+  from `ppt_get_theme_colors` (it takes a hex, not a theme name), nothing
+  else: the tool draws the dot in Arial at 1.2 and hangs the text the text's
+  size after it. `text_gap` narrows that (12 for 16 pt text in a narrow
+  column). Never "-", "–" or 「・」 as the bullet, and never
   type a bullet character into the text.
 
 ## 8. Choosing a pattern
