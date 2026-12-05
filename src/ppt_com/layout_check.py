@@ -38,7 +38,7 @@ from utils.navigation import goto_slide
 from utils.offload import run_offloaded
 from utils.package import package_facts, picture_aspects  # noqa: F401
 from ppt_com.constants import (
-    msoChart, msoEmbeddedOLEObject, msoFillGradient, msoFillSolid, msoGroup, msoLine,
+    msoArrowheadNone, msoChart, msoEmbeddedOLEObject, msoFillGradient, msoFillSolid, msoGroup, msoLine,
     msoLinkedOLEObject, msoLinkedPicture, msoMedia, msoPicture,
     msoPlaceholder, msoSmartArt, msoTable, msoTextBox, msoTrue,
     ppAlignCenter, ppAlignRight, ppDirectionRightToLeft,
@@ -4254,6 +4254,116 @@ def _missing_alt_text(slide_index, shapes):
 _CHART_TOUCH = 2.0
 
 
+# How far an arrowhead reaches back along its line, and how wide it is, in
+# multiples of the line's weight, for PowerPoint's short, medium and long
+# (narrow, medium and wide) heads; no head is drawn smaller than _HEAD_MIN.
+_HEAD_SCALE = {1: 2.0, 2: 3.0, 3: 5.0}
+_HEAD_MIN = 6.0
+# The clear space a fix leaves between a head and what it ran into.
+_HEAD_CLEARANCE = 8.0
+# Nearer than this, a head reads as joined to the shape: a head 1 pt under a
+# dot looked like one shape (2026-12-05).
+_HEAD_AIR = 4.0
+
+
+def _line_ends(shape):
+    """The begin and end points of a straight line, from its box and flips."""
+    left, top = shape["left"], shape["top"]
+    right, bottom = left + shape["width"], top + shape["height"]
+    arrows = shape.get("arrows") or {}
+    x0, x1 = (right, left) if arrows.get("hflip") else (left, right)
+    y0, y1 = (bottom, top) if arrows.get("vflip") else (top, bottom)
+    return (x0, y0), (x1, y1)
+
+
+def _head_box(tip, back, length, width):
+    """The box an arrowhead at ``tip`` covers, pointing away from ``back``."""
+    dx, dy = back[0] - tip[0], back[1] - tip[1]
+    span = math.hypot(dx, dy)
+    if span == 0:
+        return None
+    ux, uy = dx / span, dy / span
+    length = min(length, span)
+    nx, ny = -uy * width / 2, ux * width / 2
+    corners = [(tip[0] + nx, tip[1] + ny), (tip[0] - nx, tip[1] - ny),
+               (tip[0] + ux * length + nx, tip[1] + uy * length + ny),
+               (tip[0] + ux * length - nx, tip[1] + uy * length - ny)]
+    xs, ys = [c[0] for c in corners], [c[1] for c in corners]
+    return (min(xs), min(ys), max(xs), max(ys)), (ux, uy), length
+
+
+def _arrowheads(slide_index, shapes, layout):
+    """An arrowhead drawn over a dot, a card or text, or touching it.
+
+    A line ended just past the last dot of a schedule put its head against
+    the dot, and nothing reported it (2026-12-05): the line itself is skipped
+    by the overlap check, as lines join things. Its head is not: it points at
+    something and must stand clear of it. A head wholly on a card drawn
+    behind it is an arrow on the card, and is fine.
+    """
+    slide_w, slide_h = layout.get("slide_width"), layout.get("slide_height")
+    findings = []
+    for line in shapes:
+        arrows = line.get("arrows")
+        if not arrows or not line.get("visible", True) or not _is_line(line) or _turned(line):
+            continue
+        begin, end = _line_ends(line)
+        weight = arrows.get("weight") or 1.0
+        for which, tip, back in (("end", end, begin), ("begin", begin, end)):
+            head = arrows.get(which)
+            if not head:
+                continue
+            length = max(_HEAD_MIN, weight * _HEAD_SCALE.get(head[0], 3.0))
+            width = max(_HEAD_MIN, weight * _HEAD_SCALE.get(head[1], 3.0))
+            placed = _head_box(tip, back, length, width)
+            if placed is None:
+                continue
+            box, (ux, uy), length = placed
+            near = (box[0] - _HEAD_AIR, box[1] - _HEAD_AIR,
+                    box[2] + _HEAD_AIR, box[3] + _HEAD_AIR)
+            for other in shapes:
+                if other is line or not other.get("visible", True) or _is_line(other):
+                    continue
+                if slide_w and slide_h and _is_backdrop(other, slide_w, slide_h):
+                    continue
+                ink = ink_box(other)
+                if ink is None:
+                    continue
+                shared_w, shared_h = _shared(near, ink)
+                if shared_w <= 0 or shared_h <= 0:
+                    continue
+                if _inside(box, ink) and other.get("z", 0) < line.get("z", 0):
+                    continue
+                findings.append(_head_finding(
+                    slide_index, line, which, tip, (ux, uy), length, other, ink))
+                break
+    return findings
+
+
+def _head_finding(slide_index, line, which, tip, toward_back, length, other, ink):
+    """The finding for a head on ``other``, with both ways to clear it."""
+    # Distances along the line, measured outward from the line's body.
+    out = (-toward_back[0], -toward_back[1])
+    corners = [(ink[0], ink[1]), (ink[2], ink[1]), (ink[0], ink[3]), (ink[2], ink[3])]
+    along = [(x - tip[0]) * out[0] + (y - tip[1]) * out[1] for x, y in corners]
+    near, far = min(along), max(along)
+    longer = far + length + _HEAD_CLEARANCE
+    shorter = -near + _HEAD_CLEARANCE
+    name, other_name = line["name"], other["name"]
+    vertical = abs(out[1]) >= abs(out[0])
+    size = "height" if vertical else "width"
+    now = line["height"] if vertical else line["width"]
+    message = (f"The arrowhead at the {which} of '{name}' is drawn on '{other_name}', "
+               f"or less than {_pt(_HEAD_AIR)} from it, so the two read as one shape.")
+    fix = (f"Lengthen '{name}' by {_pt(longer)} so its head ends past '{other_name}' "
+           f"(ppt_update_shape {size}={round(now + longer, 1):g}), or shorten it by "
+           f"{_pt(shorter)} so the head stops before it (ppt_update_shape "
+           f"{size}={round(max(0.0, now - shorter), 1):g}); a line that begins at its "
+           f"head moves its {'top' if vertical else 'left'} instead.")
+    return _finding(slide_index, "overlap", [name, other_name], message, fix,
+                    arrowhead=which)
+
+
 def _chart_overlaps(slide_index, shapes):
     """Parts of a chart drawn over each other: data labels, the legend, the
     title and the plot.
@@ -4465,6 +4575,7 @@ def slide_findings(slide, slide_w, slide_h, only=None, trust_template=True):
         _off_slide(index, shapes, slide_w, slide_h, layout)
         + _overflow(index, shapes, layout)
         + _overlap(index, shapes, layout)
+        + _arrowheads(index, shapes, layout)
         + _template_collisions(index, shapes, template, layout, slide.get("template_area"))
         + _template_rules(index, shapes, template, layout)
         + _low_contrast(index, shapes, slide.get("background_hex"), template,
@@ -5600,6 +5711,8 @@ def _read_appearance(facts, shape, full):
             facts["line_visible"] = shape.Line.Visible == msoTrue
         except Exception:
             pass
+    if _is_line(facts):
+        facts["arrows"] = _arrow_facts(shape)
     try:
         has_frame = shape.HasTextFrame == msoTrue
     except Exception:
@@ -5610,6 +5723,32 @@ def _read_appearance(facts, shape, full):
         except Exception:
             logger.debug("Cannot read the text of '%s'", facts["name"], exc_info=True)
     return facts
+
+
+def _arrow_facts(shape):
+    """A line's arrowheads, weight and flips, for the arrowhead check.
+
+    Each head is (length, width) as PowerPoint's 1 to 3 scale, or None.
+    """
+    try:
+        line = shape.Line
+
+        def head(style, length, width):
+            return None if style in (None, msoArrowheadNone) else (
+                length if length in (1, 2, 3) else 2, width if width in (1, 2, 3) else 2)
+
+        return {
+            "begin": head(line.BeginArrowheadStyle, line.BeginArrowheadLength,
+                          line.BeginArrowheadWidth),
+            "end": head(line.EndArrowheadStyle, line.EndArrowheadLength,
+                        line.EndArrowheadWidth),
+            "weight": float(line.Weight or 1.0),
+            "hflip": shape.HorizontalFlip == msoTrue,
+            "vflip": shape.VerticalFlip == msoTrue,
+        }
+    except Exception:
+        logger.debug("Cannot read the arrowheads of '%s'", shape.Name, exc_info=True)
+        return None
 
 
 def _shape_facts(shape, z, detail):

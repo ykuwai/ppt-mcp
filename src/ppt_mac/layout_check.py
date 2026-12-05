@@ -319,7 +319,46 @@ def _read_appearance(facts, shape, full):
             facts["text"] = _text_facts(shape, full)
         except Exception:
             logger.debug("Cannot read the text of '%s'", facts["name"], exc_info=True)
+    from ppt_com.layout_check import _is_line
+    if _is_line(facts):
+        facts["arrows"] = _arrow_facts(shape)
     return facts
+
+
+_HEAD_LENGTHS = {"short_arrowhead": 1, "medium_arrowhead": 2, "long_arrowhead": 3}
+_HEAD_WIDTHS = {"narrow_width_arrowhead": 1, "medium_width_arrowhead": 2, "wide_arrowhead": 3}
+_NO_HEAD = ("no_arrowhead", "arrowhead_style_unset")
+
+
+def _arrow_facts(shape):
+    """The macOS half of ppt_com.layout_check._arrow_facts.
+
+    The heads are on ``line format``; the dictionary spells the begin length
+    ``begin arrow head length``. The flips are on the shape.
+    """
+    def name(value):
+        return getattr(value, "name", None) or str(value)
+
+    try:
+        line = shape.line_format
+
+        def head(style, length, width):
+            if name(style) in _NO_HEAD:
+                return None
+            return (_HEAD_LENGTHS.get(name(length), 2), _HEAD_WIDTHS.get(name(width), 2))
+
+        return {
+            "begin": head(line.begin_arrowhead_style(), line.begin_arrow_head_length(),
+                          line.begin_arrowhead_width()),
+            "end": head(line.end_arrowhead_style(), line.end_arrowhead_length(),
+                        line.end_arrowhead_width()),
+            "weight": float(line.line_weight() or 1.0),
+            "hflip": bool(shape.horizontal_flip()),
+            "vflip": bool(shape.vertical_flip()),
+        }
+    except Exception:
+        logger.debug("Cannot read the arrowheads of a line", exc_info=True)
+        return None
 
 
 def _background(slide, follows_master):
