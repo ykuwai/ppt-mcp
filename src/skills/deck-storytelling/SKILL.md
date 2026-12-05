@@ -18,9 +18,7 @@ Find out, or state what you assume:
   you, so its lead sentences must carry the whole argument.
 - How long, or how many pages.
 - The template, the brand colour, the logo, and what must not appear. For
-  an existing deck or a template, its look stays. For a new deck without
-  one, the page tone: a pale grey page with white cards, or a white page
-  with light grey cards (slide-design, "Start from the deck you are in").
+  an existing deck or a template, its look stays.
 
 Write the goal as one sentence: 「経営会議で、物流拠点の集約（B案）の承認を
 得る。」

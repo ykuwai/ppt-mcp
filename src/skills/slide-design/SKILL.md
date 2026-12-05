@@ -34,9 +34,8 @@ where the deck's pages already carry one or have room for it, in the deck's
 body font.
 
 **A new deck from nothing.** Use the frame of section 2 and choose the page
-tone once for the whole deck. Ask the user when you are planning the deck
-anyway; otherwise pick by use and say which you picked, so the user can
-switch:
+tone once for the whole deck. Pick it yourself from how the deck will be
+used, unless the user has said which they want:
 
 | Tone | Page | Cards, tiles, panels, callouts | Suits |
 |---|---|---|---|
@@ -87,8 +86,7 @@ work, so none of them may appear in yours, whatever the content.
 13. **Sentences inside diagram shapes.** A shape holds a label of 2 to 10
     characters; the explanation sits outside it.
 14. **Thin dark arrows.** Arrows are thicker and pale grey (section 5).
-15. **Emoji, clip art, medals, podiums, 3D, glow, pure black text, white
-    cards on a white page.**
+15. **Emoji, clip art, medals, podiums, 3D, glow, pure black text.**
 16. **Abstract words in threes** (「効率化・最適化・高度化」). Write the concrete
     scene and the number.
 
@@ -204,8 +202,7 @@ brand colour (default "#1585DC"), `accent2` "#C00000".
 
 - Cards: `ppt_add_shape` "rectangle", `fill_color` the card colour
   ("#FFFFFF" on the grey tone, "light2" on the white tone), `line_visible`
-  false. No `corner_radius`, no shadow, no outline to make a white card show
-  on a white page: change its fill instead.
+  false. No `corner_radius`, no shadow.
 - Pills: "rounded_rectangle" with `corner_radius` 1, `accent1` fill, white
   bold text, no line. Height 28 to 36.
 - Callouts: a rectangle and a "triangle" 20 × 12 in the card colour, touching its edge
