@@ -89,6 +89,10 @@ rules for sentences and punctuation; these are the ones that shape a page.
   かかっています。」, not 「業務の効率化が課題です。」
 - Finish every sentence. No fragments that stop before the verb, no teasers
   (「その答えは次のページで」).
+- State, do not ask. No title, lead or heading built on a question word
+  (「何が原因か」「なぜ、いまこれを学ぶのか？」「どう設計するか。」), and no
+  pointing word in place of the thing (「これが原因」「解決策は、これだけ」).
+  Write the answer the page gives: 「入力漏れの7割は、備考欄に書いた依頼です。」
 - No colons or dashes: not 「結論：」「課題：」, not 「—」. Parallel words are
   joined with 「・」, not 「、」.
 - Use the reader's words. A term the audience does not use gets a short

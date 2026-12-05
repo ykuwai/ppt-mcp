@@ -452,8 +452,11 @@ The picture inside a dark frame, the statement on it.
 
 ### Question page
 
-A question the audience should answer for themselves, before the deck
-answers it.
+A question the audience answers for themselves, from their own experience
+(「シフト作成に、毎週何時間かけていますか？」「今年の冬、コンビニのおでんを
+食べましたか？」). Not a riddle the next pages solve (「このだしは、誰が
+作っていますか？」), and no pointing word (この・これ) standing in for the
+subject (japanese.md, 言い切る).
 
 - The photo on the left half: `ppt_add_picture` at 0, 0, 480, 540, then
   `ppt_crop_picture` `crop_fit` "shape" and `ppt_set_picture_format`

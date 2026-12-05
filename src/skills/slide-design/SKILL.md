@@ -107,6 +107,13 @@ work, so none of them may appear in yours, whatever the content.
 18. **A picture that stands for nothing.** A stock person on the agenda, the
     same mood photo on page after page, a picture dropped at its own size
     into a box. Pictures follow pages.md, "Pictures".
+19. **Questions and pointing words in place of the point.** No title, lead,
+    heading or label that asks (「何が原因か」「なぜ、いまこれを学ぶのか？」
+    「どう設計するか。」「どこに入力すると、うまくいくか」) or points at what
+    follows instead of saying it (「これが原因」「解決策は、これだけ」
+    「この3つ」). Say the thing: 「入力漏れの原因」 as the title, 「入力漏れの
+    7割は、備考欄に書いた依頼です。」 as the lead. Questions belong only on the
+    question page and the Q&A page (references/japanese.md).
 
 ## 2. The page frame
 
