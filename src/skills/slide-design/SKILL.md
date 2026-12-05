@@ -281,6 +281,20 @@ border, a shadow, a bigger box or an extra colour.
   row's height, at about half that height (48 to 64 pt).
 - Never small in a corner. Never a different colour per icon.
 
+### Numbered circles
+
+- A step or item number is a filled "oval" in `accent1`, no line, with the
+  digit as the circle's own text: bold, white, centred, `vertical_anchor`
+  "middle", about half the circle's height (16 bold in a 32 circle, 20 in a
+  40). As a rule, not the characters ①②③.
+- `ppt_set_textframe` margins 0 on all four sides, so two digits fit.
+- PowerPoint sets a digit on its baseline, so it often looks a little low in
+  the circle. Look at the preview, zoomed in, and when it does, raise it by
+  giving the circle a bottom margin larger than the top one
+  (`ppt_set_textframe` `margin_bottom` 2 to 4, `margin_top` 0); move it left
+  or right the same way when it looks off centre. Every circle of the row
+  gets the same margins.
+
 ### Numbers
 
 - A number is said where it lives: in the lead sentence with only the digits
@@ -315,7 +329,10 @@ border, a shadow, a bigger box or an extra colour.
   weight, a band or pill holding the label, or a table's header column.
 - Bullets are rare. A list is better as short bold headings each followed by
   a smaller line of text. When you do need bullets, `ppt_set_bullet` with
-  "unnumbered" and "●" at 0.8 size, in `dark2`; never "-" or "–".
+  "unnumbered" and "●" at 0.8 size, in the accent made a little paler: the
+  accent mixed about 40 % with white (#73B6EA for #1585DC; `ppt_set_bullet`
+  takes a hex). Never "-", "–", 「・」 or 「-」 as the bullet, and never type a
+  bullet character into the text.
 
 ## 8. Choosing a pattern
 
