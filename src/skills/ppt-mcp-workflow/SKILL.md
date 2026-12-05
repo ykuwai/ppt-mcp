@@ -211,10 +211,6 @@ Japanese glyphs.
   `reason`; one retry along the suggested route usually works. If `error` names
   an **argument**, drop only that argument and call again.
 - `warnings` beside `success` lists parts that did not land. Read them.
-- `ppt_check_typography` sees only the line breaks you typed: PowerPoint for
-  Mac answers a wrapped paragraph as one line, so a word wrapped alone onto
-  the last line is not reported. Look for it in `ppt_get_slide_preview` and
-  break with `\u000b` at a phrase boundary.
 - New charts go through the clipboard. Without the VBA add-in so do freeforms,
   groups and chart edits (and `ppt_set_chart_data` also when Excel is not
   installed): editing a chart then recreates it (same name, place, z-order)

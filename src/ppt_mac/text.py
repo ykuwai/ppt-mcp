@@ -1781,30 +1781,56 @@ def _set_textframe_impl(slide_index, shape_name_or_index,
 # ---------------------------------------------------------------------------
 # Typography check (widow line detection)
 # ---------------------------------------------------------------------------
-def _line_texts(text_range) -> list:
-    """Return the text of every line in a range, in order.
+class _Lines(list):
+    """The lines of a text range; ``unread`` when where PowerPoint wrapped
+    them could not be found out, so a wrapped paragraph reads as one line."""
 
-    One bulk read where PowerPoint allows it. The widow fix re-measures a shape
-    after every one point of extra width, so this runs up to twenty times per
-    shape and the difference between one event and one per line is the
-    difference between a check that finishes and one that hits the timeout.
+    unread = False
+
+
+def _line_texts(text_range) -> list:
+    """Return the text of every line in a range, in order, as drawn.
+
+    A soft return comes back as "\n", as it does on Windows, so the checks
+    that tell typed breaks from wrapping read both platforms alike.
+
+    The bulk read (``lines.content``) answers the whole text as one string on
+    PowerPoint for Mac 16.114, wherever it wraps, so it is used only when it
+    answers a list or the range has one line. Otherwise each line is read by
+    index, which does follow the wrapping. The count comes first and is one
+    event, so a one-line box, the common case, still costs two.
     """
+    def clean(text):
+        return ("" if is_missing(text) else text).replace("\x0b", "\n")
+
     try:
         values = text_range.lines.content.get()
     except CommandError:
         values = None
     if isinstance(values, list):
-        return ["" if is_missing(v) else v for v in values]
-    if values is not None and not is_missing(values):
-        return [values]
-    return [_text_of(line) for line in _parts(text_range, k.line)]
+        return _Lines(clean(v) for v in values)
+    try:
+        total = count_of(text_range, k.line)
+    except CommandError:
+        total = None
+    if values is not None and not is_missing(values) and total is not None and total <= 1:
+        return _Lines([clean(values)])
+    if total is None:
+        # Neither read says where the text wraps: answer what there is, and
+        # say so, rather than report a wrapped paragraph as one clean line.
+        lines = _Lines([] if values is None or is_missing(values) else [clean(values)])
+        lines.unread = True
+        return lines
+    lines = text_range.lines
+    return _Lines(clean(_text_of(lines[i])) for i in range(1, total + 1))
 
 
-def _get_widows(shape, max_chars, max_words):
+def _get_widows(shape, max_chars, max_words, lines=None):
     """Return list of widow issues for a single shape."""
     from ppt_com.text import _is_latin
 
-    lines = _line_texts(shape.text_frame.text_range)
+    if lines is None:
+        lines = _line_texts(shape.text_frame.text_range)
     if len(lines) < 2:
         return []
 
@@ -1837,11 +1863,12 @@ def _get_widows(shape, max_chars, max_words):
     return widows
 
 
-def _get_short_vbreaks(shape, max_chars, max_words):
+def _get_short_vbreaks(shape, max_chars, max_words, lines=None):
     """Return list of lines after an explicit \\v that are too short."""
     from ppt_com.text import _is_latin
 
-    lines = _line_texts(shape.text_frame.text_range)
+    if lines is None:
+        lines = _line_texts(shape.text_frame.text_range)
     if len(lines) < 2:
         return []
 
@@ -1948,6 +1975,7 @@ def _check_typography_impl(slide_indices, max_chars, max_words,
     slide_h = pres.slide_master.height()
     issues = []
     groups_passed = []
+    unread = []
     fixed = []
 
     shrink_to_fit = to_keyword(_AUTO_SIZE, ppAutoSizeTextToFitShape, "auto size")
@@ -2029,12 +2057,15 @@ def _check_typography_impl(slide_indices, max_chars, max_words,
                 logger.debug("Cannot measure text height for shape '%s'",
                              shape.name(), exc_info=True)
 
-            widows = _get_widows(shape, max_chars, max_words)
+            lines = _line_texts(tr)
+            if getattr(lines, "unread", False):
+                unread.append(shape.name())
+            widows = _get_widows(shape, max_chars, max_words, lines)
 
             # Detect short lines after explicit \v breaks
             # (when fix=True, we re-check after fix and report then)
             if not fix:
-                vbreak_shorts = _get_short_vbreaks(shape, max_chars, max_words)
+                vbreak_shorts = _get_short_vbreaks(shape, max_chars, max_words, lines)
                 for vb in vbreak_shorts:
                     issues.append({
                         "slide_index": si,
@@ -2111,14 +2142,21 @@ def _check_typography_impl(slide_indices, max_chars, max_words,
                                 **w,
                             })
                             continue
-                        # 1-based character position for the break point. COM
-                        # inserts into a zero length range; a `thru` range
-                        # cannot be empty here, so this inserts before the
-                        # character at that position, which is the same edit.
+                        # 1-based character position for the break point.
+                        # PowerPoint for Mac refuses `insert text` on a
+                        # character (-50 on 16.114), so the break goes in as
+                        # a rewrite of the character in front of it, which
+                        # keeps that character's formatting.
                         char_pos = idx + brk_pos + 1
-                        tr.characters[char_pos].insert_text_text_range(
-                            insert_where=k.insert_before, new_text="\v",
-                        )
+                        if not _insert_or_replace(tr, full_text, char_pos, 0, "\v"):
+                            issues.append({
+                                "slide_index": si,
+                                "shape_name": shape.name(),
+                                "shape_width": round(original_width, 2),
+                                "fix_status": "insert_refused",
+                                **w,
+                            })
+                            continue
                         vbreak_applied = True
                         fixed.append({
                             "slide_index": si,
@@ -2164,16 +2202,27 @@ def _check_typography_impl(slide_indices, max_chars, max_words,
                     })
 
     result = {"issues": issues, "total": len(issues)}
+    warnings = []
+    if unread:
+        named = ", ".join(sorted(set(unread))[:5])
+        more = "" if len(set(unread)) <= 5 else ", and others"
+        warnings.append(
+            f"Where PowerPoint wrapped the lines of {len(set(unread))} shape(s) "
+            f"({named}{more}) could not be read, so a word wrapped alone onto "
+            "a last line there would not appear above. Look at them with "
+            "ppt_get_slide_preview.")
     if groups_passed:
         named = ", ".join(sorted(set(groups_passed))[:5])
         more = "" if len(set(groups_passed)) <= 5 else ", and others"
-        result["warnings"] = [
+        warnings += [
             f"{len(set(groups_passed))} grouped shape(s) were not looked "
             f"inside ({named}{more}). PowerPoint for Mac reports no members "
             "for a group over Apple Events, so their text was not checked and "
             "a problem in one would not appear above. Ungroup with "
             "ppt_ungroup_shapes to include it."
         ]
+    if warnings:
+        result["warnings"] = warnings
     if fix:
         result["fixed"] = fixed
         result["fixed_count"] = len(fixed)

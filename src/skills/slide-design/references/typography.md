@@ -61,8 +61,7 @@ slide: cut it or move it to the speaker notes.
   return `\v`, never with spaces:
   `"物流コストを\u000b3年で20%削減する"` (`\u000b` is `\v` in JSON). A line of 1–3 characters (「る」「です」)
   alone is a widow: `ppt_check_typography` finds them, `fix: true` widens the box
-  a little; otherwise reword. On macOS it sees only the breaks you typed, not
-  where PowerPoint wrapped: look at the preview.
+  a little; otherwise reword.
 - **禁則.** PowerPoint keeps closing punctuation (、。」)) off the start of a
   line by itself. Do not add spaces or manual breaks to fight it.
 - **Punctuation.** Use 、。 consistently. No 。 at the end of titles, labels

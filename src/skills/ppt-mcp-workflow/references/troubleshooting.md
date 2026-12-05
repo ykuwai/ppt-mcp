@@ -62,8 +62,7 @@ photo, a deliberate overlap, a graphic the template draws).
   write it `\u000b`. A typed backslash and "v" lands on the slide as text.
 - **One or two characters alone on the last line.** `ppt_check_typography`
   reports widows; `fix: true` widens boxes slightly. For headlines, rewrite or
-  insert `\v` at a natural phrase boundary. On macOS it cannot see where
-  PowerPoint wrapped a line, only the breaks you typed: check the preview.
+  insert `\v` at a natural phrase boundary.
 - **Titles drawn in 游ゴシック Light after setting fonts.** The template's title
   placeholders carry their own font. Run `ppt_set_default_fonts` again after
   the slides exist; confirm with `ppt_get_text` (`font_name_fareast`).
