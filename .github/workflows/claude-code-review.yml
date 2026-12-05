@@ -50,11 +50,26 @@ jobs:
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          plugin_marketplaces: 'https://github.com/anthropics/claude-code.git'
-          plugins: 'code-review@claude-code-plugins'
-          prompt: '/code-review:code-review ${{ github.repository }}/pull/${{ github.event.pull_request.number }} --comment'
+          prompt: '/code-review high https://github.com/${{ github.repository }}/pull/${{ github.event.pull_request.number }}'
           # See https://github.com/anthropics/claude-code-action/blob/main/docs/usage.md
           # or https://code.claude.com/docs/en/cli-reference for available options
+
+      # The review runs in a subagent that hands back its findings as the
+      # session's final text and posts nothing itself, with or without
+      # --comment, so this step posts that text.
+      - name: Post the review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXECUTION_FILE: ${{ steps.claude-review.outputs.execution_file }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          jq -r '[.[] | select(.type == "result")][-1].result // empty' "$EXECUTION_FILE" > review.md
+          if [ ! -s review.md ]; then
+            echo "::error::The review ended without any text to post."
+            exit 1
+          fi
+          { echo "## Code review"; echo; cat review.md; } > body.md
+          gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file body.md
 
   claude-review-fork:
     # A pull request from a fork, by someone who has had one merged here
@@ -82,6 +97,7 @@ jobs:
           fetch-depth: 1
 
       - name: Run Claude Code Review
+        id: claude-review
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -90,9 +106,26 @@ jobs:
           # this the action needs the workflow's own short-lived token.
           allowed_non_write_users: '*'
           github_token: ${{ secrets.GITHUB_TOKEN }}
-          plugin_marketplaces: 'https://github.com/anthropics/claude-code.git'
-          plugins: 'code-review@claude-code-plugins'
-          prompt: '/code-review:code-review ${{ github.repository }}/pull/${{ github.event.pull_request.number }} --comment'
-          # The tools the review command itself asks for, and no others.
+          prompt: '/code-review high https://github.com/${{ github.repository }}/pull/${{ github.event.pull_request.number }}'
+          # What the review needs, and no more: the pull request through gh, and
+          # the base branch's files, read only. It posts nothing; the step
+          # below does, with the workflow's own token.
           claude_args: >-
-            --allowedTools "Bash(gh issue view:*),Bash(gh search:*),Bash(gh issue list:*),Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr list:*),mcp__github_inline_comment__create_inline_comment"
+            --allowedTools "Read,Grep,Glob,Bash(gh pr diff:*),Bash(gh pr view:*)"
+
+      # The review runs in a subagent that hands back its findings as the
+      # session's final text and posts nothing itself, with or without
+      # --comment, so this step posts that text.
+      - name: Post the review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXECUTION_FILE: ${{ steps.claude-review.outputs.execution_file }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          jq -r '[.[] | select(.type == "result")][-1].result // empty' "$EXECUTION_FILE" > review.md
+          if [ ! -s review.md ]; then
+            echo "::error::The review ended without any text to post."
+            exit 1
+          fi
+          { echo "## Code review"; echo; cat review.md; } > body.md
+          gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file body.md
