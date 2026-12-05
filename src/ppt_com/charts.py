@@ -315,6 +315,13 @@ class SetChartSeriesInput(BaseModel):
     line_weight: Optional[float] = Field(
         default=None, description="Line weight in points (for line/scatter charts)"
     )
+    data_label_font_size: Optional[float] = Field(
+        default=None, gt=0, le=400,
+        description=(
+            "Font size of this series' data labels in points. The labels must "
+            "show: already, or by show_data_labels=true in the same call."
+        ),
+    )
 
 
 class ChangeChartTypeInput(BaseModel):
@@ -1517,6 +1524,7 @@ def _format_chart_axis_impl(
 def _set_chart_series_impl(
     slide_index, shape_name_or_index,
     series_index, color, show_data_labels, line_weight,
+    data_label_font_size=None,
 ):
     app = ppt._get_app_impl()
     goto_slide(app, slide_index)
@@ -1527,6 +1535,13 @@ def _set_chart_series_impl(
 
     series = chart.SeriesCollection(series_index)
 
+    if data_label_font_size is not None and not (
+            show_data_labels or (show_data_labels is None and series.HasDataLabels)):
+        return {"error": (
+            f"Series {series_index} of '{shape.Name}' shows no data labels, so they "
+            "have no size to set. Pass show_data_labels=true with "
+            "data_label_font_size. Nothing was changed.")}
+
     if color is not None:
         series.Format.Fill.ForeColor.RGB = hex_to_int(color)
 
@@ -1536,11 +1551,20 @@ def _set_chart_series_impl(
     if line_weight is not None:
         series.Format.Line.Weight = line_weight
 
-    return {
+    result = {
         "success": True,
         "shape_name": shape.Name,
         "series_index": series_index,
     }
+    if data_label_font_size is not None:
+        font = series.DataLabels().Font
+        font.Size = data_label_font_size
+        got = font.Size
+        if got is None or abs(float(got) - data_label_font_size) > 0.05:
+            result["warnings"] = [
+                f"data_label_font_size {data_label_font_size:g} did not take: the "
+                f"labels read back at {got!r} pt."]
+    return result
 
 
 def _change_chart_type_impl(slide_index, shape_name_or_index, chart_type):
@@ -1693,6 +1717,7 @@ def set_chart_series(params: SetChartSeriesInput) -> str:
             params.slide_index, params.shape_name_or_index,
             params.series_index, params.color,
             params.show_data_labels, params.line_weight,
+            params.data_label_font_size,
         )
         return json.dumps(result)
     except Exception as e:

@@ -554,22 +554,26 @@ def _format_chart_axis_impl(
 def _set_chart_series_impl(
     slide_index, shape_name_or_index,
     series_index, color, show_data_labels, line_weight,
+    data_label_font_size=None,
 ):
-    """One series's colour, data labels and line weight, in the XML.
+    """One series's colour, data labels, their size and line weight, in the XML.
 
     ``fill format`` on the chart shape does exist and paints the chart's
     background, not a series, so it is left alone; the series' own ``c:spPr``
     is written instead.
     """
     def edit(chart_bytes):
-        new = _gvml_charts.set_series(chart_bytes, series_index, color, show_data_labels, line_weight)
+        new = _gvml_charts.set_series(chart_bytes, series_index, color, show_data_labels,
+                                      line_weight, data_label_font_size)
         return new, _gvml_charts.read_series(new, series_index)
 
     def verify(readback, wanted):
         got = _gvml_charts.read_series(readback, series_index)
         if got is None:
             return f"the pasted chart has no series {series_index}"
-        for field, value in (("color", color), ("show_data_labels", show_data_labels), ("line_weight", line_weight)):
+        for field, value in (("color", color), ("show_data_labels", show_data_labels),
+                             ("line_weight", line_weight),
+                             ("data_label_font_size", data_label_font_size)):
             if value is not None and got.get(field) != wanted.get(field):
                 return f"{field} read back as {got.get(field)!r}, not {wanted.get(field)!r}"
         return None
@@ -579,7 +583,8 @@ def _set_chart_series_impl(
 
     return _edit_chart(
         "ppt_set_chart_series", slide_index, shape_name_or_index, edit, verify, describe,
-        requested=any(v is not None for v in (color, show_data_labels, line_weight)),
+        requested=any(v is not None for v in (color, show_data_labels, line_weight,
+                                              data_label_font_size)),
     )
 
 

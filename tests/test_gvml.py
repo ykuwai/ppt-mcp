@@ -835,8 +835,10 @@ class TestChartAxes:
 class TestOneChartSeries:
     def test_a_bar_series_takes_a_fill_labels_and_a_weight(self):
         out = charts.set_series(chart_bytes(), 2, color="#ff0000", show_data_labels=True, line_weight=1.5)
-        assert charts.read_series(out, 2) == {"color": "#FF0000", "line_weight": 1.5, "show_data_labels": True}
-        assert charts.read_series(out, 1) == {"color": None, "line_weight": None, "show_data_labels": None}
+        assert charts.read_series(out, 2) == {"color": "#FF0000", "line_weight": 1.5, "show_data_labels": True,
+                                              "data_label_font_size": None}
+        assert charts.read_series(out, 1) == {"color": None, "line_weight": None, "show_data_labels": None,
+                                              "data_label_font_size": None}
         ser = list(ET.fromstring(out).iter(f"{C}ser"))[1]
         assert _children(ser) == ["idx", "order", "tx", "spPr", "invertIfNegative", "dLbls", "cat", "val"]
         assert _in_order(_children(ser.find(f"{C}dLbls")), charts._DLBLS_ORDER)
@@ -853,6 +855,26 @@ class TestOneChartSeries:
         on = charts.set_series(chart_bytes(), 1, show_data_labels=True)
         off = charts.set_series(on, 1, show_data_labels=False)
         assert charts.read_series(off, 1)["show_data_labels"] is False
+
+    def test_labels_take_a_size(self):
+        """The default 10 pt label is too small to read projected."""
+        out = charts.set_series(chart_bytes(), 1, show_data_labels=True, data_label_font_size=16)
+        assert charts.read_series(out, 1)["data_label_font_size"] == 16
+        d = next(ET.fromstring(out).iter(f"{C}ser")).find(f"{C}dLbls")
+        assert _in_order(_children(d), charts._DLBLS_ORDER)
+
+    def test_the_size_stays_when_labels_are_switched_again(self):
+        sized = charts.set_series(chart_bytes(), 1, show_data_labels=True, data_label_font_size=16)
+        again = charts.set_series(charts.set_series(sized, 1, show_data_labels=False), 1,
+                                  show_data_labels=True)
+        assert charts.read_series(again, 1)["data_label_font_size"] == 16
+
+    def test_a_size_for_labels_that_do_not_show_is_refused(self):
+        with pytest.raises(ValueError, match="show_data_labels=true"):
+            charts.set_series(chart_bytes(), 1, data_label_font_size=16)
+        off = charts.set_series(chart_bytes(), 1, show_data_labels=False)
+        with pytest.raises(ValueError, match="shows no data labels"):
+            charts.set_series(off, 1, data_label_font_size=16)
 
     def test_an_index_past_the_end_is_the_windows_error(self):
         with pytest.raises(ValueError, match="series_index 4 out of range \\(chart has 3 series\\)"):

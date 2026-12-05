@@ -1277,12 +1277,15 @@ def set_series(
     color: Optional[str] = None,
     show_data_labels: Optional[bool] = None,
     line_weight: Optional[float] = None,
+    data_label_font_size: Optional[float] = None,
 ) -> bytes:
-    """Colour, data labels and line weight of one series, 1-based.
+    """Colour, data labels, their size and line weight of one series, 1-based.
 
     ``color`` is ``#RRGGBB``. On a line, scatter or radar series the colour
     goes on the line, which is the part of such a series that shows; on
-    every other kind on the fill.
+    every other kind on the fill. ``data_label_font_size`` needs labels
+    shown, already or by ``show_data_labels``; a series without them is
+    refused rather than given labels it was not asked for.
     """
     root = load(chart_xml_bytes)
     sers = _all_series(_plot_area(root))
@@ -1317,14 +1320,40 @@ def set_series(
         if ln is None:
             ln = _insert_a(sp, ET.Element(f"{{{NS_A}}}ln"), _SPPR_ORDER)
         ln.set("w", str(int(round(float(line_weight) * 12700))))
+    if data_label_font_size is not None and not (
+            show_data_labels or (show_data_labels is None and _labels_shown(ser))):
+        raise ValueError(
+            f"Series {series_index} shows no data labels, so they have no size to "
+            "set. Pass show_data_labels=true with data_label_font_size.")
     if show_data_labels is not None:
         d = _el("dLbls")
+        old = ser.find(f"{_C}dLbls")
+        # What the labels already look like (their size, number format,
+        # fill) stays when they are switched on or off again.
+        for name in ("numFmt", "spPr", "txPr"):
+            kept = old.find(f"{_C}{name}") if old is not None else None
+            if kept is not None:
+                d.append(kept)
         for name, on in (("showLegendKey", False), ("showVal", show_data_labels),
                          ("showCatName", False), ("showSerName", False),
                          ("showPercent", False), ("showBubbleSize", False)):
             d.append(_val(name, 1 if on else 0))
         _insert_ordered(ser, d, _SER_ORDER)
+    if data_label_font_size is not None:
+        _set_text_size(ser.find(f"{_C}dLbls"), data_label_font_size, _DLBLS_ORDER)
     return dump(root)
+
+
+def _labels_shown(ser: ET.Element) -> bool:
+    """Whether a series' own labels show anything."""
+    d = ser.find(f"{_C}dLbls")
+    if d is None or (d.find(f"{_C}delete") is not None and d.find(f"{_C}delete").get("val") in ("1", "true")):
+        return False
+    return any(
+        e is not None and e.get("val") in ("1", "true")
+        for e in (d.find(f"{_C}{name}") for name in (
+            "showVal", "showCatName", "showSerName", "showPercent", "showBubbleSize"))
+    )
 
 
 def read_series(chart_xml_bytes: bytes, series_index: int) -> Optional[dict]:
@@ -1345,6 +1374,7 @@ def read_series(chart_xml_bytes: bytes, series_index: int) -> Optional[dict]:
         "color": None if clr is None else "#" + clr.get("val", ""),
         "line_weight": None if ln is None or ln.get("w") is None else round(int(ln.get("w")) / 12700, 2),
         "show_data_labels": None if labels is None else labels.get("val") == "1",
+        "data_label_font_size": _text_size(ser.find(f"{_C}dLbls")),
     }
 
 

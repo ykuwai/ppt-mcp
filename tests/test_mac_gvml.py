@@ -778,7 +778,20 @@ class TestChartEditors:
 
         assert charts.read_series(Package.from_bytes(deck.shapes[0].package).chart(), 2) == {
             "color": "#FF0000", "line_weight": 2.0, "show_data_labels": True,
+            "data_label_font_size": None,
         }
+
+    def test_set_chart_series_label_size(self):
+        from ppt_mac.charts import _set_chart_series_impl
+
+        with _fake_deck(shapes=[("Sales", "chart", _fixture_bytes("chart"))]) as deck:
+            result = _set_chart_series_impl(1, "Sales", 1, None, True, None, 16)
+
+        assert result["success"] is True
+        from gvml import Package, charts
+
+        got = charts.read_series(Package.from_bytes(deck.shapes[0].package).chart(), 1)
+        assert got["data_label_font_size"] == 16
 
     def test_a_series_past_the_end_is_the_windows_error(self):
         from ppt_mac.charts import _set_chart_series_impl

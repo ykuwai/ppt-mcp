@@ -100,3 +100,70 @@ def test_the_rotation_check_allows_a_full_turn():
     assert _rotation_warning(90, 90.0) is None
     assert _rotation_warning(90, 0.0)
     assert _rotation_warning(90, None)
+
+
+# ---------------------------------------------------------------------------
+# ppt_set_chart_series data_label_font_size on COM
+# ---------------------------------------------------------------------------
+class _Series:
+    def __init__(self, labels, keeps=True):
+        self.HasDataLabels = labels
+        self._font = SimpleNamespace(Size=10.0)
+        self._keeps = keeps
+        self.Format = SimpleNamespace(Fill=SimpleNamespace(ForeColor=SimpleNamespace()),
+                                      Line=SimpleNamespace())
+
+    def DataLabels(self):  # noqa: N802 - COM's name
+        outer = self
+
+        class _Labels:
+            @property
+            def Font(self):  # noqa: N802 - COM's name
+                return outer._font if outer._keeps else SimpleNamespace(Size=10.0)
+        return _Labels()
+
+
+def _series_call(series, *args):
+    import ppt_com.charts as charts
+
+    shape = SimpleNamespace(Name="Sales", Chart=SimpleNamespace(SeriesCollection=lambda i: series))
+    with patch.object(charts.ppt, "_get_app_impl", return_value=object()), \
+            patch.object(charts.ppt, "_get_pres_impl",
+                         return_value=SimpleNamespace(Slides=lambda i: object())), \
+            patch.object(charts, "goto_slide"), \
+            patch.object(charts, "_get_chart_shape", return_value=shape):
+        return charts._set_chart_series_impl(1, "Sales", 1, *args)
+
+
+@windows_only
+def test_com_sets_the_label_size():
+    series = _Series(labels=False)
+    result = _series_call(series, None, True, None, 16)
+    assert series.HasDataLabels is True and series._font.Size == 16
+    assert "warnings" not in result
+
+
+@windows_only
+def test_com_refuses_a_size_for_labels_that_do_not_show():
+    series = _Series(labels=False)
+    result = _series_call(series, "#FF0000", None, None, 16)
+    assert "show_data_labels=true" in result["error"]
+    assert not hasattr(series.Format.Fill.ForeColor, "RGB")
+
+
+@windows_only
+def test_com_reports_a_size_that_does_not_take():
+    result = _series_call(_Series(labels=True, keeps=False), None, None, None, 16)
+    assert any("data_label_font_size 16" in w for w in result["warnings"])
+
+
+def test_the_label_size_is_checked_before_anything_is_written():
+    from pydantic import ValidationError
+
+    from ppt_com.charts import SetChartSeriesInput
+
+    assert SetChartSeriesInput(slide_index=1, shape_name_or_index="S", series_index=1,
+                               data_label_font_size=16).data_label_font_size == 16
+    with pytest.raises(ValidationError):
+        SetChartSeriesInput(slide_index=1, shape_name_or_index="S", series_index=1,
+                            data_label_font_size=0)
