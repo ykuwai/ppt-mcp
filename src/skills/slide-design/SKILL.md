@@ -23,9 +23,9 @@ user gave.** Its look wins. Read it before the first shape:
 `ppt_get_presentation_info` (fonts, accents), `ppt_get_theme_colors`,
 `ppt_list_placeholders` on a content page, and `ppt_get_slide_preview` of two
 or three of its pages. Then keep its background, its title position, size and
-decoration, its fonts and its colours (except 游ゴシック, below): do not set
-the theme colours or the
-background, do not move the title placeholder, do not add the rule of
+decoration, its fonts and its colours (except 游ゴシック, section 3): do
+not set the theme colours or the background, do not move the title
+placeholder, do not add the rule of
 section 2 if its pages have no such line. Place new objects inside the area
 its pages already use, starting at its title's left edge. Take from this skill
 what does not fight the deck: section 1, sections 5 to 7 (surfaces, arrows,
