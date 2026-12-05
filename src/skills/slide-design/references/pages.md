@@ -236,16 +236,18 @@ Never on content pages.
 
 For a deck of ten pages or more. An agenda of three bare words looks empty:
 list the sections with the pages under them, so the agenda shows what the
-deck covers. The title is 「目次」 or 「本日の内容」. A lead sentence is
-optional: with none the block is centred in 96 → 500, with one (when the
-other pages have one) in 168 → 500.
+deck covers. The title is 「目次」 or 「本日の内容」. As a rule the agenda
+has no lead: 「今日は4つの順にお話しします。」 repeats the list and is said
+aloud. Write one only when it claims something the list does not (what the
+audience will be able to do by the end, the one section to watch for); the
+block is then centred in 168 → 500, and without a lead in 96 → 500.
 Choose by the content:
 
 | Content | Agenda |
 |---|---|
 | 3 or 4 sections, six pages in all at most | Grouped |
 | 3 sections, eight pages in all at most | Timeline |
-| 3 to 5 sections, read as one movement (a course, a project, a talk) | Band flow (patterns.md), the section names over the circles, their pages under them; with no lead on the agenda, the block centred in 96 → 500. A lead (「今日は3つの順にお話しします。」) is welcome when the other pages have one: the block then centres in 168 → 500. The circles may grow to 72 when the band has room |
+| 3 to 5 sections, read as one movement (a course, a project, a talk) | Band flow (patterns.md), the section names over the circles, their pages under them; the block centred in 96 → 500 (168 → 500 under a lead, see above). The circles may grow to 72 when the band has room |
 | More pages than that | Numbered rows of the sections alone |
 | 4 to 6 sections, no pages under them | Numbered rows |
 | A talk or webinar with 3 or 4 sections | Circles |
@@ -352,16 +354,23 @@ The page asks for what the audience should do. Never only
 
 - No lead sentence; the block of 648 is centred.
 - With pictures of the company (its office, its people at work, its
-  product): the rows on the left from x 36, label 36 / 140, value 196 / 420,
-  hairline 36 → 616; on the right either three landscape pictures stacked,
-  640, 284 wide, 104 tall, at tops 168, 282 and 396 (the same crop for
-  all), or one picture 640, 0, 320, 540 running off the top, right
+  product): the rows on the left, pitch 52 from top 124, the hairline
+  36 → 552 at each row's top + 48, the label inset in its row at 52 / 88
+  (the hairlines keep the page's left edge, the words sit in from it like
+  a table's cells), the value right after it at 156 / 396; on the right
+  either three landscape pictures stacked, 576, 348 wide, 112 tall, at tops
+  124, 248 and 372 (the same crop for all: `ppt_crop_picture` `crop_fit`
+  "shape" after sizing), or one picture 640, 0, 320, 540 running off the top, right
   and bottom edges (640, 64, 320, 476 below a title band). With the page
   border or the left band, bring the frame to the front over the picture
   (`ppt_set_shape_zorder` "bring_to_front"), stop the rule and the title at
   616, and move the slide number to the left of the picture (544, 508).
   Any half-page picture on a framed page does the same.
 - Labels are nouns (「会社名」「設立」「所在地」「事業内容」); values are facts.
+- The value sits close to its label: the label column is the longest label
+  plus 24 to 40, never a wide fixed column that leaves a 2-character label
+  far from its value. When the rows are few or short, the block uses the
+  room it has (larger pictures, a wider pitch) rather than staying small.
 - No colon between label and value: the column does the separating.
 
 ## Schedule
@@ -459,8 +468,11 @@ A question the audience answers for themselves, from their own experience
 subject (japanese.md, 言い切る).
 
 - The photo on the left half: `ppt_add_picture` at 0, 0, 480, 540, then
-  `ppt_crop_picture` `crop_fit` "shape" and `ppt_set_picture_format`
-  `color_type` "grayscale". A wide picture cropped to a half page keeps its
+  `ppt_crop_picture` `crop_fit` "shape". Keep the picture in colour
+  when what it shows is good (food, a product, people at work): grey takes
+  the appetite out of it. Make it grey (`ppt_set_picture_format`
+  `color_type` "grayscale") only when the question is about a problem, a
+  worry or a cost the audience feels. A wide picture cropped to a half page keeps its
   middle; when the subject is off centre, move the crop with `crop_anchor`
   (for a wide picture 0 keeps the left edge, 1 the right edge).
 - The panel beside it is the one block allowed on a photo page: it does not

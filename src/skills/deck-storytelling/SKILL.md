@@ -70,6 +70,9 @@ Every content page has a title and a lead sentence (slide-design, section 2):
   page to page.
 - The **lead sentence** says what the page shows, as a finished sentence of
   one or two lines: 「物流コストは売上の伸びを上回って増え続けています。」
+  It claims something the object area does not already say. A sentence
+  that only describes the page (「今日は4つの順にお話しします。」「〜について
+  ご説明します。」) is what the speaker says aloud: leave the lead out.
 - Everything in the object area is evidence for the lead. What is not
   evidence goes on another page or into the notes.
 

@@ -188,10 +188,17 @@ or all bulleted words.
 **Chevron steps.** The steps themselves are arrows. For n steps, chevrons
 of width (888 + 16·(n − 1)) / n overlapping 16, height 64, the row and the
 texts under it centred together in 168 → 500 (at top 184 a short row leaves
-the bottom of the page empty): the
-first a "home_plate" (flat back, pointed front), the others "chevron". The step in focus
+the bottom of the page empty): every step a "chevron", the first too,
+so the row starts notched like the rest. The step in focus
 `accent1` with white 18 bold text, the others #E8F4FD with `accent1` text.
 Under each, its explanation at 16 `dark1`, left-aligned, 24 below the row.
+
+A span over some of the steps (「およそ2か月」): a pill 32 tall, #D9D9D9, 16
+bold `dark1`, 16 above the row, its ends on the top edges of the steps it
+covers: from the first covered step's left corners to the last one's
+shoulder, where its point begins (left + width − height × arrow depth,
+32 in for the default 0.5 at height 64). Run to the point's tip and the
+pill looks pushed to the right.
 
 ## 7. Phase columns
 

@@ -92,8 +92,12 @@ Then label by how many parts there are:
   lines only now and then. Measure the pie's centre (cx, cy) and radius R
   once on the preview (`pixels_per_point`). For a slice whose middle is at
   angle θ, clockwise from 12 o'clock: a dot ("oval" 6) at
-  (cx + 0.8R·sin θ, cy − 0.8R·cos θ), #8C8C8C; a line from the dot out to
-  (cx + 1.15R·sin θ, cy − 1.15R·cos θ), then 40 pt level, outward, 1 pt
+  (cx + 0.8R·sin θ, cy − 0.8R·cos θ), #8C8C8C. A leader is straight or
+  clearly bent, never nearly straight: when the slice's middle lies within
+  30° of 3 or 9 o'clock, one level line from the dot outward, past the
+  pie's edge; otherwise a line from the dot out to
+  (cx + 1.15R·sin θ, cy − 1.15R·cos θ), which then bends by 30° or more,
+  then 40 pt level, outward, 1 pt
   #8C8C8C, paler than the names so the lines lead without being read, yet
   dark enough to show on a #BFBFBF slice (#A6A6A6 nearly vanished there); the
   dot clear of the share printed in the slice (move it along the slice's
@@ -111,7 +115,9 @@ Then label by how many parts there are:
 
 ### Draw the point onto it
 
-One or two marks at most, in the accent or #A6A6A6:
+One or two marks at most, in the accent or #A6A6A6, and often none: a
+highlighted bar with its number is already the point. Add a mark only when
+the lead says something the bars cannot show alone.
 
 - an arrow shape ("right_arrow", rotated) from the old value to the new one,
   pale (#D9D9D9) when the change is the context, accent when it is the point;
@@ -119,7 +125,10 @@ One or two marks at most, in the accent or #A6A6A6:
   four or five words, pointing at the bar or point;
 - a pale band (#E8F4FD rectangle, `zorder` "back") behind the period the lead
   talks about.
-- for growth that is the point, a bold rising arrow over the bars: a thick
+- rarely, for growth that is the whole point of the deck and that the bars
+  alone do not show, a bold rising arrow over the bars. Most growth charts
+  need none: the highlighted last bar and the number above it say it. Draw
+  it on at most one chart in a deck, never by habit. The arrow is a thick
   line (`ppt_add_line` from above the first bar's top to above the last
   one's, weight 8 to 12, `accent1` at `transparency` 0.2 to 0.4) ending in
   `end_arrow` "stealth" (`ppt_format_connector`, `end_arrow_length` "long",

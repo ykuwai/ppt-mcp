@@ -123,7 +123,7 @@ Every content page has the same four bands, in the same place on every page.
 |---|---|---|
 | Title | 36, 12, 760, 52 | A topic of 2 to 15 characters: 「導入の流れ」「料金プラン」「営業組織の課題」. 28 pt bold, `accent1`, sitting on the rule. `dark1` suits a sober internal deck; the accent catches the eye and ties the title to the rule |
 | Rule | line 36,68 → 924,68 | 2.25 pt, the accent at 40 % (#A3D2F6 for the default blue), full width |
-| Lead sentence | 36, 84, 888, 64 | The page's one message, 1 or 2 lines. 20 pt bold, `dark1` |
+| Lead sentence | 36, 84, 888, 64 | The page's one message, 1 or 2 lines. 20 pt bold, `dark1`. A claim or a fact to take away, never a description of the page (「〜についてご説明します」「〜の順にお話しします」): that is said aloud. A page with nothing to claim (the agenda, a profile table) has no lead |
 | Object area | 36, 168 → 924, 500 | The evidence: diagram, cards, chart, table, photo |
 
 - The title placeholder is moved and restyled on every slide (it starts at
@@ -180,7 +180,10 @@ page has it in the same place.
 no fill, line `accent1` 8 pt, `zorder` "back", on the two or three pages that
 carry the deck's main points (the summary, the one number the deck is
 about, the ask), over whatever frame the deck has. On every page it marks
-nothing. The cover and photo pages leave it out.
+nothing. The cover and photo pages leave it out. A quieter mark for the same
+pages: a band down the left edge of the page, rectangle 0, 0, 16, 540,
+`accent1`, no line (not in a deck whose frame is already the left band).
+Use one of the two marks in a deck, not both.
 
 ### Grid inside the object area
 
