@@ -16,7 +16,7 @@ Pick the cover by how the deck will be used; do not ask.
 
 | Deck | Cover |
 |---|---|
-| Proposal, service or product introduction, seminar, event, hiring | the gradient cover or the shape cover; the photo cover when the user gave a photo |
+| Proposal, service or product introduction, seminar, event, hiring | the photo cover when there is a picture ("Pictures" below); otherwise the gradient cover or the shape cover |
 | Internal report, decision meeting, minutes | the plain cover, or the gradient cover |
 
 Use the cover's treatment again on the section dividers and the closing
@@ -110,7 +110,7 @@ than single pills, and keep it 24 pt clear of the tag and the title.
 
 ### Photo cover
 
-Only with a photo the user gave or named; never fetch one unasked.
+With a picture from "Pictures" below.
 
 - `ppt_add_picture` at 0, 0, 960, 540, `zorder` "back", then
   `ppt_crop_picture` `crop_fit` "shape".
@@ -118,6 +118,24 @@ Only with a photo the user gave or named; never fetch one unasked.
   to its pair, "diagonal_up", `fill_transparency` 0.15 to 0.25, no line. The
   photo shows through as texture; the page reads as the gradient.
 - The text of the gradient cover on top, in white.
+
+## Pictures
+
+A picture makes the cover, the dividers and the statement pages much richer
+than shapes alone, so use one whenever there is one to use:
+
+1. Pictures the user gave, or in the folder of material they pointed to.
+2. Otherwise, when this session can generate images (Codex's image
+   generation, or another image tool the session has), generate them. One
+   prompt style for the whole deck: a photograph-like scene of the deck's
+   subject (a warehouse, an office, a city at dusk), no text, no logos, no
+   recognisable faces, calm colours with room for text, 16:9 at 1920 × 1080
+   or larger (1:1 or 4:5 for a half page). Save them beside the deck and
+   tell the user they were generated.
+3. Never download pictures from the web unasked.
+
+With none of these, use the gradient or shape cover and leave the photo
+pages out.
 
 ## Decoration
 
@@ -166,7 +184,7 @@ cover is the gradient one. The section number in white, 64 bold, at
 56, 32 bold white; one line on what the section shows at 96, 332, 768, 32,
 18 white. No rule.
 
-**A photo with the sections.** When the user gave photos. `title_only`
+**A photo with the sections.** When there are pictures. `title_only`
 layout:
 
 | Element | Box | Style |
@@ -259,7 +277,7 @@ The lead sentence says when it ends and what decides the date.
 ## Statement pages
 
 A page that says one thing, between sections or before the conclusion. Only
-with a photo the user gave; without one, use a section divider.
+with a picture ("Pictures" above); without one, use a section divider.
 
 ### Photo page
 

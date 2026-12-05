@@ -51,7 +51,9 @@ Choose the cover the same way, without asking. A deck for people outside
 (a proposal, a service introduction, a seminar, hiring) gets a cover with
 a gradient or with pills and dots run in from the corners, and its section
 dividers follow it; an internal report gets the plain cover or the
-gradient one. That treatment, and photos with a dark layer, stay on the
+gradient one. When there are pictures (the user's, or generated when the
+session can generate images), the photo cover and photo dividers are richer
+still; use them. That treatment, and photos with a dark layer, stay on the
 cover, dividers, statement pages and closing page. Content pages stay as
 this skill sets them. The covers are in
 [pages](references/pages.md), "Cover" and "Decoration".
