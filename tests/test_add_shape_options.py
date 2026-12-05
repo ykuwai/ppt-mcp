@@ -117,22 +117,52 @@ class _StuckFont:
         pass
 
 
+class _StuckColour:
+    """A colour that stays black whatever is written to it."""
+
+    @property
+    def RGB(self):  # noqa: N802 - COM's name
+        return 0
+
+    @RGB.setter
+    def RGB(self, value):  # noqa: N802 - COM's name
+        pass
+
+
+class _Fill:
+    def __init__(self, keeps=True):
+        self.ForeColor = SimpleNamespace() if keeps else _StuckColour()
+        self.solid = False
+
+    def Solid(self):  # noqa: N802 - COM's name
+        self.solid = True
+
+
+class _Point:
+    def __init__(self, keeps=True):
+        self.Format = SimpleNamespace(Fill=_Fill(keeps),
+                                      Line=SimpleNamespace(ForeColor=SimpleNamespace()))
+
+
 class _Series:
-    def __init__(self, labels, keeps=True):
+    def __init__(self, labels, keeps=True, chart_type=5, points=4, points_keep=True):
         self.HasDataLabels = labels
+        self.ChartType = chart_type
         self._font = SimpleNamespace(Size=10.0) if keeps else _StuckFont()
         self._keeps = keeps
         self.Format = SimpleNamespace(Fill=SimpleNamespace(ForeColor=SimpleNamespace()),
                                       Line=SimpleNamespace())
+        self.points = [_Point(points_keep) for _ in range(points)]
+        self.labels = SimpleNamespace(ShowValue=True, ShowPercentage=False,
+                                      ShowCategoryName=False, Position=5, Font=self._font)
 
     def DataLabels(self):  # noqa: N802 - COM's name
-        outer = self
+        return self.labels
 
-        class _Labels:
-            @property
-            def Font(self):  # noqa: N802 - COM's name
-                return outer._font
-        return _Labels()
+    def Points(self, index=None):  # noqa: N802 - COM's name
+        if index is None:
+            return SimpleNamespace(Count=len(self.points))
+        return self.points[index - 1]
 
 
 def _series_call(series, *args):
@@ -179,3 +209,85 @@ def test_the_label_size_is_checked_before_anything_is_written():
     with pytest.raises(ValidationError):
         SetChartSeriesInput(slide_index=1, shape_name_or_index="S", series_index=1,
                             data_label_font_size=0)
+
+
+# ---------------------------------------------------------------------------
+# ppt_set_chart_series points and label styles on COM
+# ---------------------------------------------------------------------------
+GREY, ACCENT, WHITE = "#D9D9D9", "#1A8FE8", "#FFFFFF"
+
+
+def _rgb(hex_value):
+    from utils.color import hex_to_int
+
+    return hex_to_int(hex_value)
+
+
+@windows_only
+def test_com_styles_a_pie_the_way_designers_do():
+    series = _Series(labels=False, points=5)
+    result = _series_call(series, None, True, None, 20, [GREY, GREY, GREY, ACCENT, None],
+                          WHITE, WHITE, "inside_end", True, ["percentage"])
+    assert "warnings" not in result and result["success"] is True
+    assert [p.Format.Fill.ForeColor.__dict__.get("RGB") for p in series.points] == [
+        _rgb(GREY), _rgb(GREY), _rgb(GREY), _rgb(ACCENT), None]
+    assert all(p.Format.Fill.solid for p in series.points[:4])
+    assert all(p.Format.Line.Visible == -1 and p.Format.Line.ForeColor.RGB == _rgb(WHITE)
+               for p in series.points)
+    labels = series.labels
+    assert (labels.ShowValue, labels.ShowPercentage, labels.ShowCategoryName) == (False, True, False)
+    assert labels.Position == 3  # xlLabelPositionInsideEnd
+    assert (labels.Font.Color, labels.Font.Bold, labels.Font.Size) == (_rgb(WHITE), True, 20)
+
+
+@windows_only
+def test_com_refuses_more_colours_than_points_before_writing():
+    series = _Series(labels=True, points=5)
+    result = _series_call(series, "#FF0000", None, None, None, [GREY] * 6)
+    assert "point_colors has 6 entries" in result["error"]
+    assert not hasattr(series.Format.Fill.ForeColor, "RGB")
+
+
+@windows_only
+def test_com_refuses_a_position_the_chart_cannot_take_before_writing():
+    series = _Series(labels=True, chart_type=52)  # xlColumnStacked
+    result = _series_call(series, "#FF0000", None, None, None, None, None, None, "outside_end")
+    assert "cannot put its labels at 'outside_end'" in result["error"]
+    assert not hasattr(series.Format.Fill.ForeColor, "RGB")
+
+
+@windows_only
+def test_com_refuses_label_styles_for_labels_that_do_not_show():
+    series = _Series(labels=False)
+    result = _series_call(series, None, None, None, None, None, None, WHITE)
+    assert "show_data_labels=true with data_label_color" in result["error"]
+    assert not hasattr(series.labels.Font, "Color")
+
+
+@windows_only
+def test_com_reports_a_point_colour_that_does_not_take():
+    series = _Series(labels=True, points_keep=False)
+    result = _series_call(series, None, None, None, None, [ACCENT])
+    assert any(w.startswith("point_colors[0] #1A8FE8 did not take") for w in result["warnings"])
+
+
+def test_point_and_label_styles_are_checked_before_anything_is_written():
+    from pydantic import ValidationError
+
+    from ppt_com.charts import SetChartSeriesInput
+
+    def make(**kwargs):
+        return SetChartSeriesInput(slide_index=1, shape_name_or_index="S", series_index=1, **kwargs)
+
+    got = make(point_colors=["#d9d9d9", None, "#1a8fe8"], point_line_color="#fff",
+               data_label_color="#FFFFFF", data_label_contents=["category_name", "percentage"],
+               data_label_position="best_fit", data_label_bold=True)
+    assert got.point_colors == [GREY, None, ACCENT]
+    assert got.point_line_color == WHITE
+    for bad in (dict(point_colors=[]), dict(point_colors=["accent1"]),
+                dict(point_line_color="none"), dict(data_label_color="#12"),
+                dict(data_label_position="above"), dict(data_label_contents=["value", "value"]),
+                dict(data_label_contents=["series_name"]),
+                dict(show_data_labels=False, data_label_bold=True)):
+        with pytest.raises(ValidationError):
+            make(**bad)

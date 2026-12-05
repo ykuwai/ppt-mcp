@@ -554,27 +554,48 @@ def _format_chart_axis_impl(
 def _set_chart_series_impl(
     slide_index, shape_name_or_index,
     series_index, color, show_data_labels, line_weight,
-    data_label_font_size=None,
+    data_label_font_size=None, point_colors=None, point_line_color=None,
+    data_label_color=None, data_label_position=None, data_label_bold=None,
+    data_label_contents=None,
 ):
-    """One series's colour, data labels, their size and line weight, in the XML.
+    """One series's colour, points, data labels and line weight, in the XML.
 
     ``fill format`` on the chart shape does exist and paints the chart's
     background, not a series, so it is left alone; the series' own ``c:spPr``
-    is written instead.
+    and its points' ``c:dPt`` are written instead.
     """
+    asked = {
+        "color": color, "show_data_labels": show_data_labels, "line_weight": line_weight,
+        "data_label_font_size": data_label_font_size, "point_colors": point_colors,
+        "point_line_color": point_line_color, "data_label_color": data_label_color,
+        "data_label_position": data_label_position, "data_label_bold": data_label_bold,
+        "data_label_contents": data_label_contents,
+    }
+
     def edit(chart_bytes):
-        new = _gvml_charts.set_series(chart_bytes, series_index, color, show_data_labels,
-                                      line_weight, data_label_font_size)
+        new = _gvml_charts.set_series(
+            chart_bytes, series_index, color, show_data_labels, line_weight,
+            data_label_font_size, point_colors, point_line_color, data_label_color,
+            data_label_position, data_label_bold, data_label_contents)
         return new, _gvml_charts.read_series(new, series_index)
 
     def verify(readback, wanted):
         got = _gvml_charts.read_series(readback, series_index)
         if got is None:
             return f"the pasted chart has no series {series_index}"
-        for field, value in (("color", color), ("show_data_labels", show_data_labels),
-                             ("line_weight", line_weight),
-                             ("data_label_font_size", data_label_font_size)):
-            if value is not None and got.get(field) != wanted.get(field):
+        for field, value in asked.items():
+            if value is None:
+                continue
+            if field == "point_colors":
+                for i, c in enumerate(value):
+                    have = (got["point_colors"] + [None] * len(value))[i]
+                    if c is not None and have != wanted["point_colors"][i]:
+                        return f"point_colors[{i}] read back as {have!r}, not {c!r}"
+            elif field == "point_line_color":
+                field = "point_line_colors"
+                if got.get(field) != wanted.get(field):
+                    return f"the points' lines read back as {got.get(field)!r}, not {value!r}"
+            elif got.get(field) != wanted.get(field):
                 return f"{field} read back as {got.get(field)!r}, not {wanted.get(field)!r}"
         return None
 
@@ -583,8 +604,7 @@ def _set_chart_series_impl(
 
     return _edit_chart(
         "ppt_set_chart_series", slide_index, shape_name_or_index, edit, verify, describe,
-        requested=any(v is not None for v in (color, show_data_labels, line_weight,
-                                              data_label_font_size)),
+        requested=any(v is not None for v in asked.values()),
     )
 
 
