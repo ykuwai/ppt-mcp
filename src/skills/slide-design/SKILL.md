@@ -413,7 +413,10 @@ of text fits, and vary between pages only where the content differs.
 3. Build the page in one `ppt_run_steps` call, then act on `layout_issues`.
 4. Run `ppt_check_layout` on the page and look at `ppt_get_slide_preview`.
    Compare the preview with section 1 item by item; a single hit means the
-   page is not done.
+   page is not done. Then zoom into every place where two shapes meet: an
+   arrowhead and what it points at, the last dot of a line, a digit in its
+   circle, a label on its bar. Each must stand clear (at least 4 pt) or sit
+   exactly where it is meant to.
 5. Pages start as copies of the frame page (deck-storytelling, "Building"),
    so the frame stays put. When a pattern repeats, duplicate the finished
    page instead and change its text.
