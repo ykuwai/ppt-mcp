@@ -59,6 +59,10 @@ title. Only to line text up with a non-text edge at x (an icon, a card's inner
 padding) put the box at x − 7.2, or set its insets to 0 with
 `ppt_set_textframe`.
 
+Filled shapes (cards, bands, header strips) sit on the column lines too, so
+their own text starts 7.2 pt in, level with the title's words.
+`ppt_check_layout` reports such a shape as `title_edge`; keep the grid.
+
 ## 3. Type
 
 Sizes for projection, in this order of importance:

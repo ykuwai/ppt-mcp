@@ -14,14 +14,19 @@
 Use one body size per deck. Text measured under 10 pt is reported as
 `small_text`, but the floor for projection is 16.
 
-Line capacity (default insets, regular weight; Latin ≈ 2 × the Japanese count):
+Line capacity: (box width − 14.4) ÷ font size, rounded down (default insets,
+regular weight; Latin ≈ 2 × the Japanese count):
 
-| Box width | 20 pt | 24 pt | 40 pt |
-|---|---|---|---|
-| 828 (full) | 40 字 | 33 字 | 20 字 |
-| 402 (½) | 19 字 | 16 字 | — |
-| 260 (⅓) | 12 字 | 10 字 | — |
-| 189 (¼) | 8 字 | 7 字 | — |
+| Box width | 16 pt | 18 pt | 20 pt | 24 pt | 40 pt |
+|---|---|---|---|---|---|
+| 828 (full) | 50 字 | 45 字 | 40 字 | 33 字 | 20 字 |
+| 402 (½) | 24 字 | 21 字 | 19 字 | 16 字 | — |
+| 260 (⅓) | 15 字 | 13 字 | 12 字 | 10 字 | — |
+| 226 (card text) | 13 字 | 11 字 | 10 字 | 8 字 | — |
+| 189 (¼) | 10 字 | 9 字 | 8 字 | 7 字 | — |
+
+Count before you type: a label of 11 characters in a ¼ column at 16 pt leaves
+one character alone on a second line.
 
 If a sentence needs more than three lines in its box, it is too long for a
 slide: cut it or move it to the speaker notes.
@@ -56,11 +61,15 @@ slide: cut it or move it to the speaker notes.
   return `\v`, never with spaces:
   `"物流コストを\u000b3年で20%削減する"` (`\u000b` is `\v` in JSON). A line of 1–3 characters (「る」「です」)
   alone is a widow: `ppt_check_typography` finds them, `fix: true` widens the box
-  a little; otherwise reword.
+  a little; otherwise reword. On macOS it sees only the breaks you typed, not
+  where PowerPoint wrapped: look at the preview.
 - **禁則.** PowerPoint keeps closing punctuation (、。」)) off the start of a
   line by itself. Do not add spaces or manual breaks to fight it.
 - **Punctuation.** Use 、。 consistently. No 。 at the end of titles, labels
-  and single-line bullets; keep it for multi-sentence text.
+  and single-line bullets; keep it for multi-sentence text. In Japanese text
+  the colon is full-width 「:」 (「結論:」, 「これまで:」); a half-width `:`
+  looks cramped between kanji. Do not end a headline line on 「・」: break
+  before the list or rephrase.
 - **Width.** Half-width (半角) digits, Latin letters and %: 「20%」「Q3」;
   full-width (全角) Japanese brackets 「」 and 『』. Pick one style for
   parentheses and keep it across the deck.
@@ -100,7 +109,8 @@ slide: cut it or move it to the speaker notes.
 - `ppt_set_paragraph_format`: `line_spacing` 1.1–1.2, `space_after` 6–12 pt
   (more space between paragraphs than between lines).
 - Bullets: `ppt_set_bullet` with one bullet character (`●` or `–`) at
-  `size` 0.8–1.0, coloured `dark2` or the accent hex; one indent level.
+  `size` 0.8–1.0, coloured `dark2` or the accent hex; one indent level:
+  `{"bullet_type": "unnumbered", "bullet_char": "●", "size": 0.8, "color": "#4B5563"}`.
   Numbered steps: `bullet_type: "numbered"`.
 - `\n` ends a paragraph (new bullet); `\v` breaks a line inside it.
 

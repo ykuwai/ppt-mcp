@@ -684,8 +684,11 @@ def _set_slide_layout_impl(
             "slide_index": index,
             "slide_id": int(slide.slide_ID()),
             # PowerPoint for Mac names no layouts; the built-in type is what
-            # it answers, before and after.
-            "layout_before": before,
+            # it answers, before and after. Both go by the friendly name where
+            # there is one, so before and after read alike; the type is kept.
+            "layout_before": next((key for key, value in LAYOUT_NAME_MAP.items()
+                                   if value == before), before),
+            "layout_before_type": before,
             "layout_name": friendly_key,
             "layout": now,
         }

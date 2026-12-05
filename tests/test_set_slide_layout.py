@@ -334,7 +334,8 @@ class TestAppleEventImplementation:
         result = impl._set_slide_layout_impl(None, [1, 2], None, "two_column_text", None, None)
         assert deck.slides[1].value == k.slide_layout_two_column_text
         assert result["success"] is True and result["slides_changed"] == 2
-        assert result["slides"][0]["layout_before"] == 2
+        assert result["slides"][0]["layout_before"] == "text"
+        assert result["slides"][0]["layout_before_type"] == 2
         assert result["slides"][0]["layout"] == 3
         assert "warnings" not in result
 

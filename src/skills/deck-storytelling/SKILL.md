@@ -45,10 +45,10 @@ get agreement before building.
 
 ```
 1. [title]   物流拠点集約で、3年で物流コストを20%削減する
-2. [summary] 結論:B案を12月に承認いただきたい(3つの理由)
+2. [summary] 結論：B案を12月に承認いただきたい(3つの理由)
 3. [chart]   物流コストは売上の伸びを上回って増え続けている
 4. [chart]   増加分の6割は拠点間の横持ち輸送が占める
-5. [section] 打ち手:2拠点への集約
+5. [section] 打ち手：2拠点への集約
 6. [compare] B案はA案より初期費用が1,400万円少なく、4か月早く稼働する
 7. [kpi]     集約後はリードタイム−35%、在庫回転1.4倍を見込む
 8. [process] 移行は3段階で、出荷を止めずに進められる
@@ -94,7 +94,8 @@ Push detail into an appendix section (`ppt_add_section`, name it 「Appendix」 
    layout), or
    one `ppt_add_slide` per slide inside one `ppt_run_steps`.
 4. Put every headline into its title placeholder first
-   (`ppt_set_placeholder_text`). Steps 3–4 are the one place where a single
+   (`ppt_set_placeholder_text`), and give each title the same size and
+   weight (`ppt_format_text`, 40 pt, bold). Steps 3–4 are the one place where a single
    `ppt_run_steps` may cover the whole deck: a skeleton of slides and titles
    only. Run `ppt_get_all_text`: the `#` lines are your
    storyline, now in the file, and the deck-wide `ppt_check_layout` catches
@@ -116,7 +117,7 @@ back with `ppt_get_slide_notes`.
   and PDF only.
 
 ```json
-{"tool": "ppt_set_slide_notes", "params": {"slide_index": 4, "notes_text": "要点:増加分の6割は横持ち輸送。\n根拠:2025年度実績、拠点間輸送 4.2億円。\n補足:燃料費の影響は除外済み。\nつなぎ:だから拠点そのものを減らす、が次の話。"}}
+{"tool": "ppt_set_slide_notes", "params": {"slide_index": 4, "notes_text": "要点：増加分の6割は横持ち輸送。\n根拠：2025年度実績、拠点間輸送 4.2億円。\n補足：燃料費の影響は除外済み。\nつなぎ：だから拠点そのものを減らす、が次の話。"}}
 ```
 
 ## 8. Common story failures

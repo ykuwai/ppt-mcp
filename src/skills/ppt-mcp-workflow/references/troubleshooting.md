@@ -26,6 +26,7 @@ Always apply the `fix` the issue carries first; it names the call and values.
 | `overlap` | Text running into another shape, a table, a template logo or footer | Move or resize; respect the template's reserved areas |
 | `low_contrast` | Text colour too close to its background (or the photo part under it) | Darker text, lighter fill, or an overlay; see slide-design colour reference |
 | `cramped_text` | Text pressed against a card edge | Inset the text box ≥ 16 pt inside the card |
+| `title_edge` | A body edge a few points off the title's words. A filled band or card on the grid line (66) whose own text starts 7.2 pt in is reported too | Apply the fix for text boxes and lines. For a filled shape whose text lines up with the title's words, keep it: the grid wins |
 | `narrow_margin` | Shape closer to the slide edge than the rest of the slide | Back onto the grid margin |
 | `misaligned` | Edges a few points apart | `ppt_align_shapes`, or set identical `left`/`top` |
 | `uneven_spacing` | Unequal gaps in a row/column | `ppt_distribute_shapes`, or recompute from the grid |
@@ -61,7 +62,11 @@ photo, a deliberate overlap, a graphic the template draws).
   write it `\u000b`. A typed backslash and "v" lands on the slide as text.
 - **One or two characters alone on the last line.** `ppt_check_typography`
   reports widows; `fix: true` widens boxes slightly. For headlines, rewrite or
-  insert `\v` at a natural phrase boundary.
+  insert `\v` at a natural phrase boundary. On macOS it cannot see where
+  PowerPoint wrapped a line, only the breaks you typed: check the preview.
+- **Titles drawn in 游ゴシック Light after setting fonts.** The template's title
+  placeholders carry their own font. Run `ppt_set_default_fonts` again after
+  the slides exist; confirm with `ppt_get_text` (`font_name_fareast`).
 - **Text silently shrunk.** Shrink-to-fit is on. `ppt_check_typography` reports
   `auto_shrink`; set `auto_size: "none"` with `ppt_set_textframe` and fit the
   text by editing. (`shrink_to_fit` cannot be set on macOS without the VBA

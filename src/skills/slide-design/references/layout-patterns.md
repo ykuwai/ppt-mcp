@@ -77,7 +77,7 @@ Use the `section_header` layout so the title is a real title. Check contrast
 | Finding | 279, row, 615, 88 | 20 pt `dark1`, 2 lines max |
 | Divider | x 66 → 894 at row + 96 | 0.75 pt `light2` (not after last) |
 
-Each finding is a sentence with its number: 「在庫回転:1.4倍(拠点集約による)」.
+Each finding is a sentence with its number: 「在庫回転：1.4倍(拠点集約による)」.
 
 ## 5. Big number
 
@@ -104,7 +104,7 @@ Tools: `ppt_add_shape` (band with text, `align`), `ppt_add_textbox`;
 
 | Element | Box (card at x ∈ 66, 350, 634) | Type |
 |---|---|---|
-| Card | x, 168, 260, 288 | `light2` fill, no line, `corner_radius_pt` 10 |
+| Card | x, 168, 260, 248 | `light2` fill, no line, `corner_radius_pt` 10; height 288 for a 4-line body |
 | Icon | x+24, 192, 48, 48 | `accent1`, one icon style |
 | Heading | x+16.8, 256, 226.4, 44 | 24 pt bold `dark1` |
 | Body | x+16.8, 308, 226.4, 124 | 18 pt `dark2`, ≤ 3 lines |
@@ -118,11 +118,13 @@ Tools: `ppt_set_default_shape_style` then three `ppt_add_shape`,
 
 | Element | Box (x ∈ 66, 279, 492, 705) | Type |
 |---|---|---|
-| Number | x, 200, 189, 72 | 48 pt bold, `accent1` for the one that matters, `dark1` for the rest |
-| Label | x, 280, 189, 56 | 18 pt `dark2` |
-| Delta | x, 340, 189, 32 | 16 pt, green/red only if meaning differs |
+| Number | x, 224, 189, 88 | 64 pt bold, `accent1` for the one that matters, `dark1` for the rest |
+| Label | x, 320, 189, 32 | 18 pt `dark2`, ≤ 9 characters |
+| Delta / note | x, 356, 189, 56 | 16 pt `dark2`, ≤ 10 characters a line |
 
-Left-align all four; equal widths so `uneven_sizes` stays quiet.
+Left-align all four; equal widths so `uneven_sizes` stays quiet. The label sits
+8 pt under its number and the note right under the label, so each column
+reads as one unit; the block is centred in the content zone.
 
 ## 9. Image + text (in grid)
 
@@ -151,10 +153,10 @@ overlay (`behind_text` needs text to sit under).
 
 | Element | Box (x ∈ 66, 279, 492, 705) | Type |
 |---|---|---|
-| Step circle | x+7.2, 176, 48, 48 | `oval`, `accent1` fill, number 20 pt bold white, centred |
-| Connector | from x+63.2 to next x−0.8, y 200 | `ppt_add_line`, 1.5 pt `dark2` (or `ppt_add_connector` between circles) |
-| Step name | x, 240, 189, 40 | 24 pt bold |
-| Description | x, 288, 189, 120 | 18 pt `dark2`, ≤ 3 lines |
+| Step circle | x+7.2, 216, 48, 48 | `oval`, `accent1` fill, number 20 pt bold white, centred |
+| Connector | from x+63.2 to next x−0.8, y 240 | `ppt_add_line`, 1.5 pt `dark2` (or `ppt_add_connector` between circles) |
+| Step name | x, 280, 189, 40 | 24 pt bold, ≤ 7 characters |
+| Description | x, 328, 189, 120 | 18 pt `dark2`, ≤ 3 lines of 9 characters |
 
 The circles sit 7.2 pt in so their left edge lines up with the words below.
 

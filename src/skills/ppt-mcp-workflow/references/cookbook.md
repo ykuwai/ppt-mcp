@@ -62,6 +62,13 @@ ppt_run_steps({"presentation": "提案書.pptx", "steps": [
 ```
 
 On macOS use `"latin": "Helvetica Neue", "east_asian": "Hiragino Sans"`.
+Once the slides are added, run `ppt_set_default_fonts` again and check a title
+with `ppt_get_text`: titles of a template can keep their own font (on macOS,
+游ゴシック Light). Format every title once, in the skeleton call:
+
+```json
+{"tool": "ppt_format_text", "params": {"slide_index": 2, "shape_name_or_index": "Title 1", "font_size": 40, "bold": true, "color": "dark1"}}
+```
 From a corporate template instead: `ppt_list_templates`, then
 `ppt_create_presentation` with `template_path`, and keep its colours and fonts.
 
@@ -131,16 +138,17 @@ Three to five bullets of one line each. More than that is a different pattern
 
 ## 6. Row of three cards with icons
 
-Columns: left 66 / 350 / 634, width 260. Cards top 168, height 288.
+Columns: left 66 / 350 / 634, width 260. Cards top 168, height 248 (288 when
+the body runs to four lines).
 
 ```json
 ppt_run_steps({"steps": [
   {"tool": "ppt_add_slide", "params": {"layout_name": "title_only", "position": 4}},
   {"tool": "ppt_set_placeholder_text", "params": {"slide_index": "$prev.slide_index", "placeholder_type": "title", "text": "導入効果は3つの領域に現れる"}},
   {"tool": "ppt_set_default_shape_style", "params": {"fill_color": "light2", "fill_type": "solid", "line_visible": false}},
-  {"tool": "ppt_add_shape", "params": {"slide_index": 4, "shape_type": "rounded_rectangle", "left": 66,  "top": 168, "width": 260, "height": 288, "corner_radius_pt": 10}},
-  {"tool": "ppt_add_shape", "params": {"slide_index": 4, "shape_type": "rounded_rectangle", "left": 350, "top": 168, "width": 260, "height": 288, "corner_radius_pt": 10}},
-  {"tool": "ppt_add_shape", "params": {"slide_index": 4, "shape_type": "rounded_rectangle", "left": 634, "top": 168, "width": 260, "height": 288, "corner_radius_pt": 10}},
+  {"tool": "ppt_add_shape", "params": {"slide_index": 4, "shape_type": "rounded_rectangle", "left": 66,  "top": 168, "width": 260, "height": 248, "corner_radius_pt": 10}},
+  {"tool": "ppt_add_shape", "params": {"slide_index": 4, "shape_type": "rounded_rectangle", "left": 350, "top": 168, "width": 260, "height": 248, "corner_radius_pt": 10}},
+  {"tool": "ppt_add_shape", "params": {"slide_index": 4, "shape_type": "rounded_rectangle", "left": 634, "top": 168, "width": 260, "height": 248, "corner_radius_pt": 10}},
   {"tool": "ppt_search_icons", "params": {"query": "speed", "max_results": 5}}
 ]})
 ```
@@ -283,7 +291,7 @@ deck-wide check until you retext them.
 ## 14. Speaker notes
 
 ```json
-{"tool": "ppt_set_slide_notes", "params": {"slide_index": 3, "notes_text": "結論:東日本だけ未達。\n理由:大口2社の延期。\n次の一言:回復策は次のスライドで。"}}
+{"tool": "ppt_set_slide_notes", "params": {"slide_index": 3, "notes_text": "結論：東日本だけ未達。\n理由：大口2社の延期。\n次の一言：回復策は次のスライドで。"}}
 ```
 
 Read back with `ppt_get_slide_notes`. Notes formatting affects print and PDF

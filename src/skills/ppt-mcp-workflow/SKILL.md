@@ -74,7 +74,11 @@ call `ppt_add_slide` directly with `{"params": {...}, "presentation": "..."}`.
 6. Set the deck-wide look before the first shape: `ppt_set_default_fonts`
    (`latin`, `east_asian`) and, if the user has no brand theme,
    `ppt_set_theme_colors` (`preset`, `primary`, or individual slots). See the
-   slide-design skill for values.
+   slide-design skill for values. Run `ppt_set_default_fonts` once more after
+   the slides exist (`apply_to_existing` is on by default): a template's title
+   placeholders can carry a font of their own, and on macOS slides added after
+   the first call kept 游ゴシック Light in their titles. Check one title with
+   `ppt_get_text` (`font_name_fareast`).
 
 ## 3. The build loop (one slide at a time)
 
@@ -84,7 +88,9 @@ call `ppt_add_slide` directly with `{"params": {...}, "presentation": "..."}`.
    `like_slide_index` to copy the look of an existing slide, `count` for
    several). `ppt_duplicate_slide` copies content too.
 3. Put the headline in the title placeholder: `ppt_set_placeholder_text`
-   (`placeholder_type: "title"`).
+   (`placeholder_type: "title"`), then size it the same on every content
+   slide: `ppt_format_text` (`font_size` 40, `bold: true`, `color: "dark1"`).
+   Template titles are not bold; bold Hiragino Sans is drawn as W6.
 4. Add body content on the grid: placeholders for plain text, or text boxes,
    shapes, tables, charts, icons for designed layouts.
 5. Read each result's `layout_issues`. Each issue has a `fix` naming the call
@@ -158,9 +164,12 @@ table in the cookbook ("Edit in place").
 
 - `ppt_set_default_shape_style` before adding a series of cards: new shapes
   take that fill, line and font.
-- `ppt_batch_apply_formatting`: `shapes` × `operations`. Operation names have no
-  `ppt_` prefix: `set_fill`, `set_line`, `set_shadow`, `set_glow`,
-  `set_reflection`, `set_soft_edge`, `format_text`.
+- `ppt_batch_apply_formatting`: `shapes` × `operations`. Each operation is
+  `{"tool": ..., "params": {...}}`, the tool named without the `ppt_` prefix
+  (`set_fill`, `set_line`, `set_shadow`, `set_glow`, `set_reflection`,
+  `set_soft_edge`, `format_text`) and its params without `slide_index` or a
+  shape: `{"slide_index": 4, "shapes": ["KPI 1", "KPI 2"], "operations":
+  [{"tool": "format_text", "params": {"font_size": 64}}]}`.
 - `ppt_copy_formatting` (`source_shape`, `target_shapes`) to match a shape.
 - `ppt_set_slide_background` and `ppt_set_slide_transition` take `slide_indices`.
 - `ppt_align_shapes` (≥2 shapes) and `ppt_distribute_shapes` (≥3) fix the
@@ -201,6 +210,10 @@ Japanese glyphs.
   `reason`; one retry along the suggested route usually works. If `error` names
   an **argument**, drop only that argument and call again.
 - `warnings` beside `success` lists parts that did not land. Read them.
+- `ppt_check_typography` sees only the line breaks you typed: PowerPoint for
+  Mac answers a wrapped paragraph as one line, so a word wrapped alone onto
+  the last line is not reported. Look for it in `ppt_get_slide_preview` and
+  break with `\u000b` at a phrase boundary.
 - New charts go through the clipboard. Without the VBA add-in so do freeforms,
   groups and chart edits (and `ppt_set_chart_data` also when Excel is not
   installed): editing a chart then recreates it (same name, place, z-order)
