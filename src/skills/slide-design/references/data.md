@@ -12,10 +12,10 @@ that visible at a glance and nothing else.
 |---|---|
 | How do a few quantities compare? | "column" (up to 6 categories) or "bar" (long names, up to 8) |
 | How did it change over time? | "line" (many points) or "column" (up to 6 periods) |
-| What share is one part of the whole? | "doughnut" with at most 4 parts, or a single "bar_stacked" |
+| What share is one part of the whole? | "pie" with 2 to 6 parts ("Pies" below), or a single "bar_stacked" |
 | Several series over the same categories | "column" with the series side by side |
 
-No 3D, no radar, no pie with more than four slices.
+No 3D, no radar, no pie with more than six slices: fold the smallest into 「その他」.
 
 ### Place it
 
@@ -45,15 +45,57 @@ Without a side panel the chart takes 36, 168, 888, 332.
 5. Gridlines cannot be removed with the tools; leave the template's light
    ones.
 
-To make one bar of a single series stand out, split it into two series over
-the same categories, the focus value in one and the others in the other,
-each with `null` where it has no value (`ppt_set_chart_data` `values`; a
-zero would print a "0" label on every other bar), and use
-"column_stacked": the focus series in the accent, the other in #D9D9D9.
-A stacked chart draws its labels inside the bars, in dark text that cannot
-be read on the accent, and no tool moves or recolours them yet: leave the
-labels off there and write the number above the bar in a text box (18 bold
-`accent1`, centred on the bar, 8 pt above its top) or in a callout.
+To make one bar of a single series stand out, colour the bars one by one:
+`ppt_set_chart_series` `point_colors`, #D9D9D9 for each bar and the accent
+for the one in focus. Labels are set for the whole series, so either label
+every bar (`data_label_position` "outside_end", `data_label_color`
+"#666666") or none and say the focus value in the lead.
+
+To label only the focus bar, split it into two series over the same
+categories, the focus value in one and the others in the other, each with
+`null` where it has no value (`ppt_set_chart_data` `values`; a zero would
+print a "0" label on every other bar), and use "column_stacked": the focus
+series in the accent with its label inside the bar (`data_label_position`
+"inside_end", `data_label_color` "#FFFFFF", `data_label_bold` true,
+`data_label_font_size` 18), the other series in #D9D9D9 with none. A
+stacked chart cannot put a label above its bar; for that, a text box (18
+bold `accent1`, centred on the bar, 8 pt above its top), measured on the
+preview.
+
+### Pies
+
+A pie answers one question: how big is this part of the whole. Write on it;
+never make the reader match colours to a legend.
+
+1. `ppt_format_chart` `has_legend` false, no title.
+2. One call to `ppt_set_chart_series`: `point_colors` with the part in focus
+   in the accent and every other part #BFBFBF (one grey: the parts that are
+   not the point do not need telling apart), `point_line_color` "#FFFFFF"
+   for a white line between slices.
+3. Order the data so the slice in focus starts at 12 o'clock or ends there:
+   PowerPoint draws the first part from 12 o'clock, clockwise.
+
+Then label by how many parts there are:
+
+- **Two or three parts**: the name and the share inside each slice, large.
+  `show_data_labels` true, `data_label_contents` ["category_name",
+  "percentage"], `data_label_position` "center", `data_label_color`
+  "#FFFFFF", `data_label_bold` true, `data_label_font_size` 24. On the grey
+  slices the white is soft on purpose: the accent slice is the one to read.
+- **Four to six parts**: the share inside (`data_label_contents`
+  ["percentage"], "inside_end", white, bold, 20), the names outside with
+  leader lines drawn as shapes, because PowerPoint draws its own leader
+  lines only now and then. Measure the pie's centre (cx, cy) and radius R
+  once on the preview (`pixels_per_point`). For a slice whose middle is at
+  angle θ, clockwise from 12 o'clock: a dot ("oval" 6) at
+  (cx + 0.8R·sin θ, cy − 0.8R·cos θ), `dark1`; a line from the dot out to
+  (cx + 1.15R·sin θ, cy − 1.15R·cos θ), then 40 pt level, outward, 1 pt
+  `dark1`; the name standing on the level part of the line, 4 above it,
+  left-aligned from its left end (the outer end on the left side, the elbow
+  on the right). The name of the part in focus 24 bold `accent1`, the others
+  16 `dark1`; widen the level part to fit the name.
+- Beside the pie, a callout or the side panel says what the slice means
+  (「営業担当が買い手に与える影響はほとんどない」), not the number again.
 
 ### Draw the point onto it
 
