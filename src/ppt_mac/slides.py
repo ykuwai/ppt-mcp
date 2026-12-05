@@ -564,11 +564,13 @@ def _add_slide_impl(
     }
 
 
-def _custom_layout_refusal(layout_name: Optional[str], like_slide_index) -> dict:
+def _custom_layout_refusal(layout_name: Optional[str], like_slide_index,
+                           argument: Optional[str] = None) -> dict:
     """The answer for a template's own layout when the VBA route is not there."""
     from backend.unsupported import refusal
 
-    argument = "like_slide_index" if like_slide_index is not None else "layout_name"
+    if argument is None:
+        argument = "like_slide_index" if like_slide_index is not None else "layout_name"
     return refusal(
         "ppt_set_slide_layout",
         "Apple Events put an existing slide on one of the built-in layouts "
@@ -648,6 +650,10 @@ def _set_slide_layout_impl(
             raise ValueError(
                 f"like_slide_index {like_slide_index} out of range (1-{total})")
         return _custom_layout_refusal(None, like_slide_index)
+    if design_index is not None:
+        # Apple Events set the built-in type on the slide's own design; they
+        # cannot pick another design's layout.
+        return _custom_layout_refusal(layout_name, None, "design_index")
     if layout_name:
         friendly_key = layout_name.lower().strip().replace(" ", "_")
         if friendly_key not in LAYOUT_NAME_MAP:

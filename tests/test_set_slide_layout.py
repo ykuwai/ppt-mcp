@@ -132,6 +132,8 @@ class TestRoute:
         assert routes.template_layout({"layout_name": "Agenda with Photo"})
         assert routes.template_layout({"layout_name": "タイトルのみ"})
         assert routes.template_layout({"like_slide_index": 3})
+        # A design named is a template's layout even under a friendly name.
+        assert routes.template_layout({"layout_name": "Title Only", "design_index": 2})
 
     def test_a_built_in_layout_stays_on_apple_events(self):
         assert not routes.template_layout({"layout_name": "title_only"})
@@ -162,8 +164,16 @@ class _Coll:
 
 def _placeholder(name, kind, text=""):
     return types.SimpleNamespace(
-        Name=name, PlaceholderFormat=types.SimpleNamespace(Type=kind), HasTextFrame=True,
+        Name=name, Type=14, PlaceholderFormat=types.SimpleNamespace(Type=kind), HasTextFrame=True,
         TextFrame=types.SimpleNamespace(HasText=bool(text)))
+
+
+class _Shapes(_Coll):
+    """A slide's Shapes. On a real deck a placeholder the layout has no place
+    for drops out of Placeholders and stays in Shapes, so the fake's
+    Placeholders answers nothing: what reads it sees no left-over."""
+
+    Placeholders = _Coll([])
 
 
 class _Layout:
@@ -179,7 +189,7 @@ class _ComSlide:
         self.SlideID = slide_id
         self._layout = layout
         self.Design = design
-        self.Shapes = types.SimpleNamespace(Placeholders=_Coll(placeholders))
+        self.Shapes = _Shapes(placeholders)
         self.layouts_by_constant = {}
 
     @property
@@ -219,7 +229,8 @@ def com_deck(monkeypatch):
         Designs=_Coll([design_a, design_b]), SlideMaster=design_a.SlideMaster)
     made = [
         _ComSlide(256, content, design_a, [_placeholder("Title 1", 1, "Hi"),
-                                           _placeholder("Content 2", 7, "Body")]),
+                                           _placeholder("Content 2", 7, "Body"),
+                                           types.SimpleNamespace(Name="Arrow 3", Type=1)]),
         _ComSlide(257, content, design_b, [_placeholder("Title 1", 1, "Two")]),
         _ComSlide(258, blank, design_a, []),
     ]
@@ -253,6 +264,11 @@ class TestComImplementation:
         result = slides._set_slide_layout_impl(2, None, None, "Agenda", None, None)
         assert com_deck.Slides(2).CustomLayout is com_deck.layouts.other_agenda
         assert result["layout_ambiguous"] is True
+
+    def test_a_design_named_is_used_even_for_a_friendly_name(self, com_deck):
+        # 'Title Only' is an English template's name and a friendly name too.
+        slides._set_slide_layout_impl(1, None, None, "Title Only", 2, None)
+        assert com_deck.Slides(1).CustomLayout is com_deck.layouts.other
 
     def test_like_slide_index_takes_that_slides_layout(self, com_deck):
         slides._set_slide_layout_impl(None, [1, 2], None, None, None, 3)
@@ -335,7 +351,8 @@ class TestAppleEventImplementation:
 
     def test_a_templates_own_layout_is_refused_without_writing(self, mac):
         impl, deck, k = mac
-        for args in ((1, None, None, "タイトルのみ", None, None), (1, None, None, None, None, 2)):
+        for args in ((1, None, None, "タイトルのみ", None, None), (1, None, None, None, None, 2),
+                     (1, None, None, "title_only", 2, None)):
             result = impl._set_slide_layout_impl(*args)
             assert "without the VBA add-in" in result["error"]
             assert result["alternatives"]

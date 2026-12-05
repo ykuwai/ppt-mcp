@@ -553,7 +553,8 @@ editing type), and so do most refused arguments.
 A further **20 tools work and refuse one argument**, with `error` naming
 the argument rather than the tool, so dropping it and calling again works.
 `ppt_set_slide_layout` cannot put a slide on a template's own layout (a
-`layout_name` that is not one of the built-in ones, or `like_slide_index`):
+`layout_name` that is not one of the built-in ones, `like_slide_index`, or
+`design_index`):
 setting a slide's `custom layout` answers -1708 on 16.114, and a slide's
 custom layout answers no shapes. The built-in layouts are set through
 `layout`; with the VBA bridge, every layout works.

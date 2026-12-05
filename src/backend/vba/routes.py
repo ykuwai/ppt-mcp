@@ -118,12 +118,13 @@ def keeps_layout(arguments) -> bool:
 
 
 def template_layout(arguments) -> bool:
-    """A layout change to a template's own layout, by name or from a slide.
+    """A layout change to a template's own layout: by name, from a slide, or
+    in a named design.
 
     Apple Events set a slide's built-in layout type but not its custom
     layout (-1708 on 16.114); VBA's Slide.CustomLayout takes one.
     """
-    if arguments.get("like_slide_index") is not None:
+    if arguments.get("like_slide_index") is not None or arguments.get("design_index") is not None:
         return True
     name = arguments.get("layout_name")
     if not name:

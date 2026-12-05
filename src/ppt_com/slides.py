@@ -917,8 +917,8 @@ def layout_change_warning(slides: list) -> Optional[str]:
                 f"placeholder(s) with content than the layout offers "
                 f"({', '.join(left['placeholders'])})")
     return (
-        "PowerPoint keeps a filled placeholder the new layout has no place for, "
-        "where it was: " + "; ".join(parts) + ". Move its text into the "
+        "PowerPoint keeps a filled placeholder the new layout has no place for "
+        "on the slide (where it was, or moved to the slide's left edge): " + "; ".join(parts) + ". Move its text into the "
         "layout's placeholder (ppt_set_placeholder_text) and delete it "
         "(ppt_delete_shape), or reposition it (ppt_update_shape)."
     )
@@ -934,12 +934,25 @@ def _target_slides(total: int, slide_index: Optional[int], slide_indices) -> lis
     return wanted
 
 
+_MSO_PLACEHOLDER = 14
+
+
 def _com_slide_placeholders(slide) -> list:
-    """(name, PpPlaceholderType, has content) for each placeholder on a slide."""
+    """(name, PpPlaceholderType, has content) for each placeholder on a slide.
+
+    Read from Shapes, not Shapes.Placeholders: a placeholder the new layout
+    has no place for drops out of Placeholders on a real deck, while it stays
+    on the slide as a shape of type msoPlaceholder (Windows, Office 16).
+    """
     found = []
-    placeholders = slide.Shapes.Placeholders
-    for i in range(1, placeholders.Count + 1):
-        shape = placeholders(i)
+    shapes = slide.Shapes
+    for i in range(1, shapes.Count + 1):
+        shape = shapes(i)
+        try:
+            if shape.Type != _MSO_PLACEHOLDER:
+                continue
+        except Exception:
+            continue
         try:
             placeholder_type = shape.PlaceholderFormat.Type
         except Exception:
@@ -994,7 +1007,11 @@ def _set_slide_layout_impl(
         custom_layout = pres.Slides(like_slide_index).CustomLayout
     elif layout_name:
         friendly_key = layout_name.lower().strip().replace(" ", "_")
-        if friendly_key in LAYOUT_NAME_MAP:
+        # A friendly name goes by type, on the slide's own design. With a
+        # design named, the name is looked up in that design instead: an
+        # English template's 'Title Only' is also a friendly name, and going
+        # by type would leave the slide on its own design without a word.
+        if friendly_key in LAYOUT_NAME_MAP and design_index is None:
             layout_val = LAYOUT_NAME_MAP[friendly_key]
         else:
             first = pres.Slides(targets[0])
