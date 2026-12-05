@@ -23,7 +23,8 @@ user gave.** Its look wins. Read it before the first shape:
 `ppt_get_presentation_info` (fonts, accents), `ppt_get_theme_colors`,
 `ppt_list_placeholders` on a content page, and `ppt_get_slide_preview` of two
 or three of its pages. Then keep its background, its title position, size and
-decoration, its fonts and its colours: do not set the theme colours or the
+decoration, its fonts and its colours (except 游ゴシック, below): do not set
+the theme colours or the
 background, do not move the title placeholder, do not add the rule of
 section 2 if its pages have no such line. Place new objects inside the area
 its pages already use, starting at its title's left edge. Take from this skill
@@ -186,8 +187,13 @@ tall as its content needs and is centred vertically in the object area.
 | Featured number | 40 to 72 | bold; its unit at half the size |
 
 - Fonts: macOS, Hiragino Sans for Japanese and Latin; Windows, BIZ UDPゴシック
-  with Segoe UI. Never 游ゴシック, never a Light weight. Set them with
-  `ppt_set_default_fonts` and again on every title.
+  with Segoe UI. Set them with `ppt_set_default_fonts` and again on every
+  title. Never a Light weight.
+- 游ゴシック is too thin for slides. Japanese PowerPoint makes 游ゴシック Light
+  the heading font of a new deck; never keep it. Where 游ゴシック has to stay
+  (an existing deck or template set in it, or the user asks for it), set all
+  of its text bold, titles and body alike, and replace 游ゴシック Light with
+  游ゴシック in bold.
 - Text is `dark1` (#404040), never black. Secondary text is `dark2` (#666666).
 - At most three sizes on a page besides a featured number.
 - Body text is left-aligned in a column; short labels in a shape are centred.
