@@ -17,6 +17,7 @@ Pick the cover by how the deck will be used; do not ask.
 | Deck | Cover |
 |---|---|
 | Proposal, service or product introduction, seminar, event, hiring | the photo cover when there is a picture ("Pictures" below); otherwise the gradient cover or the shape cover |
+| Company introduction, recruiting, a talk about the company itself | the abstract cover (below), or the photo cover with a picture of the company's own people or place |
 | Internal report, decision meeting, minutes | the plain cover, or the gradient cover |
 
 Use the cover's treatment again on the section dividers and the closing
@@ -108,6 +109,15 @@ corners, and the text on the left.
 The pills keep their angle and their order; move the whole cluster rather
 than single pills, and keep it 24 pt clear of the tag and the title.
 
+### Abstract cover
+
+A generated abstract picture ("Pictures" below) with its empty part on the
+left, full page, `zorder` "back". No layer over it: the picture is light.
+The text of the shape cover (label, title, recipient, date, sender) at the
+shape cover's positions, in `dark1`, the label in `accent1`. Prompt for the
+empty part where the text goes; if the shapes run under the text, generate
+again rather than adding a panel.
+
 ### Photo cover
 
 With a picture from "Pictures" below.
@@ -116,7 +126,8 @@ With a picture from "Pictures" below.
   `ppt_crop_picture` `crop_fit` "shape".
 - Brighten the photo first: `ppt_set_picture_format` `brightness` 0.7 to
   0.75, `contrast` 0.4 to 0.5. A dark photo under a coloured layer turns the
-  accent murky; a bright one keeps it clear.
+  accent murky; a bright one keeps it clear. Only under a coloured layer: a
+  black layer (the statement pages) over a brightened photo turns it grey.
 - Over it a rectangle 0, 0, 960, 540, `fill_type` "gradient" from the accent
   to its pair, "diagonal_up", `fill_transparency` 0.3 to 0.4, no line. The
   photo shows through as texture; the page reads as the gradient. Look at
@@ -148,6 +159,12 @@ spirit, e.g. "abstract composition of translucent overlapping circles and
 rounded shapes in bright blue (#1A8FE8) and teal (#0E9AA7) on a white
 background, soft gradients, clean, plenty of empty space on the left, no
 text, 16:9". Put the text in the empty part.
+
+**Where the text goes.** Text sits on the picture's quiet part: sky, wall,
+floor, the empty side. Choose or prompt the picture for it ("people in the
+lower third", "empty space on the left"); never run text across faces.
+A product shot is prompted in the shape of its box (a portrait tablet for a
+near-square box) on a background the colour of the page, or plain white.
 
 **What a picture may show.** A picture belongs on the page whose content it
 shows. A person at work belongs on the problem, background or customer-voice
@@ -193,7 +210,7 @@ Choose by the content:
 | Content | Agenda |
 |---|---|
 | 3 or 4 sections, six pages in all at most | Grouped |
-| 3 sections, eight pages in all at most, and a picture for the right half | Timeline |
+| 3 sections, eight pages in all at most | Timeline |
 | More pages than that | Numbered rows of the sections alone |
 | 4 to 6 sections, no pages under them | Numbered rows |
 | A talk or webinar with 3 or 4 sections | Circles |
@@ -212,11 +229,13 @@ will give the audience, never a stock picture (the agenda shows structure,
 and a person in it stands for nothing):
 
 - A panel 540, 96, 384, 404 (or the text block's top and bottom), the card
-  colour, no line. In it a heading 「本日お伝えすること」 18 bold `accent1` at
-  572, 128, 320, 28, then one short sentence per section, 16 `dark1`, at
-  572, 176, 320, with `space_after` 16; each starts with the section's number
-  in a 24 numbered circle at 572 (SKILL.md, numbered circles) when there is
-  room.
+  colour, no line. In it a heading 「本日お伝えすること」 18 bold `accent1`,
+  then one row per section: a 28 numbered circle at x 572 (SKILL.md,
+  numbered circles) and beside it the section's sentence in its own text
+  box at x 612, width 280, 16 `dark1`, two lines at most, its top level with
+  the circle's. Heading and rows (pitch 72) are centred in the panel
+  together: the heading's top = panel top + (panel height − (40 + 72·n −
+  16)) / 2, the first row 40 below it.
 - Or the service's logo or one screen of it, centred in the right half, when
   the user gave them.
 
@@ -252,8 +271,10 @@ a deck of more than fifteen pages.
 
 **The agenda again.** Before each section but the first (which follows the
 agenda directly), duplicate the agenda (`ppt_duplicate_slide`) and grey out
-every section but the current one: their fills #D9D9D9, their text #8C8C8C.
-In the Timeline, grey the dots and the names the same way. The current
+every section but the current one: their fills #D9D9D9, their text #6E6E6E
+(the palest grey that still reads at 16 pt on white and on #F7F7F7), the digit in a greyed circle
+#595959. In the Timeline, grey the dots, the names and the panel's rows the
+same way. The current
 section keeps the accent and `dark1`. The title stays the agenda's, so
 `ppt_check_layout` reports `duplicate_titles` on the copies: intended.
 
@@ -306,7 +327,11 @@ The page asks for what the audience should do. Never only
 - With a picture of the company (its office, its people at work, its
   product): the rows on the left from x 36, label 36 / 140, value 196 / 420,
   hairline 36 → 616; the picture 640, 0, 320, 540 running off the top, right
-  and bottom edges (640, 64, 320, 476 below a title band).
+  and bottom edges (640, 64, 320, 476 below a title band). With the page
+  border or the left band, bring the frame to the front over the picture
+  (`ppt_set_shape_zorder` "bring_to_front"), stop the rule and the title at
+  616, and move the slide number to the left of the picture (544, 508).
+  Any half-page picture on a framed page does the same.
 - Labels are nouns (「会社名」「設立」「所在地」「事業内容」); values are facts.
 - No colon between label and value: the column does the separating.
 

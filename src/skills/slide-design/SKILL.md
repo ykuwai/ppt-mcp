@@ -164,8 +164,8 @@ mix them. An outward-facing deck reads livelier with one of them.
 | Frame | Shapes, on every content page | Title |
 |---|---|---|
 | Title band | rectangle 0, 0, 960, 64, `accent1`, no line, `zorder` "back"; no rule | white, 28 pt, at 36, 10, 760, 52, `vertical_anchor` "middle": 4 pt below the band's middle, because a title centred in it looks high |
-| Page border | rectangle 4, 4, 952, 532, no fill, line `accent1` 8 pt, `zorder` "back"; keeps the rule | as above, in `dark1` |
-| Left band | rectangle 0, 0, 12, 540, `accent1`, no line; keeps the rule | as above, in `dark1` |
+| Page border | rectangle 4, 4, 952, 532, no fill, line `accent1` 8 pt, `zorder` "back"; keeps the rule | as in the main frame: 36, 12, 760, 52, `dark1`, on the rule |
+| Left band | rectangle 0, 0, 12, 540, `accent1`, no line; keeps the rule | as in the main frame: 36, 12, 760, 52, `dark1`, on the rule |
 
 Build the frame on the first content page and duplicate that page, so every
 page has it in the same place. The cover and photo pages leave it out.
@@ -306,7 +306,9 @@ border, a shadow, a bigger box or an extra colour.
 - A step or item number is a filled "oval" in `accent1`, no line, with the
   digit as the circle's own text: bold, white, centred, `vertical_anchor`
   "middle", about half the circle's height (16 bold in a 32 circle, 20 in a
-  40). As a rule, not the characters ①②③.
+  40), never under 14 bold: white on the accent needs the large-text size.
+  The smallest circle is 28 (a 24 circle with a 14 digit looks crowded). As
+  a rule, not the characters ①②③.
 - `ppt_set_textframe` margins 0 on all four sides, so two digits fit.
 - PowerPoint sets a digit on its baseline, so it rarely sits in the exact
   middle, and which way it misses depends on the font: often a little low,
@@ -322,8 +324,12 @@ border, a shadow, a bigger box or an extra colour.
   chart, in a table cell, inside a circle whose size shows it.
 - In a sentence, the number and its unit together take `accent1`
   (「週6時間」「年1.3万時間」: `ppt_format_text_range` with `search_text`
-  「6時間」); the digits alone are enlarged, the unit keeps the text's size.
-  Never colour the digits and leave the unit grey.
+  「週6時間」); the digits alone are enlarged, the unit keeps the text's size.
+  Never colour the digits and leave the unit grey. Only the numbers the page
+  is about take the accent: the lead's, the one the chart or panel proves.
+  Dates, counts in passing and numbers in bullets or careers stay `dark1`.
+- A digit searched for alone often matches an earlier date first (the 2 of
+  「12月」): search the number with its unit, or give `occurrence`.
 - `ppt_format_text_range` stands an enlarged span on the text's baseline by
   itself. An enlarged span still makes the line taller, which pushes the
   whole sentence down: give every paragraph that has one an exact line
