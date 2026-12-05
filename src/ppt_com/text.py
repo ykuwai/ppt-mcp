@@ -1897,11 +1897,13 @@ def _apply_char_spacing(shape, spacing, start=None, length=None):
     """Set the space between characters, on the whole frame or one span.
 
     The legacy TextRange's Font has no spacing; TextFrame2's has, in points,
-    and counts characters the same way as TextRange.Characters.
+    and counts characters the same way as TextRange.Characters. Its span is
+    taken through InvokeTypes: late-bound ``Characters(start, length)``
+    answers "does not support a collection" on Windows.
     """
     target = shape.TextFrame2.TextRange
     if start is not None:
-        target = target.Characters(start, length)
+        target = _get_textrange2_characters(target, start, length)
     target.Font.Spacing = spacing
     return _char_spacing_warning(spacing, target.Font.Spacing)
 

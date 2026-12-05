@@ -116,11 +116,17 @@ class _Font2:
 def test_com_sets_spacing_through_textframe2():
     from ppt_com.text import _apply_char_spacing
 
+    from unittest.mock import patch
+
     span = SimpleNamespace(Font=_Font2(True))
-    whole = SimpleNamespace(Font=_Font2(True), Characters=lambda start, length: span)
+    whole = SimpleNamespace(Font=_Font2(True))
     shape = SimpleNamespace(TextFrame2=SimpleNamespace(TextRange=whole))
 
-    assert _apply_char_spacing(shape, 6, 5, 3) is None
+    # Late-bound Characters(start, length) fails on Windows; the span is
+    # taken through the InvokeTypes helper, which is what this stands in for.
+    with patch("ppt_com.text._get_textrange2_characters",
+               lambda tr2, start, length: span if (start, length) == (5, 3) else None):
+        assert _apply_char_spacing(shape, 6, 5, 3) is None
     assert span.Font.Spacing == 6 and whole.Font.Spacing == 0.0
 
 

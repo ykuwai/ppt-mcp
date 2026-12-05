@@ -105,10 +105,22 @@ def test_the_rotation_check_allows_a_full_turn():
 # ---------------------------------------------------------------------------
 # ppt_set_chart_series data_label_font_size on COM
 # ---------------------------------------------------------------------------
+class _StuckFont:
+    """A font that keeps its size whatever is written to it."""
+
+    @property
+    def Size(self):  # noqa: N802 - COM's name
+        return 10.0
+
+    @Size.setter
+    def Size(self, value):  # noqa: N802 - COM's name
+        pass
+
+
 class _Series:
     def __init__(self, labels, keeps=True):
         self.HasDataLabels = labels
-        self._font = SimpleNamespace(Size=10.0)
+        self._font = SimpleNamespace(Size=10.0) if keeps else _StuckFont()
         self._keeps = keeps
         self.Format = SimpleNamespace(Fill=SimpleNamespace(ForeColor=SimpleNamespace()),
                                       Line=SimpleNamespace())
@@ -119,7 +131,7 @@ class _Series:
         class _Labels:
             @property
             def Font(self):  # noqa: N802 - COM's name
-                return outer._font if outer._keeps else SimpleNamespace(Size=10.0)
+                return outer._font
         return _Labels()
 
 

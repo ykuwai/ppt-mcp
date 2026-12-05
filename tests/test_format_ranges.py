@@ -5,6 +5,7 @@ itself runs against a stand in text frame that records what was written.
 """
 
 import sys
+from types import SimpleNamespace
 from unittest.mock import patch
 
 sys.path.insert(0, "src")
@@ -70,6 +71,8 @@ class FakeTextRange:
     def __init__(self, text):
         self.Text = text
         self.written = []
+        # A span given a size sets the paragraphs to baseline alignment.
+        self.ParagraphFormat = SimpleNamespace(BaseLineAlignment=5)
 
     def Characters(self, Start, Length):
         return Characters(self, Start, Length)
