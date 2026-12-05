@@ -777,9 +777,11 @@ def _add_slide_impl(
         except Exception:
             resolved_design_name = None
     elif layout_name:
-        # Check friendly name map first
+        # Check friendly name map first, unless a design is named: then the
+        # name is that design's ('Title Only' on an English template), as
+        # ppt_set_slide_layout reads it.
         friendly_key = layout_name.lower().strip().replace(" ", "_")
-        if friendly_key in LAYOUT_NAME_MAP:
+        if friendly_key in LAYOUT_NAME_MAP and design_index is None:
             friendly_layout = LAYOUT_NAME_MAP[friendly_key]
         else:
             chosen, ambiguous_designs = _resolve_named_layout(
@@ -910,17 +912,29 @@ def layout_change_warning(slides: list) -> Optional[str]:
     if not affected:
         return None
     parts = []
+    nowhere = False
     for s in affected:
         for left in s["placeholders_left_over"]:
+            nowhere = nowhere or not left.get("layout_offers")
             parts.append(
                 f"slide {s['slide_index']}: {left['extra']} more {left['family']} "
                 f"placeholder(s) with content than the layout offers "
                 f"({', '.join(left['placeholders'])})")
+    advice = (
+        "Move its text into the layout's placeholder (ppt_set_placeholder_text) "
+        "and delete it (ppt_delete_shape), or reposition it (ppt_update_shape)."
+    )
+    if nowhere:
+        advice = (
+            "Where the layout has no placeholder of that kind, keep it and "
+            "reposition it (ppt_update_shape), delete it (ppt_delete_shape), "
+            "or pick a layout that has one; elsewhere move its text into the "
+            "layout's placeholder (ppt_set_placeholder_text) and delete it."
+        )
     return (
         "PowerPoint keeps a filled placeholder the new layout has no place for "
-        "on the slide (where it was, or moved to the slide's left edge): " + "; ".join(parts) + ". Move its text into the "
-        "layout's placeholder (ppt_set_placeholder_text) and delete it "
-        "(ppt_delete_shape), or reposition it (ppt_update_shape)."
+        "on the slide (where it was, or moved to the slide's left edge): "
+        + "; ".join(parts) + ". " + advice
     )
 
 

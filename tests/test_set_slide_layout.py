@@ -123,6 +123,12 @@ class TestPlaceholdersLeftOver:
         assert "ppt_delete_shape" in warning and "slide 5" not in warning
         assert layout_change_warning([{"slide_index": 1}]) is None
 
+    def test_with_nowhere_to_move_it_the_warning_does_not_say_move(self):
+        # A blank layout offers no body: the text has nowhere to go.
+        warning = layout_change_warning([{"slide_index": 2, "placeholders_left_over":
+                                          placeholders_left_over([("Content 2", 7, True)], [])}])
+        assert "has no placeholder of that kind" in warning and "pick a layout" in warning
+
 
 # ---------------------------------------------------------------------------
 # The Mac's route
@@ -269,6 +275,21 @@ class TestComImplementation:
         # 'Title Only' is an English template's name and a friendly name too.
         slides._set_slide_layout_impl(1, None, None, "Title Only", 2, None)
         assert com_deck.Slides(1).CustomLayout is com_deck.layouts.other
+
+    def test_add_slide_with_a_design_named_uses_that_design_too(self, com_deck):
+        added = []
+
+        def add_slide(Index, pCustomLayout):
+            slide = _ComSlide(300, pCustomLayout, None, [])
+            slide.SlideIndex = Index
+            com_deck.Slides._items.insert(Index - 1, slide)
+            added.append(slide)
+            return slide
+
+        com_deck.Slides.AddSlide = add_slide
+        result = slides._add_slide_impl(None, None, "Title Only", 2)
+        assert added[0].CustomLayout is com_deck.layouts.other
+        assert result["design_name"] == "Design B"
 
     def test_like_slide_index_takes_that_slides_layout(self, com_deck):
         slides._set_slide_layout_impl(None, [1, 2], None, None, None, 3)

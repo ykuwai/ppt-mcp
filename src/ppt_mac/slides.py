@@ -443,7 +443,7 @@ def _add_slide_impl(
     elif layout_name:
         friendly_key = layout_name.lower().strip().replace(" ", "_")
         friendly = _friendly_layout(friendly_key)
-        if friendly is not None:
+        if friendly is not None and design_index is None:
             layout_keyword = to_keyword(PpSlideLayout, friendly, "slide layout")
             # Report the name that was asked for and applied. `custom layout`
             # declares no name here, so reading it back answers nothing, and
