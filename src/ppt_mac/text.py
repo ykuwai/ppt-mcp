@@ -45,6 +45,7 @@ from backend.mac_ae import (
     shapes_of,
     windows_constant as _windows_constant,
 )
+from ppt_mac.layouts import layout_target_refusal
 from backend.mac_enums import (
     set_mac_color,
     MsoShapeType,
@@ -1107,7 +1108,10 @@ def _apply_char_spacing(text_range, spacing, start=None, length=None):
 
 def _format_text_impl(slide_index, shape_name_or_index,
                       font_name, font_name_fareast, font_size, bold, italic, underline,
-                      color, font_color_theme, highlight_color, char_spacing=None) -> dict:
+                      color, font_color_theme, highlight_color, char_spacing=None,
+                      layout_name=None, design_index=None) -> dict:
+    if layout_name is not None:
+        return layout_target_refusal("ppt_format_text")
     app = ppt._get_app_impl()
     goto_slide(app, slide_index)
     pres = ppt._get_pres_impl()

@@ -14,6 +14,10 @@ from pydantic import (
     BaseModel, ConfigDict, Field, StringConstraints,
     field_validator, model_validator,
 )
+from ppt_com.layout_target import (
+    check_target, design_index_field, layout_name_field, open_target,
+    reaches_layout, slide_index_field,
+)
 
 from utils import deck_text
 from utils.offload import run_offloaded
@@ -355,7 +359,7 @@ class FormatTextInput(BaseModel):
     """Input for formatting all text in a shape."""
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    slide_index: int = Field(..., description="1-based slide index")
+    slide_index: Optional[int] = slide_index_field()
     shape_name_or_index: Union[str, int] = Field(
         ..., description="Shape name (str) or 1-based index (int). Prefer name — indices shift when shapes are added/removed"
     )
@@ -400,6 +404,14 @@ class FormatTextInput(BaseModel):
         if not re.fullmatch(r"#[0-9A-Fa-f]{6}", v):
             raise ValueError("highlight_color must be '#RRGGBB' hex string or 'clear'")
         return v
+
+    layout_name: Optional[str] = layout_name_field()
+    design_index: Optional[int] = design_index_field()
+
+    @model_validator(mode="after")
+    def check_slide_or_layout(self):
+        check_target(self.slide_index, self.layout_name, self.design_index)
+        return self
 
 
 class FormatTextRangeInput(BaseModel):
@@ -1931,13 +1943,14 @@ def _apply_char_spacing(shape, spacing, start=None, length=None):
     return _char_spacing_warning(spacing, target.Font.Spacing)
 
 
+@reaches_layout
 def _format_text_impl(slide_index, shape_name_or_index,
                        font_name, font_name_fareast, font_size, bold, italic, underline,
-                       color, font_color_theme, highlight_color, char_spacing=None) -> dict:
+                       color, font_color_theme, highlight_color, char_spacing=None,
+                       layout_name=None, design_index=None) -> dict:
     app = ppt._get_app_impl()
-    goto_slide(app, slide_index)
     pres = ppt._get_pres_impl()
-    slide = pres.Slides(slide_index)
+    slide = open_target(slide_index, layout_name, design_index)
     shape = _get_shape(slide, shape_name_or_index)
 
     if not shape.HasTextFrame:
@@ -2702,11 +2715,13 @@ def format_text(params: FormatTextInput) -> str:
             params.font_size, params.bold, params.italic,
             params.underline, params.color, params.font_color_theme,
             params.highlight_color, params.char_spacing,
+            params.layout_name, params.design_index,
         )
         warn = font_size_warning(params.font_size)
         if warn:
             result["warning"] = warn
-        report_layout(result, params.slide_index, touched_names(result))
+        if params.layout_name is None:
+            report_layout(result, params.slide_index, touched_names(result))
         return json.dumps(result)
     except Exception as e:
         return json.dumps({"error": str(e)})

@@ -551,7 +551,7 @@ editing type, adding a slide layout), and so do most refused arguments.
 | No ExecuteMso and no StartNewUndoEntry | `ppt_execute_mso`, `ppt_start_undo_entry` |
 | No Boolean merge verbs (union, combine, intersect, subtract, fragment), and no shape range to merge | `ppt_merge_shapes` |
 
-A further **20 tools work and refuse one argument**, with `error` naming
+A further **33 tools work and refuse one argument**, with `error` naming
 the argument rather than the tool, so dropping it and calling again works.
 `ppt_set_slide_layout` cannot put a slide on a template's own layout (a
 `layout_name` that is not one of the built-in ones, `like_slide_index`, or
@@ -559,6 +559,11 @@ the argument rather than the tool, so dropping it and calling again works.
 setting a slide's `custom layout` answers -1708 on 16.114, and a slide's
 custom layout answers no shapes. The built-in layouts are set through
 `layout`; with the VBA bridge, every layout works.
+Thirteen shape tools (adding a shape, text box, picture or line; listing,
+reading, updating, deleting, duplicating and reordering shapes; fill, line
+and text format) cannot take `layout_name`, which draws on a custom layout
+of the slide master instead of a slide: a custom layout answers no shapes.
+With the VBA bridge they run their Windows implementation and work.
 `ppt_add_hyperlink` cannot take a `screen_tip`, `ppt_add_table_row` and
 `ppt_add_table_column` cannot insert at a `position`, `ppt_add_animation`
 cannot take a `trigger_shape`, `ppt_set_reflection` cannot take the four

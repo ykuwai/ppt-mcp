@@ -27,6 +27,7 @@ from appscript import k
 from appscript.reference import CommandError
 
 from backend.unsupported import refusal as _refusal
+from ppt_mac.layouts import layout_target_refusal
 from backend.mac_ae import (
     count,
     elements,
@@ -538,7 +539,10 @@ def _add_shape_impl(
     line_visible, line_color, line_weight,
     corner_radius, corner_radius_pt,
     zorder="front", rotation=None,
+    layout_name=None, design_index=None,
 ):
+    if layout_name is not None:
+        return layout_target_refusal("ppt_add_shape")
     # Both names are checked here rather than where they are used, so a
     # misspelling costs nothing. Checked later, it left a styled shape on the
     # slide and handed the caller an error for it.
@@ -733,7 +737,10 @@ def _add_textbox_impl(
     slide_index, left, top, width, height, text,
     font_name, font_size, bold, italic, font_color, align,
     vertical_anchor, zorder="front", auto_size=None,
+    layout_name=None, design_index=None,
 ):
+    if layout_name is not None:
+        return layout_target_refusal("ppt_add_textbox")
     # Before the first Apple Event, so a misspelled name costs neither a stray
     # text box on the slide nor a jump to a slide the caller was not looking at.
     _validate_align(align)
@@ -815,7 +822,10 @@ def _add_textbox_impl(
 
 
 def _add_picture_impl(slide_index, file_path, left, top, width, height,
-                      zorder="front"):
+                      zorder="front",
+                      layout_name=None, design_index=None):
+    if layout_name is not None:
+        return layout_target_refusal("ppt_add_picture")
     app = ppt._get_app_impl()
     goto_slide(app, slide_index)
     pres = ppt._get_pres_impl()
@@ -909,7 +919,10 @@ def _image_pixels(path):
 
 
 def _add_line_impl(slide_index, begin_x, begin_y, end_x, end_y,
-                   zorder="front"):
+                   zorder="front",
+                   layout_name=None, design_index=None):
+    if layout_name is not None:
+        return layout_target_refusal("ppt_add_line")
     app = ppt._get_app_impl()
     goto_slide(app, slide_index)
     pres = ppt._get_pres_impl()
@@ -960,7 +973,9 @@ def _place_line_box(line, begin_x, begin_y, end_x, end_y):
     return None
 
 
-def _list_shapes_impl(slide_index):
+def _list_shapes_impl(slide_index, layout_name=None, design_index=None):
+    if layout_name is not None:
+        return layout_target_refusal("ppt_list_shapes")
     ppt._get_app_impl()
     pres = ppt._get_pres_impl()
     slide = _slide(pres, slide_index)
@@ -1141,7 +1156,10 @@ def _text_frame_state(shape):
     return state
 
 
-def _get_shape_info_impl(slide_index, shape_name, shape_index):
+def _get_shape_info_impl(slide_index, shape_name, shape_index,
+                         layout_name=None, design_index=None):
+    if layout_name is not None:
+        return layout_target_refusal("ppt_get_shape_info")
     ppt._get_app_impl()
     pres = ppt._get_pres_impl()
     slide = _slide(pres, slide_index)
@@ -1349,13 +1367,16 @@ def _geometry_of(shape):
 
 def _update_many_impl(slide_index, shape_names, all_shapes, exclude,
                       left, top, width, height, rotation,
-                      dleft, dtop, dwidth, dheight):
+                      dleft, dtop, dwidth, dheight,
+                      layout_name=None, design_index=None):
     """The macOS half of ppt_com.shapes._update_many_impl.
 
     Same selection arithmetic, same all-or-nothing rule. Every shape is
     addressed by its own reference from one `shapes_of` read, and nothing here
     reorders, so the references stay good for the whole walk.
     """
+    if layout_name is not None:
+        return layout_target_refusal("ppt_update_shape")
     from ppt_com.shapes import select_targets
 
     app = ppt._get_app_impl()
@@ -1392,7 +1413,10 @@ def _update_many_impl(slide_index, shape_names, all_shapes, exclude,
 
 def _update_shape_impl(slide_index, shape_name, shape_index, left, top, width, height,
                        rotation, name, adjustments,
-                       dleft=None, dtop=None, dwidth=None, dheight=None, alt_text=None):
+                       dleft=None, dtop=None, dwidth=None, dheight=None, alt_text=None,
+                       layout_name=None, design_index=None):
+    if layout_name is not None:
+        return layout_target_refusal("ppt_update_shape")
     if alt_text is not None:
         # Refused before anything is written, so the rest of the call is not
         # half applied.
@@ -1454,7 +1478,9 @@ def _update_shape_impl(slide_index, shape_name, shape_index, left, top, width, h
     return result
 
 
-def _delete_shape_impl(slide_index, shape_name, shape_index):
+def _delete_shape_impl(slide_index, shape_name, shape_index, layout_name=None, design_index=None):
+    if layout_name is not None:
+        return layout_target_refusal("ppt_delete_shape")
     app = ppt._get_app_impl()
     goto_slide(app, slide_index)
     pres = ppt._get_pres_impl()
@@ -1475,7 +1501,10 @@ def _delete_shape_impl(slide_index, shape_name, shape_index):
     return {"success": True, "deleted": deleted_name}
 
 
-def _duplicate_shape_impl(slide_index, shape_name, shape_index):
+def _duplicate_shape_impl(slide_index, shape_name, shape_index,
+                          layout_name=None, design_index=None):
+    if layout_name is not None:
+        return layout_target_refusal("ppt_duplicate_shape")
     app = ppt._get_app_impl()
     goto_slide(app, slide_index)
     pres = ppt._get_pres_impl()
@@ -1558,7 +1587,10 @@ def _presentation_index(app, pres) -> Optional[int]:
     return None
 
 
-def _set_zorder_impl(slide_index, shape_name, shape_index, z_order_cmd):
+def _set_zorder_impl(slide_index, shape_name, shape_index, z_order_cmd,
+                     layout_name=None, design_index=None):
+    if layout_name is not None:
+        return layout_target_refusal("ppt_set_shape_zorder")
     from ppt_com.shapes import BEHIND_TEXT
 
     # Translated before goto_slide, so a command macOS has no word for costs

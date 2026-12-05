@@ -25,3 +25,19 @@ def _add_layout_impl(name, based_on, design_index, title, lead, slide_number,
             "ppt_duplicate_slide or ppt_add_slide like_slide_index",
         ],
     )
+
+
+def layout_target_refusal(tool_name):
+    """Refuse layout_name on a shape tool: the layout's shapes are out of reach."""
+    return _refusal(
+        tool_name,
+        "PowerPoint for Mac's Apple Event dictionary answers no shapes for a "
+        "custom layout, so a layout can be drawn on only through PowerPoint's "
+        "VBA, and the ppt-mcp add-in did not load.",
+        [
+            "Load the ppt-mcp VBA add-in (README, macOS) and call again",
+            "Leave out layout_name and edit a slide (slide_index); copy that "
+            "slide with ppt_duplicate_slide for the pages that need it",
+        ],
+        error=f"{tool_name} cannot take layout_name on macOS without the VBA add-in",
+    )

@@ -5,6 +5,10 @@ import logging
 from typing import Literal, Optional, Union
 
 from pydantic import BaseModel, Field, ConfigDict, field_validator, model_validator
+from ppt_com.layout_target import (
+    check_target, design_index_field, layout_name_field, open_target,
+    reaches_layout, slide_index_field,
+)
 
 from utils.offload import run_offloaded
 from backend import ppt
@@ -51,7 +55,7 @@ class SetFillInput(BaseModel):
     """Input for setting shape fill."""
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    slide_index: int = Field(..., description="1-based slide index")
+    slide_index: Optional[int] = slide_index_field()
     shape_name_or_index: Union[str, int] = Field(
         ..., description="Shape name (str) or 1-based index (int). Prefer name — indices shift when shapes are added/removed"
     )
@@ -101,12 +105,20 @@ class SetFillInput(BaseModel):
                 )
         return self
 
+    layout_name: Optional[str] = layout_name_field()
+    design_index: Optional[int] = design_index_field()
+
+    @model_validator(mode="after")
+    def check_slide_or_layout(self):
+        check_target(self.slide_index, self.layout_name, self.design_index)
+        return self
+
 
 class SetLineInput(BaseModel):
     """Input for setting shape border/line."""
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    slide_index: int = Field(..., description="1-based slide index")
+    slide_index: Optional[int] = slide_index_field()
     shape_name_or_index: Union[str, int] = Field(
         ..., description="Shape name (str) or 1-based index (int). Prefer name — indices shift when shapes are added/removed"
     )
@@ -129,6 +141,14 @@ class SetLineInput(BaseModel):
     @classmethod
     def validate_colours(cls, value):
         return check_color(value)
+
+    layout_name: Optional[str] = layout_name_field()
+    design_index: Optional[int] = design_index_field()
+
+    @model_validator(mode="after")
+    def check_slide_or_layout(self):
+        check_target(self.slide_index, self.layout_name, self.design_index)
+        return self
 
 
 class SetShadowInput(BaseModel):
@@ -160,13 +180,13 @@ class SetShadowInput(BaseModel):
 # ---------------------------------------------------------------------------
 # COM implementation functions
 # ---------------------------------------------------------------------------
+@reaches_layout
 def _set_fill_impl(slide_index, shape_name_or_index, fill_type,
                     color, gradient_color1, gradient_color2, gradient_style,
-                    transparency) -> dict:
+                    transparency, layout_name=None, design_index=None) -> dict:
     app = ppt._get_app_impl()
-    goto_slide(app, slide_index)
     pres = ppt._get_pres_impl()
-    slide = pres.Slides(slide_index)
+    slide = open_target(slide_index, layout_name, design_index)
     shape = _get_shape(slide, shape_name_or_index)
 
     fill = shape.Fill
@@ -199,16 +219,17 @@ def _set_fill_impl(slide_index, shape_name_or_index, fill_type,
     }
 
 
+@reaches_layout
 def _set_line_impl(slide_index, shape_name_or_index,
-                    color, weight, dash_style, visible, transparency) -> dict:
+                    color, weight, dash_style, visible, transparency,
+                    layout_name=None, design_index=None) -> dict:
     # Resolved before the view moves or anything is written, so an unknown
     # name changes nothing.
     dash_val = dash_style_value(dash_style) if dash_style is not None else None
 
     app = ppt._get_app_impl()
-    goto_slide(app, slide_index)
     pres = ppt._get_pres_impl()
-    slide = pres.Slides(slide_index)
+    slide = open_target(slide_index, layout_name, design_index)
     shape = _get_shape(slide, shape_name_or_index)
 
     line = shape.Line
@@ -281,9 +302,11 @@ def set_fill(params: SetFillInput) -> str:
             params.slide_index, params.shape_name_or_index, params.fill_type,
             params.color, params.gradient_color1, params.gradient_color2,
             params.gradient_style, params.transparency,
+            params.layout_name, params.design_index,
         )
-        report_layout(result, params.slide_index,
-                      touched_names(result) or [params.shape_name_or_index])
+        if params.layout_name is None:
+            report_layout(result, params.slide_index,
+                          touched_names(result) or [params.shape_name_or_index])
         return json.dumps(result)
     except Exception as e:
         return json.dumps({"error": str(e)})
@@ -297,6 +320,7 @@ def set_line(params: SetLineInput) -> str:
             params.slide_index, params.shape_name_or_index,
             params.color, params.weight, params.dash_style,
             params.visible, params.transparency,
+            params.layout_name, params.design_index,
         )
         return json.dumps(result)
     except Exception as e:

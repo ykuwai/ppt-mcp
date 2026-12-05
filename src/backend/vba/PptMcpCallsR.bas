@@ -114,6 +114,17 @@ Public Function CallR(o As Object, kind As String, m As String, f() As String, n
                     Case Else: CallR = False
                 End Select
             End If
+        Case "Rotation"
+            If kind = "l" Then
+                o.Rotation = ArgOf(f(3))
+            ElseIf kind = "s" Then
+                Set o.Rotation = ArgOf(f(3))
+            Else
+                Select Case n
+                    Case 0: Assign r, o.Rotation
+                    Case Else: CallR = False
+                End Select
+            End If
         Case "Rows"
             If kind = "l" Then
                 o.Rows = ArgOf(f(3))

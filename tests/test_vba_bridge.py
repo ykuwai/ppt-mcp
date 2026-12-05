@@ -810,7 +810,7 @@ class TestGroupMemberRoute:
 
     def test_the_new_routes_are_listed(self):
         assert routes.ROUTES[("ppt_com.text", "_set_text_impl")] is routes.group_member
-        assert routes.ROUTES[("ppt_com.text", "_format_text_impl")] is routes.group_member
+        assert routes.ROUTES[("ppt_com.text", "_format_text_impl")] is routes.layout_or_group_member
         assert routes.ROUTES[("ppt_com.slides", "_duplicate_slide_impl")] is routes.ALWAYS
         assert routes.ROUTES[("ppt_com.slides", "_copy_slide_impl")] is routes.ALWAYS
         add_slide = routes.ROUTES[("ppt_com.slides", "_add_slide_impl")]

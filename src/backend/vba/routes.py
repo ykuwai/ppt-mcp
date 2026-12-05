@@ -168,6 +168,11 @@ def group_member(arguments) -> bool:
     return target not in names
 
 
+def layout_or_group_member(arguments) -> bool:
+    """A custom layout's shape, or a group's member, as group_member says."""
+    return arguments.get("layout_name") is not None or group_member(arguments)
+
+
 ROUTES = {
     # Refused on the Mac: nothing in the dictionary reaches them.
     ("ppt_com.advanced_ops", "_select_shapes_impl"): ALWAYS,
@@ -207,7 +212,7 @@ ROUTES = {
     # Through the clipboard on the Mac only for a group's member.
     ("ppt_com.text", "_copy_deck_impl"): ALWAYS,
     ("ppt_com.text", "_set_text_impl"): group_member,
-    ("ppt_com.text", "_format_text_impl"): group_member,
+    ("ppt_com.text", "_format_text_impl"): layout_or_group_member,
     # A template's own layout by name: the Mac reads names from the saved file
     # and pastes a slide on the layout; VBA finds the layout itself.
     ("ppt_com.slides", "_add_slide_impl"): given("layout_name"),
@@ -223,6 +228,21 @@ ROUTES = {
     ("ppt_com.formatting", "_set_shadow_impl"): text_target,
     ("ppt_com.text", "_set_textframe_impl"): shrink_to_fit,
     ("ppt_com.media", "_set_media_settings_impl"): media_levels,
+    # A custom layout of the slide master: Apple Events answer no shapes for
+    # one, so drawing on it takes VBA (ppt_com/layout_target.py).
+    ("ppt_com.shapes", "_add_shape_impl"): given("layout_name"),
+    ("ppt_com.shapes", "_add_textbox_impl"): given("layout_name"),
+    ("ppt_com.shapes", "_add_picture_impl"): given("layout_name"),
+    ("ppt_com.shapes", "_add_line_impl"): given("layout_name"),
+    ("ppt_com.shapes", "_list_shapes_impl"): given("layout_name"),
+    ("ppt_com.shapes", "_get_shape_info_impl"): given("layout_name"),
+    ("ppt_com.shapes", "_update_many_impl"): given("layout_name"),
+    ("ppt_com.shapes", "_update_shape_impl"): given("layout_name"),
+    ("ppt_com.shapes", "_delete_shape_impl"): given("layout_name"),
+    ("ppt_com.shapes", "_duplicate_shape_impl"): given("layout_name"),
+    ("ppt_com.shapes", "_set_zorder_impl"): given("layout_name"),
+    ("ppt_com.formatting", "_set_fill_impl"): given("layout_name"),
+    ("ppt_com.formatting", "_set_line_impl"): given("layout_name"),
 }
 
 # Left on the Apple Event route, and why. MACOS_PORT.md says the same.

@@ -14,6 +14,7 @@ from appscript import k
 from appscript.reference import CommandError
 
 from backend.mac_ae import is_missing, ppt, raw
+from ppt_mac.layouts import layout_target_refusal
 from backend.mac_enums import MsoGradientStyle, to_keyword, set_mac_color
 from ppt_com.constants import dash_style_value, msoGradientHorizontal
 from ppt_mac.shapes import (
@@ -110,7 +111,9 @@ def _fill_verdict(asked: str, measured, visible):
 # ---------------------------------------------------------------------------
 def _set_fill_impl(slide_index, shape_name_or_index, fill_type,
                     color, gradient_color1, gradient_color2, gradient_style,
-                    transparency) -> dict:
+                    transparency, layout_name=None, design_index=None) -> dict:
+    if layout_name is not None:
+        return layout_target_refusal("ppt_set_fill")
     from ppt_com.formatting import GRADIENT_STYLE_MAP
 
     # Before the first Apple Event. Checked at the point of use, a misspelling
@@ -195,7 +198,10 @@ def _set_fill_impl(slide_index, shape_name_or_index, fill_type,
 
 
 def _set_line_impl(slide_index, shape_name_or_index,
-                    color, weight, dash_style, visible, transparency) -> dict:
+                    color, weight, dash_style, visible, transparency,
+                    layout_name=None, design_index=None) -> dict:
+    if layout_name is not None:
+        return layout_target_refusal("ppt_set_line")
     # Before the first write and before the view moves. This used to be checked
     # after the visibility, the colour and the weight had already been applied,
     # so a misspelled dash style handed the caller an error and a changed shape.

@@ -59,6 +59,17 @@ Public Function CallB(o As Object, kind As String, m As String, f() As String, n
                     Case Else: CallB = False
                 End Select
             End If
+        Case "BeginConnectionSite"
+            If kind = "l" Then
+                o.BeginConnectionSite = ArgOf(f(3))
+            ElseIf kind = "s" Then
+                Set o.BeginConnectionSite = ArgOf(f(3))
+            Else
+                Select Case n
+                    Case 0: Assign r, o.BeginConnectionSite
+                    Case Else: CallB = False
+                End Select
+            End If
         Case "Blur"
             If kind = "l" Then
                 o.Blur = ArgOf(f(3))

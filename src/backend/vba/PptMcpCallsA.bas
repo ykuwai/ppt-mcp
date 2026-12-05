@@ -296,6 +296,22 @@ Public Function CallA(o As Object, kind As String, m As String, f() As String, n
                     Case Else: CallA = False
                 End Select
             End If
+        Case "AddTextbox"
+            If kind = "l" Then
+                o.AddTextbox = ArgOf(f(3))
+            ElseIf kind = "s" Then
+                Set o.AddTextbox = ArgOf(f(3))
+            Else
+                Select Case n
+                    Case 0: Assign r, o.AddTextbox
+                    Case 1: Assign r, o.AddTextbox(ArgOf(f(3)))
+                    Case 2: Assign r, o.AddTextbox(ArgOf(f(3)), ArgOf(f(4)))
+                    Case 3: Assign r, o.AddTextbox(ArgOf(f(3)), ArgOf(f(4)), ArgOf(f(5)))
+                    Case 4: Assign r, o.AddTextbox(ArgOf(f(3)), ArgOf(f(4)), ArgOf(f(5)), ArgOf(f(6)))
+                    Case 5: Assign r, o.AddTextbox(ArgOf(f(3)), ArgOf(f(4)), ArgOf(f(5)), ArgOf(f(6)), ArgOf(f(7)))
+                    Case Else: CallA = False
+                End Select
+            End If
         Case "Address"
             If kind = "l" Then
                 o.Address = ArgOf(f(3))
@@ -386,6 +402,17 @@ Public Function CallA(o As Object, kind As String, m As String, f() As String, n
             Else
                 Select Case n
                     Case 0: Assign r, o.AllNodes
+                    Case Else: CallA = False
+                End Select
+            End If
+        Case "AlternativeText"
+            If kind = "l" Then
+                o.AlternativeText = ArgOf(f(3))
+            ElseIf kind = "s" Then
+                Set o.AlternativeText = ArgOf(f(3))
+            Else
+                Select Case n
+                    Case 0: Assign r, o.AlternativeText
                     Case Else: CallA = False
                 End Select
             End If

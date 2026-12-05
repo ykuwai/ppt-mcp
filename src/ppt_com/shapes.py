@@ -9,6 +9,10 @@ import logging
 from typing import Literal, Optional, Union
 
 from pydantic import BaseModel, Field, ConfigDict, field_validator, model_validator
+from ppt_com.layout_target import (
+    check_target, design_index_field, layout_name_field, open_target,
+    reaches_layout, slide_index_field,
+)
 
 from utils.offload import run_offloaded
 from utils.color import COLOR_OR_THEME, check_color, int_to_hex, set_com_color
@@ -193,7 +197,7 @@ class AddShapeInput(BaseModel):
     """Input for adding an auto shape to a slide."""
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    slide_index: int = Field(..., ge=1, description="1-based slide index")
+    slide_index: Optional[int] = slide_index_field()
     shape_type: Union[int, str] = Field(
         ...,
         description=(
@@ -330,12 +334,20 @@ class AddShapeInput(BaseModel):
     def lower_case_choices(cls, value):
         return value.lower() if isinstance(value, str) else value
 
+    layout_name: Optional[str] = layout_name_field()
+    design_index: Optional[int] = design_index_field()
+
+    @model_validator(mode="after")
+    def check_slide_or_layout(self):
+        check_target(self.slide_index, self.layout_name, self.design_index)
+        return self
+
 
 class AddTextboxInput(BaseModel):
     """Input for adding a text box to a slide."""
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    slide_index: int = Field(..., ge=1, description="1-based slide index")
+    slide_index: Optional[int] = slide_index_field()
     left: float = Field(..., description="Left position in points")
     top: float = Field(..., description="Top position in points")
     width: float = Field(..., description="Width in points")
@@ -390,12 +402,20 @@ class AddTextboxInput(BaseModel):
     def lower_case_auto_size(cls, value):
         return value.lower().strip() if isinstance(value, str) else value
 
+    layout_name: Optional[str] = layout_name_field()
+    design_index: Optional[int] = design_index_field()
+
+    @model_validator(mode="after")
+    def check_slide_or_layout(self):
+        check_target(self.slide_index, self.layout_name, self.design_index)
+        return self
+
 
 class AddPictureInput(BaseModel):
     """Input for adding an image to a slide."""
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    slide_index: int = Field(..., ge=1, description="1-based slide index")
+    slide_index: Optional[int] = slide_index_field()
     file_path: str = Field(..., description="Path to image file")
     left: float = Field(..., description="Left position in points")
     top: float = Field(..., description="Top position in points")
@@ -405,12 +425,20 @@ class AddPictureInput(BaseModel):
         default="front", description=ZORDER_FIELD_DESCRIPTION
     )
 
+    layout_name: Optional[str] = layout_name_field()
+    design_index: Optional[int] = design_index_field()
+
+    @model_validator(mode="after")
+    def check_slide_or_layout(self):
+        check_target(self.slide_index, self.layout_name, self.design_index)
+        return self
+
 
 class AddLineInput(BaseModel):
     """Input for adding a line to a slide."""
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    slide_index: int = Field(..., ge=1, description="1-based slide index")
+    slide_index: Optional[int] = slide_index_field()
     begin_x: float = Field(..., description="Start X position in points")
     begin_y: float = Field(..., description="Start Y position in points")
     end_x: float = Field(..., description="End X position in points")
@@ -419,28 +447,52 @@ class AddLineInput(BaseModel):
         default="front", description=ZORDER_FIELD_DESCRIPTION
     )
 
+    layout_name: Optional[str] = layout_name_field()
+    design_index: Optional[int] = design_index_field()
+
+    @model_validator(mode="after")
+    def check_slide_or_layout(self):
+        check_target(self.slide_index, self.layout_name, self.design_index)
+        return self
+
 
 class ListShapesInput(BaseModel):
     """Input for listing shapes on a slide."""
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    slide_index: int = Field(..., ge=1, description="1-based slide index")
+    slide_index: Optional[int] = slide_index_field()
+
+    layout_name: Optional[str] = layout_name_field()
+    design_index: Optional[int] = design_index_field()
+
+    @model_validator(mode="after")
+    def check_slide_or_layout(self):
+        check_target(self.slide_index, self.layout_name, self.design_index)
+        return self
 
 
 class ShapeIdentifierInput(BaseModel):
     """Input for identifying a shape by name or index."""
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    slide_index: int = Field(..., ge=1, description="1-based slide index")
+    slide_index: Optional[int] = slide_index_field()
     shape_name: Optional[str] = Field(default=None, description="Shape name (preferred — indices shift when shapes are added/removed)")
     shape_index: Optional[int] = Field(default=None, ge=1, description="1-based shape index (unstable — prefer shape_name)")
+
+    layout_name: Optional[str] = layout_name_field()
+    design_index: Optional[int] = design_index_field()
+
+    @model_validator(mode="after")
+    def check_slide_or_layout(self):
+        check_target(self.slide_index, self.layout_name, self.design_index)
+        return self
 
 
 class UpdateShapeInput(BaseModel):
     """Input for updating shape properties."""
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    slide_index: int = Field(..., ge=1, description="1-based slide index")
+    slide_index: Optional[int] = slide_index_field()
     shape_name: Optional[str] = Field(default=None, description="Shape name (preferred — indices shift when shapes are added/removed)")
     shape_index: Optional[int] = Field(default=None, ge=1, description="1-based shape index (unstable — prefer shape_name)")
     shape_names: Optional[list[str]] = Field(
@@ -557,12 +609,20 @@ class UpdateShapeInput(BaseModel):
                     )
         return self
 
+    layout_name: Optional[str] = layout_name_field()
+    design_index: Optional[int] = design_index_field()
+
+    @model_validator(mode="after")
+    def check_slide_or_layout(self):
+        check_target(self.slide_index, self.layout_name, self.design_index)
+        return self
+
 
 class SetZOrderInput(BaseModel):
     """Input for changing shape z-order."""
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    slide_index: int = Field(..., ge=1, description="1-based slide index")
+    slide_index: Optional[int] = slide_index_field()
     shape_name: Optional[str] = Field(default=None, description="Shape name (preferred — indices shift when shapes are added/removed)")
     shape_index: Optional[int] = Field(default=None, ge=1, description="1-based shape index (unstable — prefer shape_name)")
     command: str = Field(
@@ -575,6 +635,14 @@ class SetZOrderInput(BaseModel):
             "full bleed background)"
         ),
     )
+
+    layout_name: Optional[str] = layout_name_field()
+    design_index: Optional[int] = design_index_field()
+
+    @model_validator(mode="after")
+    def check_slide_or_layout(self):
+        check_target(self.slide_index, self.layout_name, self.design_index)
+        return self
 
 
 # ---------------------------------------------------------------------------
@@ -702,6 +770,7 @@ def place_in_zorder(slide, shape, where):
     return {"zorder": "behind_text", "z_position": shape.ZOrderPosition}
 
 
+@reaches_layout
 def _add_shape_impl(
     slide_index, shape_type_int, left, top, width, height, text,
     font_name, font_size, bold, italic, font_color, align,
@@ -709,6 +778,7 @@ def _add_shape_impl(
     line_visible, line_color, line_weight,
     corner_radius, corner_radius_pt,
     zorder="front", rotation=None,
+    layout_name=None, design_index=None,
 ):
     app = ppt._get_app_impl()
     pres = ppt._get_pres_impl()
@@ -719,8 +789,7 @@ def _add_shape_impl(
     # Application.ScreenUpdating, so the freeze is done at the Win32 level
     # (see utils.redraw.FrozenRedraw).
     with FrozenRedraw():
-        goto_slide(app, slide_index)
-        slide = pres.Slides(slide_index)
+        slide = open_target(slide_index, layout_name, design_index)
         shape = slide.Shapes.AddShape(
             Type=shape_type_int, Left=left, Top=top, Width=width, Height=height,
         )
@@ -845,15 +914,16 @@ def _apply_shape_attrs(
     }
 
 
+@reaches_layout
 def _add_textbox_impl(
     slide_index, left, top, width, height, text,
     font_name, font_size, bold, italic, font_color, align,
     vertical_anchor, zorder="front", auto_size=None,
+    layout_name=None, design_index=None,
 ):
     app = ppt._get_app_impl()
-    goto_slide(app, slide_index)
     pres = ppt._get_pres_impl()
-    slide = pres.Slides(slide_index)
+    slide = open_target(slide_index, layout_name, design_index)
     textbox = slide.Shapes.AddTextbox(
         Orientation=msoTextOrientationHorizontal,
         Left=left, Top=top, Width=width, Height=height,
@@ -925,12 +995,13 @@ def _add_textbox_impl(
     }
 
 
+@reaches_layout
 def _add_picture_impl(slide_index, file_path, left, top, width, height,
-                      zorder="front"):
+                      zorder="front",
+                      layout_name=None, design_index=None):
     app = ppt._get_app_impl()
-    goto_slide(app, slide_index)
     pres = ppt._get_pres_impl()
-    slide = pres.Slides(slide_index)
+    slide = open_target(slide_index, layout_name, design_index)
     # Insert at natural size first to obtain true aspect ratio.
     # Passing Width/Height directly to AddPicture when only one dimension is
     # specified causes COM to set that dimension but leave the other at its
@@ -982,12 +1053,13 @@ def _file_pixels(path):
     return size if size and size[0] and size[1] else None
 
 
+@reaches_layout
 def _add_line_impl(slide_index, begin_x, begin_y, end_x, end_y,
-                   zorder="front"):
+                   zorder="front",
+                   layout_name=None, design_index=None):
     app = ppt._get_app_impl()
-    goto_slide(app, slide_index)
     pres = ppt._get_pres_impl()
-    slide = pres.Slides(slide_index)
+    slide = open_target(slide_index, layout_name, design_index)
     line = slide.Shapes.AddLine(
         BeginX=begin_x, BeginY=begin_y, EndX=end_x, EndY=end_y,
     )
@@ -1000,10 +1072,11 @@ def _add_line_impl(slide_index, begin_x, begin_y, end_x, end_y,
     }
 
 
-def _list_shapes_impl(slide_index):
+@reaches_layout
+def _list_shapes_impl(slide_index, layout_name=None, design_index=None):
     app = ppt._get_app_impl()
     pres = ppt._get_pres_impl()
-    slide = pres.Slides(slide_index)
+    slide = open_target(slide_index, layout_name, design_index, show=False)
     shapes = []
     for i in range(1, slide.Shapes.Count + 1):
         shape = slide.Shapes(i)
@@ -1173,10 +1246,12 @@ def _text_frame_state(shape, frame=None, frame2=None):
     return state
 
 
-def _get_shape_info_impl(slide_index, shape_name, shape_index):
+@reaches_layout
+def _get_shape_info_impl(slide_index, shape_name, shape_index,
+                         layout_name=None, design_index=None):
     app = ppt._get_app_impl()
     pres = ppt._get_pres_impl()
-    slide = pres.Slides(slide_index)
+    slide = open_target(slide_index, layout_name, design_index, show=False)
     shape = _get_shape(slide, None, shape_name=shape_name, shape_index=shape_index)
 
     info = {
@@ -1387,9 +1462,11 @@ def _geometry_of(shape):
     }
 
 
+@reaches_layout
 def _update_many_impl(slide_index, shape_names, all_shapes, exclude,
                       left, top, width, height, rotation,
-                      dleft, dtop, dwidth, dheight):
+                      dleft, dtop, dwidth, dheight,
+                      layout_name=None, design_index=None):
     """Move or resize a set of shapes in one call.
 
     Nothing is written until every name has been resolved, so a typo leaves
@@ -1397,9 +1474,8 @@ def _update_many_impl(slide_index, shape_names, all_shapes, exclude,
     time is also seventeen repaints, hence the freeze.
     """
     app = ppt._get_app_impl()
-    goto_slide(app, slide_index)
     pres = ppt._get_pres_impl()
-    slide = pres.Slides(slide_index)
+    slide = open_target(slide_index, layout_name, design_index)
 
     shapes = [slide.Shapes(i) for i in range(1, slide.Shapes.Count + 1)]
     order = [shape.Name for shape in shapes]
@@ -1434,13 +1510,14 @@ def _update_many_impl(slide_index, shape_names, all_shapes, exclude,
     return {"success": True, "count": len(updated), "updated": updated}
 
 
+@reaches_layout
 def _update_shape_impl(slide_index, shape_name, shape_index, left, top, width, height,
                        rotation, name, adjustments,
-                       dleft=None, dtop=None, dwidth=None, dheight=None, alt_text=None):
+                       dleft=None, dtop=None, dwidth=None, dheight=None, alt_text=None,
+                       layout_name=None, design_index=None):
     app = ppt._get_app_impl()
-    goto_slide(app, slide_index)
     pres = ppt._get_pres_impl()
-    slide = pres.Slides(slide_index)
+    slide = open_target(slide_index, layout_name, design_index)
     shape = _get_shape(slide, None, shape_name=shape_name, shape_index=shape_index)
 
     _apply_geometry(shape, left, top, width, height, rotation,
@@ -1499,22 +1576,23 @@ def _update_shape_impl(slide_index, shape_name, shape_index, left, top, width, h
     return result
 
 
-def _delete_shape_impl(slide_index, shape_name, shape_index):
+@reaches_layout
+def _delete_shape_impl(slide_index, shape_name, shape_index, layout_name=None, design_index=None):
     app = ppt._get_app_impl()
-    goto_slide(app, slide_index)
     pres = ppt._get_pres_impl()
-    slide = pres.Slides(slide_index)
+    slide = open_target(slide_index, layout_name, design_index)
     shape = _get_shape(slide, None, shape_name=shape_name, shape_index=shape_index)
     deleted_name = shape.Name
     shape.Delete()
     return {"success": True, "deleted": deleted_name}
 
 
-def _duplicate_shape_impl(slide_index, shape_name, shape_index):
+@reaches_layout
+def _duplicate_shape_impl(slide_index, shape_name, shape_index,
+                          layout_name=None, design_index=None):
     app = ppt._get_app_impl()
-    goto_slide(app, slide_index)
     pres = ppt._get_pres_impl()
-    slide = pres.Slides(slide_index)
+    slide = open_target(slide_index, layout_name, design_index)
     shape = _get_shape(slide, None, shape_name=shape_name, shape_index=shape_index)
     dup = shape.Duplicate()
     new_shape = dup(1)
@@ -1527,11 +1605,12 @@ def _duplicate_shape_impl(slide_index, shape_name, shape_index):
     }
 
 
-def _set_zorder_impl(slide_index, shape_name, shape_index, z_order_cmd):
+@reaches_layout
+def _set_zorder_impl(slide_index, shape_name, shape_index, z_order_cmd,
+                     layout_name=None, design_index=None):
     app = ppt._get_app_impl()
-    goto_slide(app, slide_index)
     pres = ppt._get_pres_impl()
-    slide = pres.Slides(slide_index)
+    slide = open_target(slide_index, layout_name, design_index)
     shape = _get_shape(slide, None, shape_name=shape_name, shape_index=shape_index)
 
     # send_behind_text is not one of PowerPoint's four commands, it is a walk
@@ -1577,11 +1656,13 @@ def add_shape(params: AddShapeInput) -> str:
             params.line_visible, params.line_color, params.line_weight,
             params.corner_radius, params.corner_radius_pt,
             params.zorder, params.rotation,
+            params.layout_name, params.design_index,
         )
         warn = font_size_warning(params.font_size)
         if warn:
             result["warning"] = warn
-        report_layout(result, params.slide_index, touched_names(result))
+        if params.layout_name is None:
+            report_layout(result, params.slide_index, touched_names(result))
         return json.dumps(result)
     except Exception as e:
         return json.dumps({"error": f"Failed to add shape: {str(e)}"})
@@ -1607,11 +1688,13 @@ def add_textbox(params: AddTextboxInput) -> str:
             params.font_name, params.font_size, params.bold,
             params.italic, params.font_color, params.align,
             params.vertical_anchor, params.zorder, params.auto_size,
+            params.layout_name, params.design_index,
         )
         warn = font_size_warning(params.font_size)
         if warn:
             result["warning"] = warn
-        report_layout(result, params.slide_index, touched_names(result))
+        if params.layout_name is None:
+            report_layout(result, params.slide_index, touched_names(result))
         return json.dumps(result)
     except Exception as e:
         return json.dumps({"error": f"Failed to add textbox: {str(e)}"})
@@ -1635,8 +1718,10 @@ def add_picture(params: AddPictureInput) -> str:
             params.slide_index, params.file_path,
             params.left, params.top, params.width, params.height,
             params.zorder,
+            params.layout_name, params.design_index,
         )
-        report_layout(result, params.slide_index, touched_names(result))
+        if params.layout_name is None:
+            report_layout(result, params.slide_index, touched_names(result))
         return json.dumps(result)
     except Exception as e:
         return json.dumps({"error": f"Failed to add picture: {str(e)}"})
@@ -1659,8 +1744,10 @@ def add_line(params: AddLineInput) -> str:
             params.slide_index,
             params.begin_x, params.begin_y, params.end_x, params.end_y,
             params.zorder,
+            params.layout_name, params.design_index,
         )
-        report_layout(result, params.slide_index, touched_names(result))
+        if params.layout_name is None:
+            report_layout(result, params.slide_index, touched_names(result))
         return json.dumps(result)
     except Exception as e:
         return json.dumps({"error": f"Failed to add line: {str(e)}"})
@@ -1681,7 +1768,10 @@ def list_shapes(params: ListShapesInput) -> str:
         JSON with shapes count and array of shape info objects.
     """
     try:
-        result = ppt.execute(_list_shapes_impl, params.slide_index)
+        result = ppt.execute(
+            _list_shapes_impl, params.slide_index,
+            params.layout_name, params.design_index,
+        )
         return json.dumps(result)
     except Exception as e:
         return json.dumps({"error": f"Failed to list shapes: {str(e)}"})
@@ -1714,6 +1804,7 @@ def get_shape_info(params: ShapeIdentifierInput) -> str:
         result = ppt.execute(
             _get_shape_info_impl,
             params.slide_index, params.shape_name, params.shape_index,
+            params.layout_name, params.design_index,
         )
         return json.dumps(result)
     except Exception as e:
@@ -1753,6 +1844,7 @@ def update_shape(params: UpdateShapeInput) -> str:
                 params.left, params.top, params.width, params.height,
                 params.rotation,
                 params.dleft, params.dtop, params.dwidth, params.dheight,
+                params.layout_name, params.design_index,
             )
         else:
             result = ppt.execute(
@@ -1762,8 +1854,10 @@ def update_shape(params: UpdateShapeInput) -> str:
                 params.rotation, params.name, params.adjustments,
                 params.dleft, params.dtop, params.dwidth, params.dheight,
                 params.alt_text,
+                params.layout_name, params.design_index,
             )
-        report_layout(result, params.slide_index, touched_names(result))
+        if params.layout_name is None:
+            report_layout(result, params.slide_index, touched_names(result))
         return json.dumps(result)
     except Exception as e:
         return json.dumps({"error": f"Failed to update shape: {str(e)}"})
@@ -1782,6 +1876,7 @@ def delete_shape(params: ShapeIdentifierInput) -> str:
         result = ppt.execute(
             _delete_shape_impl,
             params.slide_index, params.shape_name, params.shape_index,
+            params.layout_name, params.design_index,
         )
         return json.dumps(result)
     except Exception as e:
@@ -1803,8 +1898,10 @@ def duplicate_shape(params: ShapeIdentifierInput) -> str:
         result = ppt.execute(
             _duplicate_shape_impl,
             params.slide_index, params.shape_name, params.shape_index,
+            params.layout_name, params.design_index,
         )
-        report_layout(result, params.slide_index, touched_names(result))
+        if params.layout_name is None:
+            report_layout(result, params.slide_index, touched_names(result))
         return json.dumps(result)
     except Exception as e:
         return json.dumps({"error": f"Failed to duplicate shape: {str(e)}"})
@@ -1838,6 +1935,7 @@ def set_shape_zorder(params: SetZOrderInput) -> str:
             _set_zorder_impl,
             params.slide_index, params.shape_name, params.shape_index,
             BEHIND_TEXT if cmd == BEHIND_TEXT else ZORDER_CMD_MAP[cmd],
+            params.layout_name, params.design_index,
         )
         return json.dumps(result)
     except Exception as e:

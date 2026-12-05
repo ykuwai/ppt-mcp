@@ -104,7 +104,8 @@ def _checked(model_cls, tool_name, params, **fixed):
             parts.append(
                 f"{key!r}" + (f" (did you mean {suggestion!r}?)" if suggestion else "")
             )
-        accepted = ", ".join(sorted(known - set(fixed)))
+        # The batch works on one slide; a layout is edited with the tools.
+        accepted = ", ".join(sorted(known - set(fixed) - {"layout_name", "design_index"}))
         raise ValueError(
             f"{tool_name} does not take " + ", ".join(parts)
             + f". Nothing was applied. It takes: {accepted}."
@@ -124,6 +125,7 @@ def _dispatch_op(slide_index, shape_name_or_index, tool_name, params):
             slide_index, shape_name_or_index,
             m.fill_type, m.color, m.gradient_color1, m.gradient_color2,
             m.gradient_style, m.transparency,
+            m.layout_name, m.design_index,
         )
 
     elif tool_name == "set_line":
@@ -135,6 +137,7 @@ def _dispatch_op(slide_index, shape_name_or_index, tool_name, params):
         return _formatting._set_line_impl(
             slide_index, shape_name_or_index,
             m.color, m.weight, m.dash_style, m.visible, m.transparency,
+            m.layout_name, m.design_index,
         )
 
     elif tool_name == "set_shadow":
@@ -194,6 +197,7 @@ def _dispatch_op(slide_index, shape_name_or_index, tool_name, params):
             m.font_name, m.font_name_fareast,
             m.font_size, m.bold, m.italic, m.underline,
             m.color, m.font_color_theme, m.highlight_color, m.char_spacing,
+            m.layout_name, m.design_index,
         )
 
     else:
