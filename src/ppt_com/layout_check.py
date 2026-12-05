@@ -2044,6 +2044,19 @@ def _as_designed(shape, source, follows_background) -> bool:
     return bool(runs) and all(run.get("theme") for run in runs)
 
 
+
+# Pure black text reads harsh on a slide; this grey is what designers use, and
+# it is offered first wherever it is dark enough (round 5, 2026-12-05).
+_SOFT_BLACK = "#262626"
+
+
+def _soft_black(backdrop, needed):
+    """#262626 when it reads on the backdrop, black when only black will."""
+    from ppt_com.themes import _contrast_ratio
+
+    return _SOFT_BLACK if _contrast_ratio(_SOFT_BLACK, backdrop) >= needed else "#000000"
+
+
 def _low_contrast(slide_index, shapes, background_hex, template=(), follows_background=None,
                   layout=None, trust_template=True, background_gradient=None, theme_colors=None):
     from ppt_com.themes import _contrast_ratio
@@ -2101,7 +2114,7 @@ def _low_contrast(slide_index, shapes, background_hex, template=(), follows_back
             suggestion, source = themed[0], ", the theme's text colour"
         else:
             dark, light = _contrast_ratio("#000000", backdrop), _contrast_ratio("#FFFFFF", backdrop)
-            suggestion, source = ("#000000" if dark >= light else "#FFFFFF"), ""
+            suggestion, source = (_soft_black(backdrop, needed) if dark >= light else "#FFFFFF"), ""
         recolour = (f"make the text {suggestion}{source} (contrast "
                     f"{_contrast_ratio(suggestion, backdrop):.1f}:1): ppt_format_text "
                     f"color='{_colour_argument(suggestion, theme_colors)}'")
@@ -2345,7 +2358,7 @@ def _gradient_contrast(slide_index, shape, shapes, paint, painted_by, painter, t
                                  needed)
     choices = ([(c, ", the colour of the other text on the slide") for c in ours[:1]]
                + [(c, ", the theme's text colour") for c in themed[:1]] + [
-        (c, "") for c in ("#000000", "#FFFFFF")
+        (c, "") for c in (_SOFT_BLACK, "#000000", "#FFFFFF")
         if min(_contrast_ratio(c, b) for b in everywhere) >= needed])
     if choices:
         suggestion, source = choices[0]

@@ -347,7 +347,7 @@ class TestContrast:
         [finding] = check(textbox("t", 100, 100, 300, 50, runs=WHITE_TEXT))
         assert finding["type"] == "low_contrast"
         assert finding["contrast"] == 1.0
-        assert "#000000" in finding["fix"]
+        assert "#262626" in finding["fix"]
 
     def test_dark_text_on_a_white_slide_is_fine(self):
         assert check(textbox("t", 100, 100, 300, 50)) == []
@@ -370,7 +370,13 @@ class TestContrast:
 
     def test_the_fix_names_the_call(self):
         [finding] = check(textbox("t", 100, 100, 300, 50, runs=WHITE_TEXT))
-        assert "ppt_format_text color='#000000'" in finding["fix"]
+        assert "ppt_format_text color='#262626'" in finding["fix"]
+
+    def test_black_only_where_the_grey_is_not_dark_enough(self):
+        from ppt_com.layout_check import _soft_black
+
+        assert _soft_black("#FFFFFF", 4.5) == "#262626"
+        assert _soft_black("#767676", 4.5) == "#000000"
 
     def test_the_fix_prefers_the_colour_the_other_text_uses(self):
         found = check(textbox("title", 40, 30, 880, 60, z=1),

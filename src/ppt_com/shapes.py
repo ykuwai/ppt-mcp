@@ -66,6 +66,9 @@ SHAPE_NAME_MAP: dict[str, int] = {
     "left_right_arrow": 37,
     "up_down_arrow": 38,
     "quad_arrow": 39,
+    # The arrow-tipped band of a step row (msoShapePentagon); "pentagon" is
+    # the regular five-sided one.
+    "home_plate": 51,
     "chevron": 52,
     "flowchart_process": 61,
     "flowchart_decision": 63,
@@ -135,6 +138,7 @@ ADJUSTMENT_LABELS: dict[int, dict[int, str]] = {
     38: {1: "head_width", 2: "head_length"},            # up_down_arrow
     49: {1: "shaft_width", 2: "head_length"},           # striped_right_arrow
     50: {1: "shaft_width", 2: "head_length"},           # notched_right_arrow
+    51: {1: "arrow_depth"},                             # home_plate
     52: {1: "arrow_depth"},                             # chevron
     # Stars
     91: {1: "inner_radius"},                            # star_4point
