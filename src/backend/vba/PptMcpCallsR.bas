@@ -125,6 +125,17 @@ Public Function CallR(o As Object, kind As String, m As String, f() As String, n
                     Case Else: CallR = False
                 End Select
             End If
+        Case "Ruler"
+            If kind = "l" Then
+                o.Ruler = ArgOf(f(3))
+            ElseIf kind = "s" Then
+                Set o.Ruler = ArgOf(f(3))
+            Else
+                Select Case n
+                    Case 0: Assign r, o.Ruler
+                    Case Else: CallR = False
+                End Select
+            End If
         Case "Runs"
             If kind = "l" Then
                 o.Runs = ArgOf(f(3))

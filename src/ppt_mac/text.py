@@ -1449,8 +1449,9 @@ def _set_paragraph_format_impl(slide_index, shape_name_or_index, paragraph_index
 def _set_bullet_impl(slide_index, shape_name_or_index, paragraph_index,
                      bullet_type, bullet_char, bullet_start_value,
                      indent_level, color, size, font_name,
-                     numbered_style, use_text_color, use_text_font) -> dict:
-    from ppt_com.text import BULLET_TYPE_MAP, NUMBERED_STYLE_MAP
+                     numbered_style, use_text_color, use_text_font,
+                     text_gap=None) -> dict:
+    from ppt_com.text import BULLET_TYPE_MAP, NUMBERED_STYLE_MAP, bullet_look
 
     app = ppt._get_app_impl()
     goto_slide(app, slide_index)
@@ -1463,6 +1464,14 @@ def _set_bullet_impl(slide_index, shape_name_or_index, paragraph_index,
     tr = shape.text_frame.text_range
 
     target = _target_range(tr, paragraph_index)
+
+    font_name, size, gap_follows_text = bullet_look(
+        bullet_type, bullet_char, font_name, size, use_text_font)
+    if text_gap is None and gap_follows_text:
+        try:
+            text_gap = round(float(target.paragraphs[1].font.font_size() or 0)) or None
+        except (CommandError, TypeError, ValueError):
+            text_gap = None
 
     # bullet_type has already been coerced to "numbered" at the Pydantic
     # layer when numbered_style is set, so we can trust it here.
@@ -1544,9 +1553,21 @@ def _set_bullet_impl(slide_index, shape_name_or_index, paragraph_index,
         "font_name": font_name,
         "use_text_color": effective_use_text_color,
         "use_text_font": effective_use_text_font,
+        "text_gap": text_gap,
     }
 
     warnings = []
+    if text_gap is not None and bullet_type_val != ppBulletNone:
+        warning = _set_text_gap(shape, indent_level or 1, text_gap)
+        if warning:
+            warnings.append(warning)
+    measured = _measured_bullet_look(target)
+    if measured.get("size") is not None and size is not None \
+            and abs(measured["size"] - size) < 0.01:
+        size_read = True
+    else:
+        size_read = False
+    font_read = font_name is not None and measured.get("font_name") == font_name
     if measured_type is not None and measured_type != bullet_type:
         warnings.append(
             f"A {bullet_type} bullet was asked for and the paragraph reads "
@@ -1555,7 +1576,8 @@ def _set_bullet_impl(slide_index, shape_name_or_index, paragraph_index,
     unmeasured = [
         name for name, value in (
             ("numbered_style", numbered_style), ("color_hex", color),
-            ("size", size), ("font_name", font_name),
+            ("size", None if size_read else size),
+            ("font_name", None if font_read else font_name),
             ("use_text_color", use_text_color), ("use_text_font", use_text_font),
         )
         if value is not None
@@ -1570,6 +1592,37 @@ def _set_bullet_impl(slide_index, shape_name_or_index, paragraph_index,
     if warnings:
         result["warnings"] = warnings
     return result
+
+
+def _set_text_gap(shape, level, gap):
+    """Hang the text ``gap`` points after the bullet, on the shape's ruler.
+
+    The Mac's paragraph format has no indents; the text frame's ruler has a
+    first and a left margin per indent level (2026-12-05, 16.114).
+    """
+    from ppt_com.text import gap_warning
+
+    ruler_level = shape.text_frame.ruler.ruler_levels[level]
+    ruler_level.left_margin.set(ruler_level.first_margin() + gap)
+    try:
+        got = ruler_level.left_margin() - ruler_level.first_margin()
+    except (CommandError, TypeError):
+        got = None
+    return gap_warning(gap, got)
+
+
+def _measured_bullet_look(target):
+    """The first paragraph's bullet font and size, where the Mac answers them.
+
+    The whole range's bullet format answers nothing for these; one
+    paragraph's does.
+    """
+    try:
+        bullet = target.paragraphs[1].paragraph_format.bullet_format
+        return {"font_name": bullet.bullet_font.font_name(),
+                "size": float(bullet.relative_size())}
+    except (CommandError, TypeError, ValueError, AttributeError):
+        return {}
 
 
 def _measured_bullet_type(bullet):

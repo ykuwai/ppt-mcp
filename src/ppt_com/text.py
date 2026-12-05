@@ -612,7 +612,13 @@ class SetBulletInput(BaseModel):
     )
     font_name: Optional[str] = Field(
         default=None, min_length=1,
-        description="Font used to render the bullet glyph (e.g. 'Wingdings'). Setting this implicitly disables UseTextFont.",
+        description=(
+            "Font used to render the bullet glyph (e.g. 'Wingdings'). Setting "
+            "this implicitly disables UseTextFont. An unnumbered bullet with "
+            "no bullet_char and no font_name is drawn in Arial at size 1.2: "
+            "the theme's font, which PowerPoint uses otherwise, draws the dot "
+            "too small to see (Hiragino Sans, Helvetica Neue)."
+        ),
     )
     numbered_style: Optional[str] = Field(
         default=None,
@@ -629,6 +635,16 @@ class SetBulletInput(BaseModel):
     use_text_font: Optional[bool] = Field(
         default=None,
         description="If true, bullet inherits the paragraph text font. Overridden by an explicit font_name.",
+    )
+    text_gap: Optional[float] = Field(
+        default=None, ge=0, le=144,
+        description=(
+            "Space from the bullet to the text, in points. Sets the hanging "
+            "indent of the shape's text ruler at this indent level, so it "
+            "applies to every paragraph of the shape at that level. Omitted "
+            "with an unnumbered bullet and no bullet_char or font_name, it is "
+            "the text's size; otherwise the gap is left as it is."
+        ),
     )
 
     @field_validator("bullet_type")
@@ -2202,10 +2218,44 @@ def _set_paragraph_format_impl(slide_index, shape_name_or_index, paragraph_index
     return result
 
 
+BULLET_FONT = "Arial"
+BULLET_SIZE = 1.2
+
+
+def bullet_look(bullet_type, bullet_char, font_name, size, use_text_font):
+    """The font and size to give the bullet, and whether its gap follows the text.
+
+    A plain unnumbered bullet takes the theme's font when none is named, and
+    in Hiragino Sans or Helvetica Neue that dot is about 1.5 pt across at
+    20 pt text: there, but too small to see (2026-12-05). Arial at 1.2 reads
+    as a bullet. A caller who names a character, a font or the text's font
+    keeps what they asked for.
+    """
+    plain = (bullet_type == "unnumbered" and bullet_char is None
+             and font_name is None and not use_text_font)
+    if not plain:
+        return font_name, size, False
+    return BULLET_FONT, BULLET_SIZE if size is None else size, True
+
+
+def gap_warning(asked, got) -> Optional[str]:
+    if got is None or abs(got - asked) > 0.5:
+        return (f"text_gap {asked:g} did not take: the ruler reads {got}. "
+                "The bullet may sit at another distance from the text.")
+    return None
+
+
+def _set_text_gap(shape, level, gap) -> Optional[str]:
+    ruler_level = shape.TextFrame.Ruler.Levels(level)
+    ruler_level.LeftMargin = ruler_level.FirstMargin + gap
+    return gap_warning(gap, ruler_level.LeftMargin - ruler_level.FirstMargin)
+
+
 def _set_bullet_impl(slide_index, shape_name_or_index, paragraph_index,
                        bullet_type, bullet_char, bullet_start_value,
                        indent_level, color, size, font_name,
-                       numbered_style, use_text_color, use_text_font) -> dict:
+                       numbered_style, use_text_color, use_text_font,
+                       text_gap=None) -> dict:
     app = ppt._get_app_impl()
     goto_slide(app, slide_index)
     pres = ppt._get_pres_impl()
@@ -2221,6 +2271,11 @@ def _set_bullet_impl(slide_index, shape_name_or_index, paragraph_index,
         target = tr.Paragraphs(paragraph_index)
     else:
         target = tr
+
+    font_name, size, gap_follows_text = bullet_look(
+        bullet_type, bullet_char, font_name, size, use_text_font)
+    if text_gap is None and gap_follows_text:
+        text_gap = round(float(target.Paragraphs(1).Font.Size or 0)) or None
 
     # bullet_type has already been coerced to "numbered" at the Pydantic
     # layer when numbered_style is set, so we can trust it here.
@@ -2271,7 +2326,13 @@ def _set_bullet_impl(slide_index, shape_name_or_index, paragraph_index,
     effective_use_text_color = False if color is not None else use_text_color
     effective_use_text_font = False if font_name is not None else use_text_font
 
-    return {
+    warnings = []
+    if text_gap is not None and bullet_type_val != ppBulletNone:
+        warning = _set_text_gap(shape, indent_level or 1, text_gap)
+        if warning:
+            warnings.append(warning)
+
+    result = {
         "status": "success",
         "shape_name": shape.Name,
         "paragraph_index": paragraph_index or "all",
@@ -2283,7 +2344,11 @@ def _set_bullet_impl(slide_index, shape_name_or_index, paragraph_index,
         "font_name": font_name,
         "use_text_color": effective_use_text_color,
         "use_text_font": effective_use_text_font,
+        "text_gap": text_gap,
     }
+    if warnings:
+        result["warnings"] = warnings
+    return result
 
 
 def _searchable_shapes(slide, include_groups):
@@ -2714,6 +2779,7 @@ def set_bullet(params: SetBulletInput) -> str:
             params.bullet_type, params.bullet_char, params.bullet_start_value,
             params.indent_level, params.color, params.size, params.font_name,
             params.numbered_style, params.use_text_color, params.use_text_font,
+            params.text_gap,
         )
         report_layout(result, params.slide_index,
                       touched_names(result) or [params.shape_name_or_index])
