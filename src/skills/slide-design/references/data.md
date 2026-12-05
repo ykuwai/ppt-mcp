@@ -24,9 +24,9 @@ No 3D, no radar, no pie with more than six slices: fold the smallest into 「そ
 | Chart | 36, 168, 584, 332 | `ppt_add_chart`, then `ppt_set_chart_data` |
 | Chart heading (optional) | 36, 168, 584, 28 | text box, margins 0, 16 bold `dark1`, centred over the chart; the chart then starts at 200 |
 | Side panel | 644, 168, 280, 332 | rectangle, the card colour, no line |
-| Side label | 668, 200, 232, 28 | text box, margins 0, 16 bold `dark2` (「2025年度の死亡者数」) |
-| Side number | 668, 232, 232, 72 | text box, margins 0, 48 bold `accent1`, unit at 24 with `ppt_format_text_range` |
-| Side text | 668, 316, 232, 160 | text box, margins 0, 16 `dark1`, two to four lines |
+| Side label | 668, 200, 232, 32 | text box, margins 0, 20 bold `dark1`: the panel's heading, a size above its text (「2025年度の死亡者数」) |
+| Side number | 668, 240, 232, 72 | text box, margins 0, 48 bold `accent1`, unit at 24 with `ppt_format_text_range` |
+| Side text | 668, 324, 232, 152 | text box, margins 0, 16 `dark1`, two to four lines, broken at phrases with `\u000b` |
 | Source | 36, 508, 780, 20 | text box, margins 0, 12 `dark2`, left-aligned, clear of the slide number at the right (「※出典 厚生労働省 人口動態統計」) |
 
 Without a side panel the chart takes 36, 168, 888, 332.
@@ -92,9 +92,11 @@ Then label by how many parts there are:
   lines only now and then. Measure the pie's centre (cx, cy) and radius R
   once on the preview (`pixels_per_point`). For a slice whose middle is at
   angle θ, clockwise from 12 o'clock: a dot ("oval" 6) at
-  (cx + 0.8R·sin θ, cy − 0.8R·cos θ), `dark1`; a line from the dot out to
+  (cx + 0.8R·sin θ, cy − 0.8R·cos θ), #A6A6A6; a line from the dot out to
   (cx + 1.15R·sin θ, cy − 1.15R·cos θ), then 40 pt level, outward, 1 pt
-  `dark1`; the name standing on the level part of the line, 4 above it,
+  #A6A6A6, paler than the names so the lines lead without being read; the
+  dot clear of the share printed in the slice (move it along the slice's
+  middle if the two touch); the name standing on the level part of the line, 4 above it,
   left-aligned from its left end (the outer end on the left side, the elbow
   on the right). The name of the part in focus 24 bold `accent1`, the others
   16 `dark1`; widen the level part to fit the name, and keep the name 4 pt
@@ -120,8 +122,16 @@ One or two marks at most, in the accent or #A6A6A6:
   line (`ppt_add_line` from above the first bar's top to above the last
   one's, weight 8 to 12, `accent1` at `transparency` 0.2 to 0.4) ending in
   `end_arrow` "stealth" (`ppt_format_connector`, `end_arrow_length` "long",
-  `end_arrow_width` "wide"), with the growth (「2.3倍」) beside its head,
-  24 bold `accent1`. It replaces the bar label, not adds to it.
+  `end_arrow_width` "wide"), with the growth (「2.3倍」) right above the
+  last bar, 24 bold `accent1`. It replaces the bar label, not adds to it.
+  When growth speeds up, a curved arrow that steepens toward the end says so
+  better than a straight one (an "arc" or freeform, the same weight and head).
+
+Text placed on a chart goes on the mark it belongs to, measured, not guessed:
+read the bar's (or point's) left, right and top on the preview
+(`pixels_per_point`), centre the text box on the bar with the text centred,
+its bottom 4 to 8 above the bar's top. An arrow pointing at it stops 12 or
+more short of it; `ppt_check_layout` reports a head drawn on the text.
 
 ## Tables
 

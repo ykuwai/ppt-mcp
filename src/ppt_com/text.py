@@ -244,6 +244,13 @@ def _check_span(spec):
     return spec
 
 
+# Text written or matched as given: the model's str_strip_whitespace took a
+# soft return off the front of "\vスタッフに", so a span edit meant to break a
+# line before a word wrote the word alone and still answered success
+# (round 5, 2026-12-05). \v and \n are whitespace to str.strip().
+VerbatimText = Annotated[str, StringConstraints(strip_whitespace=False)]
+
+
 class SetTextInput(BaseModel):
     """Input for setting text content of a shape."""
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
@@ -252,7 +259,7 @@ class SetTextInput(BaseModel):
     shape_name_or_index: Union[str, int] = Field(
         ..., description="Shape name (str) or 1-based index (int). Prefer name — indices shift when shapes are added/removed"
     )
-    text: Optional[str] = Field(
+    text: Optional[VerbatimText] = Field(
         default=None,
         description=(
             "Text content. Use \n for paragraph breaks (Enter) "
@@ -261,7 +268,7 @@ class SetTextInput(BaseModel):
             "unless a span is given."
         ),
     )
-    search_text: Optional[str] = Field(
+    search_text: Optional[VerbatimText] = Field(
         default=None,
         description=(
             "Replace the span matching this text instead of the whole frame. "
@@ -701,8 +708,8 @@ class FindReplaceTextInput(BaseModel):
     # mode. With forbid, the legacy field raises a clear ValidationError.
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    find_text: str = Field(..., min_length=1, description="Text to find")
-    replace_text: Optional[str] = Field(
+    find_text: VerbatimText = Field(..., min_length=1, description="Text to find")
+    replace_text: Optional[VerbatimText] = Field(
         default=None,
         description="Replacement text. Omit (or use dry_run) to run in find-only mode.",
     )
@@ -2961,6 +2968,57 @@ def _find_best_vbreak(prev_line_text, widow_text):
     return pos, prev_line_text[:pos], prev_line_text[pos:] + widow_text
 
 
+# A particle belongs to the word in front of it, so a wrapped line that starts
+# with one splits a phrase: 「スタッフ／に1人ずつ」 (round 5, 2026-12-05).
+# Longest first, so 「から」 is matched before 「か」 could be.
+_PARTICLES = ("から", "まで", "より", "を", "に", "が", "は", "の", "へ", "で", "と", "も", "や")
+# Words that start with a particle's kana and are not one.
+_NOT_PARTICLES = ("でき", "では", "でも", "とき", "とても", "ともに", "もの", "もし", "もっと",
+                  "もう", "はじめ", "はず", "には", "のみ", "やす", "よう")
+_WORD_TYPES = ("kanji", "katakana", "digit", "latin")
+
+
+def split_phrases(lines):
+    """Wrapped lines that start with a particle torn from the word before it.
+
+    ``lines`` are the text of each line as drawn, a typed break ending a line
+    with \r (paragraph) or \n (soft return). A soft return put in the wrong
+    place tears a phrase as wrapping does (「スタッフが締切／までに」, round 5),
+    so both are looked at; a new paragraph is a new thought and is not.
+    """
+    found = []
+    for li in range(2, len(lines) + 1):
+        prev = lines[li - 2]
+        if prev.endswith("\r"):
+            continue
+        prev, cur = prev.rstrip(), lines[li - 1].rstrip("\r\n")
+        if not prev or not cur:
+            continue
+        last = _char_type(prev[-1]) if prev[-1] != "\u30fc" else "katakana"
+        if last not in _WORD_TYPES:
+            continue
+        particle = next((p for p in _PARTICLES if cur.startswith(p)), None)
+        if particle is None or cur.startswith(_NOT_PARTICLES):
+            continue
+        start = len(prev)
+        while start > 0 and (_char_type(prev[start - 1]) == last
+                             or (last == "katakana" and prev[start - 1] == "\u30fc")):
+            start -= 1
+        word = prev[start:]
+        found.append({
+            "line_index": li,
+            "line_text": cur,
+            "prev_line_text": prev,
+            "type": "split_phrase",
+            "particle": particle,
+            "word": word,
+            "fix": (f"The line starts with 「{particle}」, torn from 「{word}」 at the end of the "
+                    f"line before: put a soft return (\\u000b) in front of 「{word}」, or "
+                    "reword or widen the box so the phrase stays on one line."),
+        })
+    return found
+
+
 def _get_widows(shape, max_chars, max_words):
     """Return list of widow issues for a single shape."""
     tr = shape.TextFrame.TextRange
@@ -3187,6 +3245,14 @@ def _check_typography_impl(slide_indices, max_chars, max_words,
                         "shape_name": shape.Name,
                         "shape_width": round(shape.Width, 2),
                         **vb,
+                    })
+                lines = [tr.Lines(i).Text for i in range(1, tr.Lines().Count + 1)]
+                for sp in split_phrases(lines):
+                    issues.append({
+                        "slide_index": si,
+                        "shape_name": shape.Name,
+                        "shape_width": round(shape.Width, 2),
+                        **sp,
                     })
 
             if not widows:

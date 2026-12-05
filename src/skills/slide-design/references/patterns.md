@@ -107,6 +107,10 @@ grid only when the items really weigh the same; otherwise give it an order:
 - **In groups.** Two or three groups with a heading each (「作る」「知らせる」
   「守る」), the tiles of a group side by side under it.
 
+Six items set as text alone (a heading and a line each, no tile or icon) tire
+the eye: give each a small icon (40, one style, `accent1`) left of its
+heading, or split them into two headed groups.
+
 ## 5. Size circles
 
 For sizes whose difference is the point: market size (TAM, SAM, SOM), share.

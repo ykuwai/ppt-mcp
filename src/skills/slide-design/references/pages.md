@@ -239,7 +239,7 @@ Choose by the content:
 |---|---|
 | 3 or 4 sections, six pages in all at most | Grouped |
 | 3 sections, eight pages in all at most | Timeline |
-| 3 to 5 sections, read as one movement (a course, a project, a talk) | Band flow (patterns.md), the section names over the circles, their pages under them; with no lead on the agenda, the block centred in 96 → 500 |
+| 3 to 5 sections, read as one movement (a course, a project, a talk) | Band flow (patterns.md), the section names over the circles, their pages under them; with no lead on the agenda, the block centred in 96 → 500. A lead (「今日は3つの順にお話しします。」) is welcome when the other pages have one: the block then centres in 168 → 500. The circles may grow to 72 when the band has room |
 | More pages than that | Numbered rows of the sections alone |
 | 4 to 6 sections, no pages under them | Numbered rows |
 | A talk or webinar with 3 or 4 sections | Circles |

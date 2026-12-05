@@ -2239,6 +2239,15 @@ def _check_typography_impl(slide_indices, max_chars, max_words,
                         "shape_width": round(shape.width(), 2),
                         **vb,
                     })
+                from ppt_com.text import split_phrases
+
+                for sp in split_phrases(list(lines)):
+                    issues.append({
+                        "slide_index": si,
+                        "shape_name": shape.name(),
+                        "shape_width": round(shape.width(), 2),
+                        **sp,
+                    })
 
             if not widows:
                 continue
