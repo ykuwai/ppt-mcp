@@ -152,9 +152,18 @@ Every content page has the same four bands, in the same place on every page.
   `fill_type` "solid" and `color` "#F7F7F7" on every slide (`slide_indices`); on the white tone, nothing
   (section "Start from the deck you are in").
 
-One other frame is allowed, for the whole deck instead of the rule: a band
-`ppt_add_shape` rectangle 0, 0, 960, 64 filled `accent1`, no line, with the
-title in white, 28 pt, at 36, 6, 760, 52 with `vertical_anchor` "middle". Never mix frames in one deck.
+The rule is the plain frame. A deck may take one of these instead, or with
+the rule where the table says so; choose one for the whole deck and never
+mix them. An outward-facing deck reads livelier with one of them.
+
+| Frame | Shapes, on every content page | Title |
+|---|---|---|
+| Title band | rectangle 0, 0, 960, 64, `accent1`, no line; no rule | white, 28 pt, at 36, 6, 760, 52, `vertical_anchor` "middle" |
+| Page border | rectangle 4, 4, 952, 532, no fill, line `accent1` 8 pt, `zorder` "back"; keeps the rule | as above, in `dark1` |
+| Left band | rectangle 0, 0, 12, 540, `accent1`, no line; keeps the rule | as above, in `dark1` |
+
+Build the frame on the first content page and duplicate that page, so every
+page has it in the same place. The cover and photo pages leave it out.
 
 ### Grid inside the object area
 
@@ -300,15 +309,18 @@ border, a shadow, a bigger box or an extra colour.
 
 ### Numbers
 
-- A number is said where it lives: in the lead sentence with only the digits
-  enlarged in `accent1` (`ppt_format_text_range` with `search_text`), on the
-  bar of a chart, in a table cell, inside a circle whose size shows it.
-- Enlarged digits inside a sentence make PowerPoint's line taller, which
-  pushes the whole sentence down. Give every paragraph that has them an exact
-  line height, `ppt_set_paragraph_format` `line_spacing_pt` at 1.5 times the
-  text's size (30 for 20 pt, 24 for 16 pt): the line stays where it was and
-  the digits rise above it. Enlarge them to at most 1.6 times the text, or
-  they reach into the line above.
+- A number is said where it lives: in the lead sentence, on the bar of a
+  chart, in a table cell, inside a circle whose size shows it.
+- In a sentence, the number and its unit together take `accent1`
+  (「週6時間」「年1.3万時間」: `ppt_format_text_range` with `search_text`
+  「6時間」); the digits alone are enlarged, the unit keeps the text's size.
+  Never colour the digits and leave the unit grey.
+- `ppt_format_text_range` stands an enlarged span on the text's baseline by
+  itself. An enlarged span still makes the line taller, which pushes the
+  whole sentence down: give every paragraph that has one an exact line
+  height, `ppt_set_paragraph_format` `line_spacing_pt` at 1.5 times the
+  text's size (30 for 20 pt, 24 for 16 pt). Enlarge digits to at most 1.6
+  times the text, or they reach into the line above.
 - When a number stands alone in a card, its label comes first, above or to
   the left, smaller: 「導入社数」 then 「211社」. The digits are 2 to 4 times the
   label's size and the unit about half the digits (`ppt_format_text_range`).

@@ -128,10 +128,11 @@ than shapes alone, so use one whenever there is one to use:
 2. Otherwise, when this session can generate images (Codex's image
    generation, or another image tool the session has), generate them. One
    prompt style for the whole deck: a photograph-like scene of the deck's
-   subject (a warehouse, an office, a city at dusk), no text, no logos, no
-   recognisable faces, calm colours with room for text, 16:9 at 1920 × 1080
-   or larger (1:1 or 4:5 for a half page). Save them beside the deck and
-   tell the user they were generated.
+   subject (a warehouse, an office, a city at dusk, people at work), no
+   text, no logos, calm colours with room for text, 16:9 at 1920 × 1080 or
+   larger (1:1 or 4:5 for a half page). People may show their faces; avoid
+   anyone who looks like a real, known person. Save them beside the deck
+   and tell the user they were generated.
 3. Never download pictures from the web unasked.
 
 With none of these, use the gradient or shape cover and leave the photo
@@ -155,26 +156,62 @@ Never on content pages.
 
 ## Agenda
 
-For a deck of more than ten pages. Up to six items.
+For a deck of ten pages or more. An agenda of three bare words looks empty:
+list the sections with the pages under them, so the agenda shows what the
+deck covers. The title is 「目次」 or 「本日の内容」; there is no lead
+sentence; the block is centred in the object area (top 96, bottom 500).
+Choose by the content:
 
-| Element | Box (row i from 0, pitch 64) | Style |
+| Content | Agenda |
+|---|---|
+| 3 or 4 sections with 2 to 4 pages each | Grouped, or Timeline when there is a picture for the right half |
+| 4 to 6 sections, no pages under them | Numbered rows |
+| A talk or webinar with 3 or 4 sections | Circles |
+| Fewer than 3 sections | No agenda |
+
+**Grouped.** Rows of pitch 60 (48 tall, 12 apart), at most six, the block
+180 → 780; top = 96 + (404 − (60·rows − 12)) / 2.
+
+| Element | Box | Style |
 |---|---|---|
-| Number | 180, 136 + i·64, 44, 44 | rectangle, `accent1`, no line; 20 bold white, centred (「1」) |
-| Item | 244, 136 + i·64, 536, 44 | text box, margins 0, 20 bold `dark1`, middle |
-| Hairline | 180 → 780 at 136 + i·64 + 54 | `ppt_add_line`, 0.75 pt #D9D9D9 |
+| Section | rectangle 180, top of its first row, 160, down to the bottom of its last row | `accent1`, no line; its name 18 bold white, centred |
+| Page | rectangle 352, row top, 428, 48 | the card colour, no line; its name 18 bold `dark1`, left, `margin_left` 24, middle, `char_spacing` 2 |
 
-- The title is 「目次」 or 「本日の内容」; there is no lead sentence.
-- The block is 600 wide and centred.
-- Items are the section names as noun phrases, the same words as the section
-  dividers use.
+**Timeline.** The sections on the left half, a picture on the right
+(`ppt_add_picture` 540, 96, 384, 404, `crop_fit` "shape").
+
+| Element | Box | Style |
+|---|---|---|
+| Section name | text box 120, y, 400, 36 | 24 bold `dark1`, `char_spacing` 2; y steps 40 after a name |
+| Page | text box 156, y, 360, 28 | 16 bold `dark1`, middle; y steps 36 after a page |
+| Dot | "oval" 132, page's centre − 5, 10, 10 | `accent1`, no line |
+| Spine | `ppt_add_line` x 137 from the first dot of a section to its last | 2 pt #D9D9D9, behind the dots |
+
+**Numbered rows.** Pitch 64, at most six, the block 180 → 780.
+
+| Element | Box (row i from 0) | Style |
+|---|---|---|
+| Number | "oval" 180, top + i·64, 44, 44 | `accent1`, no line; 20 bold white digit (skill, "Numbered circles") |
+| Item | 244, top + i·64, 536, 44 | text box, margins 0, 20 bold `dark1`, middle |
+| Hairline | 180 → 780 at top + i·64 + 54 | `ppt_add_line`, 0.75 pt #D9D9D9 |
+
+**Circles.** Three circles 220 across at x 102, 370, 638, or four 200 across
+at x 36, 265, 494, 723, centred on y 300; `accent1`, no line; the section
+name as the circle's own text, 20 bold white, centred, two lines of at most
+eight characters.
+
+Items are the section and page names as noun phrases, the same words the
+section dividers and the page titles use.
 
 ## Section divider
 
-Three ways; use one for the whole deck.
+Use one way for the whole deck, and keep it light. Three photo dividers in an
+eleven-page deck read as the same page three times. In a deck of fewer than
+fifteen pages, use the agenda again, or no dividers.
 
 **The agenda again.** Duplicate the agenda (`ppt_duplicate_slide`) and grey
-out every item but the current one: their numbers #D9D9D9, their text
-#8C8C8C. The current item keeps the accent and `dark1`. The title stays
+out every section but the current one: their fills #D9D9D9, their text
+#8C8C8C. The current section keeps the accent and `dark1`. The title stays
 「目次」.
 
 **A coloured page.** Use the `section_header` layout. Page `accent1`
@@ -184,22 +221,23 @@ cover is the gradient one. The section number in white, 64 bold, at
 56, 32 bold white; one line on what the section shows at 96, 332, 768, 32,
 18 white. No rule.
 
-**A photo with the sections.** When there are pictures. `title_only`
-layout:
+**A photo with the sections.** For a long deck, when there are pictures, a
+different picture for each section. `title_only` layout:
 
 | Element | Box | Style |
 |---|---|---|
 | Photo | 0, 0, 960, 540 | `ppt_crop_picture` `crop_fit` "shape", `zorder` "back" |
 | Dark layer | 0, 0, 960, 540 | black, `fill_transparency` 0.5, no line, `zorder` "behind_text" |
-| Band | 744, 0, 216, 540 | `accent1`, no line, `zorder` "behind_text" |
-| Section number | text box 36, 28, 40, 28 | 18 bold white (「02」) |
-| Section name | text box 92, 28, 360, 28 | 18 bold white (「対策」), 16 pt right of the number |
-| Statement | title placeholder at 66, 180, 828, 140 | 40 bold white, left, `char_spacing` 2, `line_spacing_pt` 60, two lines |
-| Sections | rectangles 180 × 32 at y 468, x 36, 272, 508, 744 | white line 1.5 pt, no fill, 14 bold white, centred; the current one filled white with its text in `accent1` |
+| Section number | text box 66, 160, 120, 56 | 48 bold white (「02」) |
+| Section name | title placeholder at 66, 224, 828, 64 | 36 bold white, left, `char_spacing` 3 |
+| Line on the section | text box 66, 300, 828, 32 | 18 white |
+| Sections | rectangles at y 468, height 32, across 36 → 924 | white line 1.5 pt, no fill, 14 bold white, centred; the current one filled white with its text in `accent1` |
 | Joins | `ppt_add_line` between the rectangles at y 484 | white, 1.5 pt (`ppt_set_line`) |
 
-Three to five sections. With three, the rectangles are 240 wide at x 36, 360, 684, so
-the last one sits on the band; with five, 152 wide at a pitch of 184.
+The sections: three rectangles 240 wide at x 36, 360, 684; four 180 wide at
+x 36, 272, 508, 744; five 152 wide at a pitch of 184.
+
+Never put a coloured band or block on a photo page to fill space.
 
 ## Closing page
 
@@ -237,12 +275,12 @@ service, what happens after the contract. Rows centred on c = 192 + i·56
 
 | Element | Box | Style |
 |---|---|---|
-| Date | 36, c − 14, 168, 28 | text box, margins 0, 16 bold `accent1`, right-aligned, middle (「12月18日」「1〜2週目」) |
+| Date | 36, c − 14, 168, 28 | text box, margins 0, 18 bold `accent1`, right-aligned, middle (「12月18日」「1〜2週目」) |
 | Line | `ppt_add_line` 228, first c → 228, last c + 16 | `ppt_set_line` `accent1`, weight 2.25 |
 | Arrowhead | 221, last c + 16, 14, 10 | "triangle", `rotation` 180, `accent1`, no line |
 | Dot | 222, c − 6, 12, 12 | "oval", `accent1`, no line |
-| Step | 252, c − 16, 520, 32 | text box, margins 0, `auto_size` "none", middle, 18 bold `dark1`; an aside in （ ） after it at 14 `dark2` with `ppt_format_text_range` |
-| Who (optional) | 796, c − 14, 128, 28 | "rounded_rectangle", `corner_radius` 1, no line, 14 bold white: `accent1` for the audience's steps (「御社」), #8C8C8C for yours (「当社」) |
+| Who (optional) | 252, c − 14, 72, 28 | "rounded_rectangle", `corner_radius` 1, no line, 16 bold white, margins 0: `accent1` for the audience's steps (「御社」), #8C8C8C for yours (「当社」) |
+| Step | 252, c − 16, 520, 32, or 340, c − 16, 584, 32 after a "who" | text box, margins 0, `auto_size` "none", middle, 18 bold `dark1`; an aside in （ ） after it at 14 `dark2` with `ppt_format_text_range` |
 
 A period that covers several steps (「2〜3週間」) can replace their dates: a
 "rounded_rectangle" with `corner_radius` 1 in `accent1` at x 172, width 32,
@@ -280,6 +318,10 @@ The lead sentence says when it ends and what decides the date.
 A page that says one thing, between sections or before the conclusion. Only
 with a picture ("Pictures" above); without one, use a section divider.
 
+Full-page pictures are strong because they are rare. Across the whole deck,
+cover included, use at most three, each laid out differently (the photo
+cover, one statement page, the question page), and never two in a row.
+
 ### Photo page
 
 For a chapter's opening statement or a mission.
@@ -296,6 +338,17 @@ For a mission or a promise, the text centred instead: the statement at
 66, 140, 828, 64, 36 bold white, centred, `char_spacing` 4; the paragraph at
 66, 232, 828, 240, 18 white, centred, `line_spacing_pt` 40; the section name
 18 bold white at 36, 28.
+
+### Framed photo
+
+The picture inside a dark frame, the statement on it.
+
+- The page `ppt_set_slide_background` "solid" #262626.
+- The photo at 24, 24, 912, 492, `crop_fit` "shape", `zorder` "back".
+- A black rectangle over the photo's box, `fill_transparency` 0.45, no line,
+  `zorder` "behind_text".
+- The statement centred on the photo: text box 72, 200, 816, 140, 36 bold
+  white, centred, `char_spacing` 4, `line_spacing_pt` 56, two lines.
 
 ### Question page
 
