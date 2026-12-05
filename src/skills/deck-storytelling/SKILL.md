@@ -17,6 +17,10 @@ Find out, or state what you assume:
 - Whether it is presented live or sent as a file. A file is read without
   you, so its lead sentences must carry the whole argument.
 - How long, or how many pages.
+- Which facts the user supplies. Never present an invented fact (a figure,
+  a date, a name, a study) as real. Example data made up to explain a point
+  is marked on the page (「※数値は説明用の例です」), and a sample deck's
+  invented company says so in the notes.
 - The template, the brand colour, the logo, and what must not appear. For
   an existing deck or a template, its look stays.
 
@@ -48,6 +52,21 @@ options.
 **Seminar or study** (the goal is understanding): the theme, the background
 and the question, the method, the results, what they mean. Do not jump to
 the conclusion.
+
+**Study session, workshop or training** (勉強会・研修; the goal is that the
+audience can do something afterwards): cover, the speaker's introduction,
+what they will be able to do by the end (two or three finished sentences),
+the flow of the session with its times, the break and the exercise in it
+(this is the agenda), then one section per point, each with an example the
+audience recognises and, where it helps, the wrong way beside the right
+one; an exercise with the task, what to write or decide, and its time
+(「5分」); a break page that says when it resumes (「14:40に再開します」),
+as a statement page with a picture or a message page; the answers to the
+exercise with the reason for each; three takeaways as sentences; what to do
+next (try it on real work, where the material is, the questionnaire). A
+session over 45 minutes has a break. Teach what is true: the content comes
+from the user's material or from established practice, never from
+plausible-sounding invention.
 
 **Company introduction**: cover, company profile, mission, history, results,
 a message from the head, members, organisation, business overview, each

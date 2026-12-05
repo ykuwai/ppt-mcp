@@ -16,6 +16,9 @@ that visible at a glance and nothing else.
 | Several series over the same categories | "column" with the series side by side |
 
 No 3D, no radar, no pie with more than six slices: fold the smallest into 「その他」.
+Bars start at zero: a bar's length is its value, and a value axis cut at 80
+makes 90 look twice 85. A line chart may start above zero when the change is
+the point; then the axis labels show where it starts.
 
 ### Place it
 
