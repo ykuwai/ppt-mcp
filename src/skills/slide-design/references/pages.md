@@ -89,6 +89,11 @@ gradient; if it reports `low_contrast`, darken the lighter end.
 | teal #00897B | blue #1565C0 |
 | purple #5B3FD0 | blue #1A8FE8 |
 | red #C8102E | orange #D9480F |
+| orange #D9480F | brick #B83A1B |
+
+A warm accent turns a layer over a photo pale and pink (orange at 0.3 over a
+brightened photo read as salmon): over a photo, use the darker of the pair
+and a transparency near 0.2, and check white on it.
 
 ### Shape cover
 
@@ -231,8 +236,9 @@ Never on content pages.
 
 For a deck of ten pages or more. An agenda of three bare words looks empty:
 list the sections with the pages under them, so the agenda shows what the
-deck covers. The title is 「目次」 or 「本日の内容」; there is no lead
-sentence; the block is centred in the object area (top 96, bottom 500).
+deck covers. The title is 「目次」 or 「本日の内容」. A lead sentence is
+optional: with none the block is centred in 96 → 500, with one (when the
+other pages have one) in 168 → 500.
 Choose by the content:
 
 | Content | Agenda |
@@ -469,6 +475,8 @@ answers it.
   `dark2` under it; then the career as a résumé, one line per step with its
   year, 16, the year in a column of its own (「2001年　東京大学経済学部 卒業」
   「2008年　〇〇コンサルティングを経て独立」「2019年　株式会社〇〇を設立」).
+  No line ends on a particle (「〜へ」「〜に」): end on the noun or the verb
+  stem (「商品開発課に配属」).
   Write it the way a profile is written: noun-ending lines and 「〜を経て」
   「〜在学中に〜」, not a story in です/ます (「創業のきっかけは〜です」). A greeting
   (代表あいさつ) is a separate short message of two or three sentences in

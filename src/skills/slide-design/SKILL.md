@@ -219,7 +219,9 @@ tall as its content needs and is centred vertically in the object area.
   Never right-align a sentence or a heading, in Japanese or English: the
   ragged left edge is hard to read. To set text beside a picture or a
   diagram, put the picture on the left or on top and the text on its right,
-  left-aligned. Short items that end at a fixed edge are not sentences and
+  left-aligned. A column of facts with pictures beside it (a company
+  profile) may keep the pictures on the right: the facts are what is read,
+  and they stay left-aligned. Short items that end at a fixed edge are not sentences and
   may be right-aligned: dates or years standing against a vertical line (a
   history, a vertical schedule), the slide number, the sender's name in a
   top corner, numbers in a table column.

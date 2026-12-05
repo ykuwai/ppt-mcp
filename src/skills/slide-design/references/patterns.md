@@ -186,10 +186,12 @@ Keep what is under the circles the same kind across the row: all sentences,
 or all bulleted words.
 
 **Chevron steps.** The steps themselves are arrows. For n steps, chevrons
-of width (888 + 16·(n − 1)) / n overlapping 16, at top 184, height 64: the
+of width (888 + 16·(n − 1)) / n overlapping 16, height 64, the row and the
+texts under it centred together in 168 → 500 (at top 184 a short row leaves
+the bottom of the page empty): the
 first a "home_plate" (flat back, pointed front), the others "chevron". The step in focus
 `accent1` with white 18 bold text, the others #E8F4FD with `accent1` text.
-Under each, its explanation at 16 `dark1`, left-aligned, from top 272.
+Under each, its explanation at 16 `dark1`, left-aligned, 24 below the row.
 
 ## 7. Phase columns
 

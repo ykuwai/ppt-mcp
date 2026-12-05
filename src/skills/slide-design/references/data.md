@@ -92,9 +92,10 @@ Then label by how many parts there are:
   lines only now and then. Measure the pie's centre (cx, cy) and radius R
   once on the preview (`pixels_per_point`). For a slice whose middle is at
   angle θ, clockwise from 12 o'clock: a dot ("oval" 6) at
-  (cx + 0.8R·sin θ, cy − 0.8R·cos θ), #A6A6A6; a line from the dot out to
+  (cx + 0.8R·sin θ, cy − 0.8R·cos θ), #8C8C8C; a line from the dot out to
   (cx + 1.15R·sin θ, cy − 1.15R·cos θ), then 40 pt level, outward, 1 pt
-  #A6A6A6, paler than the names so the lines lead without being read; the
+  #8C8C8C, paler than the names so the lines lead without being read, yet
+  dark enough to show on a #BFBFBF slice (#A6A6A6 nearly vanished there); the
   dot clear of the share printed in the slice (move it along the slice's
   middle if the two touch); the name standing on the level part of the line, 4 above it,
   left-aligned from its left end (the outer end on the left side, the elbow
