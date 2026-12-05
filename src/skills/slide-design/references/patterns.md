@@ -119,7 +119,7 @@ x = 36, 223.2, 410.4, 597.6, 784.8 and no icons.
 | Icon | x + w/2 − 28, 212, 56, 56 | `accent1`, filled |
 | Label | the tile's own text | 18 bold `dark1`, centred, `vertical_anchor` "bottom", `margin_bottom` 28 |
 | Arrow in each gap | gap centre − 14, 249, 28, 20 | "triangle", rotation 90, #D9D9D9, no line |
-| Step in focus | its tile | fill #E8F3FC (the accent at 10 %), label `accent1` |
+| Step in focus | its tile | fill #E8F4FD (the accent at 10 %), label `accent1` |
 | Callout | under the step in focus: width 432, centred on that tile and kept inside 36 to 924, top 358, height 88 | rectangle, white, no line; 16 bold `dark1`, centred, two lines |
 | Callout pointer | tile centre − 10, 346, 20, 12 | "triangle", white, no line |
 
@@ -173,7 +173,7 @@ For items placed on two axes: urgency and importance, cost and effect.
 | Cells | 172, 216, 364, 130 · 560, 216 · 172, 370 · 560, 370 | rectangles, white, no line |
 | Cell content | cell text, margins 20, top | a 18 bold heading in `accent1`, then up to three 14 pt lines in `dark1` |
 
-The cell the lead sentence is about gets the #E8F3FC fill.
+The cell the lead sentence is about gets the #E8F4FD fill.
 
 ## 10. Comparison table
 

@@ -110,7 +110,7 @@ Every content page has the same four bands, in the same place on every page.
 | Band | Box (pt, on 960 × 540) | Content |
 |---|---|---|
 | Title | 36, 12, 760, 52 | A topic of 2 to 15 characters: 「導入の流れ」「料金プラン」「営業組織の課題」. 28 pt bold, `dark1`, sitting on the rule |
-| Rule | line 36,68 → 924,68 | 2.25 pt, the accent at 40 % (#A1CEF1 for the default blue), full width |
+| Rule | line 36,68 → 924,68 | 2.25 pt, the accent at 40 % (#A3D2F6 for the default blue), full width |
 | Lead sentence | 36, 84, 888, 64 | The page's one message, 1 or 2 lines. 20 pt bold, `dark1` |
 | Object area | 36, 168 → 924, 500 | The evidence: diagram, cards, chart, table, photo |
 
@@ -125,7 +125,7 @@ Every content page has the same four bands, in the same place on every page.
   the same call: spread a little, a short title reads as a heading rather
   than as a sentence. Body text and leads keep the font's own spacing.
 - The rule is pale and not thin: `ppt_add_line`, then
-  `ppt_set_line` with `color` "#A1CEF1" and `weight` 2.25. With another accent,
+  `ppt_set_line` with `color` "#A3D2F6" and `weight` 2.25. With another accent,
   mix it 40 % into white.
 - The lead sentence is a text box with `margin_left` and `margin_right` 0, so
   its words line up with the title's. Left-align it. Centre it only when
@@ -216,7 +216,9 @@ tall as its content needs and is centred vertically in the object area.
 
 Set the theme first with `ppt_set_theme_colors`: `dark1` "#404040",
 `light1` "#FFFFFF", `dark2` "#666666", `light2` "#F2F2F2", `accent1` the
-brand colour (default "#1585DC"), `accent2` "#C00000".
+brand colour (default "#1A8FE8", a clear blue: white text on it and it on
+the grey page both keep 3:1; never Office's own accents, which look dull),
+`accent2` "#C00000".
 
 | Use | Colour |
 |---|---|
@@ -227,7 +229,7 @@ brand colour (default "#1585DC"), `accent2` "#C00000".
 | What is compared against: other companies, last year, the old way | #D9D9D9 fill, `dark2` text |
 | A grey band, header or mark with white text (the side not in focus) | #8C8C8C; white text on it only bold and 16 pt or larger |
 | The one thing to look at | `accent1` |
-| Highlight surface (the step in focus) | the accent at 10 %: #E8F3FC for the default blue |
+| Highlight surface (the step in focus) | the accent at 10 %: #E8F4FD for the default blue |
 | A real opposition (increase vs decrease, our column) | `accent2`, once |
 
 - One accent. Use it boldly where it means something: a filled circle behind

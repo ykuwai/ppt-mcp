@@ -82,11 +82,11 @@ gradient; if it reports `low_contrast`, darken the lighter end.
 
 | Accent | Pair |
 |---|---|
-| blue #1585DC | teal #0E9AA7 |
-| navy #1F3A6B | blue #1585DC |
+| blue #1A8FE8 | teal #0E9AA7 |
+| navy #1F3A6B | blue #1A8FE8 |
 | green #2E7D32 | teal #00897B |
 | teal #00897B | blue #1565C0 |
-| purple #5B3FD0 | blue #1585DC |
+| purple #5B3FD0 | blue #1A8FE8 |
 | red #C8102E | orange #D9480F |
 
 ### Shape cover

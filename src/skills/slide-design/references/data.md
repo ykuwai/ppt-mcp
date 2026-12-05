@@ -59,7 +59,7 @@ One or two marks at most, in the accent or #A6A6A6:
   pale (#D9D9D9) when the change is the context, accent when it is the point;
 - a callout (white rectangle and a small white triangle) with the number and
   four or five words, pointing at the bar or point;
-- a pale band (#E8F3FC rectangle, `zorder` "back") behind the period the lead
+- a pale band (#E8F4FD rectangle, `zorder` "back") behind the period the lead
   talks about.
 
 ## Tables
