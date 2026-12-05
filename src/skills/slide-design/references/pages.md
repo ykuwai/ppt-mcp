@@ -114,9 +114,14 @@ With a picture from "Pictures" below.
 
 - `ppt_add_picture` at 0, 0, 960, 540, `zorder` "back", then
   `ppt_crop_picture` `crop_fit` "shape".
+- Brighten the photo first: `ppt_set_picture_format` `brightness` 0.7 to
+  0.75, `contrast` 0.4 to 0.5. A dark photo under a coloured layer turns the
+  accent murky; a bright one keeps it clear.
 - Over it a rectangle 0, 0, 960, 540, `fill_type` "gradient" from the accent
-  to its pair, "diagonal_up", `fill_transparency` 0.15 to 0.25, no line. The
-  photo shows through as texture; the page reads as the gradient.
+  to its pair, "diagonal_up", `fill_transparency` 0.3 to 0.4, no line. The
+  photo shows through as texture; the page reads as the gradient. Look at
+  the preview: the white title must still stand out; if it does not, lower
+  the transparency a step rather than darkening the photo.
 - The text of the gradient cover on top, in white.
 
 ## Pictures
@@ -134,6 +139,29 @@ than shapes alone, so use one whenever there is one to use:
    anyone who looks like a real, known person. Save them beside the deck
    and tell the user they were generated.
 3. Never download pictures from the web unasked.
+
+Abstract pictures suit the cover and the dividers when the subject has no
+natural photo, or as a second style beside photos: translucent geometric
+shapes (circles, rounded bars, soft overlapping planes) in the accent and its pair on
+white or a pale tint, soft light, much empty space, no text. Prompt in that
+spirit, e.g. "abstract composition of translucent overlapping circles and
+rounded shapes in bright blue (#1A8FE8) and teal (#0E9AA7) on a white
+background, soft gradients, clean, plenty of empty space on the left, no
+text, 16:9". Put the text in the empty part.
+
+**What a picture may show.** A picture belongs on the page whose content it
+shows. A person at work belongs on the problem, background or customer-voice
+pages; never on the structure pages (agenda, summary, schedule, closing),
+where it stands for nothing. When pictures run through the sections, each
+section gets its own. Before calling the deck done, list every picture and
+its pages: a picture of someone unrelated to the service, shown again and
+again, is wrong.
+
+**How big.** A mood picture is placed boldly: the full page, or a half page
+running off the top, right and bottom edges, or a large block cut by the page
+edge. Never a picture dropped at its own size into the middle of a box. Only
+member photos and product shots are cut out to a neat rectangle inside the
+page.
 
 With none of these, use the gradient or shape cover and leave the photo
 pages out.
@@ -179,9 +207,18 @@ Choose by the content:
 | Section | rectangle 180, top of its first row, 160, down to the bottom of its last row | `accent1`, no line; its name 18 bold white, centred |
 | Page | rectangle 352, row top, 428, 48 | the card colour, no line; its name 18 bold `dark1`, left, `margin_left` 24, middle, `char_spacing` 2 |
 
-**Timeline.** The sections on the left half, a picture on the right
-(`ppt_add_picture` 540, 96, 384, 404, `crop_fit` "shape"; give it the text
-block's top and bottom when the block is shorter).
+**Timeline.** The sections on the left half; on the right, what the talk
+will give the audience, never a stock picture (the agenda shows structure,
+and a person in it stands for nothing):
+
+- A panel 540, 96, 384, 404 (or the text block's top and bottom), the card
+  colour, no line. In it a heading 「本日お伝えすること」 18 bold `accent1` at
+  572, 128, 320, 28, then one short sentence per section, 16 `dark1`, at
+  572, 176, 320, with `space_after` 16; each starts with the section's number
+  in a 24 numbered circle at 572 (SKILL.md, numbered circles) when there is
+  room.
+- Or the service's logo or one screen of it, centred in the right half, when
+  the user gave them.
 
 | Element | Box | Style |
 |---|---|---|
@@ -218,8 +255,7 @@ agenda directly), duplicate the agenda (`ppt_duplicate_slide`) and grey out
 every section but the current one: their fills #D9D9D9, their text #8C8C8C.
 In the Timeline, grey the dots and the names the same way. The current
 section keeps the accent and `dark1`. The title stays the agenda's, so
-`ppt_check_layout` reports `duplicate_titles` on the copies: intended. The
-picture stays; the deck's other pictures should then be different ones.
+`ppt_check_layout` reports `duplicate_titles` on the copies: intended.
 
 **A coloured page.** Use the `section_header` layout. Page `accent1`
 (`ppt_set_slide_background`), or the cover's gradient and circles when the
@@ -267,6 +303,10 @@ The page asks for what the audience should do. Never only
 | Hairline | 156 → 804 at the row's bottom + 4 | 0.75 pt #D9D9D9 |
 
 - No lead sentence; the block of 648 is centred.
+- With a picture of the company (its office, its people at work, its
+  product): the rows on the left from x 36, label 36 / 140, value 196 / 420,
+  hairline 36 → 616; the picture 640, 0, 320, 540 running off the top, right
+  and bottom edges (640, 64, 320, 476 below a title band).
 - Labels are nouns (「会社名」「設立」「所在地」「事業内容」); values are facts.
 - No colon between label and value: the column does the separating.
 

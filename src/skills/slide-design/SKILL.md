@@ -102,6 +102,11 @@ work, so none of them may appear in yours, whatever the content.
 15. **Emoji, clip art, medals, podiums, 3D, glow, pure black text.**
 16. **Abstract words in threes** (「効率化・最適化・高度化」). Write the concrete
     scene and the number.
+17. **A question without 「？」.** A question to the audience ends with 「？」,
+    not with 「。」 or a bare noun (references/japanese.md).
+18. **A picture that stands for nothing.** A stock person on the agenda, the
+    same mood photo on page after page, a picture dropped at its own size
+    into a box. Pictures follow pages.md, "Pictures".
 
 ## 2. The page frame
 
@@ -158,7 +163,7 @@ mix them. An outward-facing deck reads livelier with one of them.
 
 | Frame | Shapes, on every content page | Title |
 |---|---|---|
-| Title band | rectangle 0, 0, 960, 64, `accent1`, no line, `zorder` "back"; no rule | white, 28 pt, at 36, 6, 760, 52, `vertical_anchor` "middle" |
+| Title band | rectangle 0, 0, 960, 64, `accent1`, no line, `zorder` "back"; no rule | white, 28 pt, at 36, 10, 760, 52, `vertical_anchor` "middle": 4 pt below the band's middle, because a title centred in it looks high |
 | Page border | rectangle 4, 4, 952, 532, no fill, line `accent1` 8 pt, `zorder` "back"; keeps the rule | as above, in `dark1` |
 | Left band | rectangle 0, 0, 12, 540, `accent1`, no line; keeps the rule | as above, in `dark1` |
 
@@ -348,9 +353,11 @@ border, a shadow, a bigger box or an extra colour.
   weight, a band or pill holding the label, or a table's header column.
 - Bullets are rare. A list is better as short bold headings each followed by
   a smaller line of text. When you do need bullets, PowerPoint's own bullet:
-  `ppt_set_bullet` `bullet_type` "unnumbered" with no `bullet_char` and no
-  `size`, `color` the accent's hex from `ppt_get_theme_colors` (it takes a
-  hex, not a theme name). Never "-", "–" or 「・」 as the bullet, and never
+  `ppt_set_bullet` `bullet_type` "unnumbered" with no `bullet_char`,
+  `font_name` "Arial", `size` 1.2, `color` the accent's hex from
+  `ppt_get_theme_colors` (it takes a hex, not a theme name). Without the
+  font the bullet takes the theme's heading font, and in Hiragino Sans or
+  Helvetica Neue its dot is too small to see. Never "-", "–" or 「・」 as the bullet, and never
   type a bullet character into the text.
 
 ## 8. Choosing a pattern
@@ -392,4 +399,6 @@ of text fits, and vary between pages only where the content differs.
    so the frame stays put. When a pattern repeats, duplicate the finished
    page instead and change its text.
 6. At the end: `ppt_check_layout` with no `slide_index`,
-   `ppt_check_typography`, and a preview of every page.
+   `ppt_check_typography`, and a preview of every page. List every picture
+   with the pages it is on, and ask of each whether it shows that page's
+   content.

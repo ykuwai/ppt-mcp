@@ -89,6 +89,21 @@ Two rows of four, tiles 204 × 154 at x = 36, 264, 492, 720 and top 168 and
 Six items: two rows of three with the 3-column split (tiles 280 × 154). Fewer
 than four: use a row of three.
 
+Six or eight equal tiles read as a list someone did not sort. Use the plain
+grid only when the items really weigh the same; otherwise give it an order:
+
+- **One leads.** The main item in a large tile 36, 168, 432, 332 (icon 64 at
+  its top left + 32, heading 24 bold, two lines of 16), the others in a 2 × 2
+  grid of 204 × 154 tiles at x 492 and 720, top 168 and 346. Five items; for
+  six or seven, put the rest in a line of text under the grid or drop them.
+- **Around the product.** A screen of the service (a picture the user gave,
+  or a generated mock without real brand names) at 312, 168, 336, 332,
+  `crop_fit` "shape"; three items down each side, 36 / 252 and 672 / 252,
+  each a 20 bold heading and one line of 16, tops 176, 288, 400, the left
+  ones right-aligned towards the screen.
+- **In groups.** Two or three groups with a heading each (「作る」「知らせる」
+  「守る」), the tiles of a group side by side under it.
+
 ## 5. Size circles
 
 For sizes whose difference is the point: market size (TAM, SAM, SOM), share.
