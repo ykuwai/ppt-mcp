@@ -28,6 +28,7 @@ from ppt_com.constants import (
     GRADIENT_STYLE_MAP,
     DASH_STYLE_NAMES,
     ppAutoSizeNone,
+    ppAutoSizeShapeToFitText,
 )
 
 logger = logging.getLogger(__name__)
@@ -291,6 +292,16 @@ class AddShapeInput(BaseModel):
     zorder: Literal["front", "back", "behind_text"] = Field(
         default="front", description=ZORDER_FIELD_DESCRIPTION
     )
+    rotation: Optional[float] = Field(
+        default=None,
+        ge=-360.0,
+        le=360.0,
+        description=(
+            "Rotation in degrees, clockwise, about the shape's centre. A "
+            "'triangle' points up, so 90 points it right and 180 down, which "
+            "draws an arrow between two shapes in one call."
+        ),
+    )
 
     @model_validator(mode="after")
     def check_corner_radius_exclusivity(self):
@@ -353,11 +364,27 @@ class AddTextboxInput(BaseModel):
     zorder: Literal["front", "back", "behind_text"] = Field(
         default="front", description=ZORDER_FIELD_DESCRIPTION
     )
+    auto_size: Optional[Literal["none", "shape_to_fit"]] = Field(
+        default=None,
+        description=(
+            "'none' keeps the height you give, so the box lines up with a card "
+            "or a row however much text it holds. 'shape_to_fit' makes the box "
+            "as tall as its text, PowerPoint's own behaviour for a text box. "
+            "Omitted: 'shape_to_fit', except with a vertical_anchor of 'middle' "
+            "or 'bottom', which keeps the height. To shrink the text instead, "
+            "use ppt_set_textframe."
+        ),
+    )
 
     @field_validator("font_color")
     @classmethod
     def validate_colours(cls, value):
         return check_color(value)
+
+    @field_validator("auto_size", mode="before")
+    @classmethod
+    def lower_case_auto_size(cls, value):
+        return value.lower().strip() if isinstance(value, str) else value
 
 
 class AddPictureInput(BaseModel):
@@ -677,7 +704,7 @@ def _add_shape_impl(
     fill_color, fill_type, fill_color2, fill_gradient_style, fill_transparency,
     line_visible, line_color, line_weight,
     corner_radius, corner_radius_pt,
-    zorder="front",
+    zorder="front", rotation=None,
 ):
     app = ppt._get_app_impl()
     pres = ppt._get_pres_impl()
@@ -699,6 +726,11 @@ def _add_shape_impl(
             line_visible, line_color, line_weight, corner_radius, corner_radius_pt,
             width, height,
         )
+        if rotation is not None:
+            shape.Rotation = rotation
+            warning = _rotation_warning(rotation, shape.Rotation)
+            if warning:
+                result.setdefault("warnings", []).append(warning)
         # Here rather than inside _apply_shape_attrs, which knows about a
         # shape and not about the slide it sits on. shape_index was read in
         # there, before the move, so it is corrected rather than left saying
@@ -708,6 +740,14 @@ def _add_shape_impl(
             result["shape_index"] = placed["z_position"]
         result.update(placed)
         return result
+
+
+def _rotation_warning(asked, got):
+    """A sentence when the rotation read back is not the one asked for."""
+    if got is None or abs(((got - asked) % 360 + 180) % 360 - 180) > 0.5:
+        return (f"rotation {asked} was asked for and the shape reads back "
+                f"{got}. Set it again with ppt_update_shape rotation.")
+    return None
 
 
 def _apply_shape_attrs(
@@ -804,7 +844,7 @@ def _apply_shape_attrs(
 def _add_textbox_impl(
     slide_index, left, top, width, height, text,
     font_name, font_size, bold, italic, font_color, align,
-    vertical_anchor, zorder="front",
+    vertical_anchor, zorder="front", auto_size=None,
 ):
     app = ppt._get_app_impl()
     goto_slide(app, slide_index)
@@ -857,11 +897,17 @@ def _add_textbox_impl(
                 f"Must be one of: {sorted(VERTICAL_ANCHOR_MAP)}"
             )
         textbox.TextFrame.VerticalAnchor = anchor_val
-        # A text box shrinks to its text, so off the top it keeps the height
-        # it was given; otherwise there is nothing to sit the text in.
-        if anchor_val != 1:
-            textbox.TextFrame.AutoSize = ppAutoSizeNone
-            textbox.Height = height
+
+    # A text box shrinks to its text, so with 'none', or off the top, it keeps
+    # the height it was given; otherwise there is nothing to sit the text in.
+    keep = auto_size == "none" or (
+        auto_size is None and vertical_anchor is not None
+        and vertical_anchor.lower() != "top")
+    if keep:
+        textbox.TextFrame.AutoSize = ppAutoSizeNone
+        textbox.Height = height
+    elif auto_size == "shape_to_fit":
+        textbox.TextFrame.AutoSize = ppAutoSizeShapeToFitText
 
     placed = place_in_zorder(slide, textbox, zorder)
     return {
@@ -1526,7 +1572,7 @@ def add_shape(params: AddShapeInput) -> str:
             params.fill_gradient_style, params.fill_transparency,
             params.line_visible, params.line_color, params.line_weight,
             params.corner_radius, params.corner_radius_pt,
-            params.zorder,
+            params.zorder, params.rotation,
         )
         warn = font_size_warning(params.font_size)
         if warn:
@@ -1556,7 +1602,7 @@ def add_textbox(params: AddTextboxInput) -> str:
             params.text,
             params.font_name, params.font_size, params.bold,
             params.italic, params.font_color, params.align,
-            params.vertical_anchor, params.zorder,
+            params.vertical_anchor, params.zorder, params.auto_size,
         )
         warn = font_size_warning(params.font_size)
         if warn:
@@ -1858,6 +1904,8 @@ def register_tools(mcp):
         italic, font_color, and align — avoids a separate ppt_format_text call.
         Use vertical_anchor ('top', 'middle', 'bottom') to control vertical text
         alignment — avoids a separate ppt_set_textframe call.
+        A text box grows and shrinks to its text; pass auto_size='none' to keep
+        the height you give, for a box that lines up with a card or a row.
         Example: text='Title', font_name='Segoe UI', font_size=32, bold=true,
         font_color='#FFFFFF', align='center', vertical_anchor='middle' creates a
         fully styled, vertically centered label in one step.

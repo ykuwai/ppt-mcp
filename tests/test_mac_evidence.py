@@ -396,6 +396,73 @@ class TestTextAtCreation:
             box = deck.slide_shapes[-1]
         assert box.text_frame.auto_size() is None
 
+    def test_a_text_box_told_to_keep_its_height_keeps_it_at_the_top(self):
+        """A box lined up with a card was 19 pt tall instead of 28: a text box
+        fits its text unless told not to."""
+        from appscript import k
+
+        from ppt_mac.shapes import _add_textbox_impl
+
+        with _fake_deck([]) as deck:
+            deck.make_is_a_text_box = True
+            _add_textbox_impl(
+                1, 10, 10, 300, 28, "Hello",
+                None, None, None, None, None, None, None, "front", "none",
+            )
+            box = deck.slide_shapes[-1]
+        assert box.text_frame.auto_size() == k.ppAutoSizeNone
+        assert box.height() == 28
+
+    def test_shape_to_fit_is_kept_even_off_the_top(self):
+        from appscript import k
+
+        from ppt_mac.shapes import _add_textbox_impl
+
+        with _fake_deck([]) as deck:
+            deck.make_is_a_text_box = True
+            _add_textbox_impl(
+                1, 10, 10, 300, 120, "Hello",
+                None, None, None, None, None, None, "middle", "front", "shape_to_fit",
+            )
+            box = deck.slide_shapes[-1]
+        assert box.text_frame.auto_size() == k.ppAutoSizeShapeToFitText
+
+    def test_a_shape_is_rotated_as_it_is_made_and_read_back(self, monkeypatch):
+        import ppt_mac.shapes as shapes
+
+        rotations = {}
+
+        def fake_raw(shape, code):
+            assert code == shapes._ROTATION
+            return rotations.setdefault(id(shape), _Prop(0.0))
+
+        monkeypatch.setattr(shapes, "raw", fake_raw)
+        with _fake_deck([]) as deck:
+            result = shapes._add_shape_impl(
+                1, 7, 10, 10, 28, 20, None,
+                None, None, None, None, None, None,
+                None, None, None, None, None,
+                None, None, None, None, None, "front", 90,
+            )
+            arrow = deck.slide_shapes[-1]
+        assert rotations[id(arrow)]() == 90
+        assert "warnings" not in result
+
+    def test_a_rotation_that_does_not_take_is_reported(self, monkeypatch):
+        import ppt_mac.shapes as shapes
+
+        stuck = _Prop(0.0)
+        stuck.clamp_to = 0.0
+        monkeypatch.setattr(shapes, "raw", lambda shape, code: stuck)
+        with _fake_deck([]):
+            result = shapes._add_shape_impl(
+                1, 7, 10, 10, 28, 20, None,
+                None, None, None, None, None, None,
+                None, None, None, None, None,
+                None, None, None, None, None, "front", 90,
+            )
+        assert any("rotation 90" in w for w in result["warnings"])
+
     def test_text_that_lands_is_not_complained_about(self):
         from ppt_mac.shapes import _add_shape_impl
 

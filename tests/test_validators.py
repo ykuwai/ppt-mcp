@@ -3790,3 +3790,25 @@ def test_a_callout_names_its_first_handle_x():
     for callout in (105, 106, 107, 108):
         assert ADJUSTMENT_LABELS[callout][1] == "pointer_x"
         assert ADJUSTMENT_LABELS[callout][2] == "pointer_y"
+
+
+def test_a_text_box_takes_only_the_auto_sizes_it_can_keep():
+    from pydantic import ValidationError
+
+    from ppt_com.shapes import AddTextboxInput
+
+    base = dict(slide_index=1, left=0, top=0, width=100, height=28)
+    assert AddTextboxInput(**base, auto_size="None").auto_size == "none"
+    with pytest.raises(ValidationError):
+        AddTextboxInput(**base, auto_size="shrink_to_fit")
+
+
+def test_a_shape_rotation_is_checked_before_the_shape_exists():
+    from pydantic import ValidationError
+
+    from ppt_com.shapes import AddShapeInput
+
+    base = dict(slide_index=1, shape_type="triangle", left=0, top=0, width=28, height=20)
+    assert AddShapeInput(**base, rotation=90).rotation == 90
+    with pytest.raises(ValidationError):
+        AddShapeInput(**base, rotation=400)

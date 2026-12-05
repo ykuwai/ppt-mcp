@@ -54,7 +54,7 @@ from backend.mac_enums import (
 )
 from ppt_com.constants import (
     DASH_STYLE_MAP, DASH_STYLE_NAMES, GRADIENT_STYLE_MAP, SHAPE_TYPE_NAMES,
-    msoBringForward, msoGroup, msoSendToBack, ppAutoSizeNone,
+    msoBringForward, msoGroup, msoSendToBack, ppAutoSizeNone, ppAutoSizeShapeToFitText,
 )
 from utils.color import rgb_list_to_hex
 from utils.navigation import goto_slide
@@ -537,7 +537,7 @@ def _add_shape_impl(
     fill_color, fill_type, fill_color2, fill_gradient_style, fill_transparency,
     line_visible, line_color, line_weight,
     corner_radius, corner_radius_pt,
-    zorder="front",
+    zorder="front", rotation=None,
 ):
     # Both names are checked here rather than where they are used, so a
     # misspelling costs nothing. Checked later, it left a styled shape on the
@@ -575,6 +575,16 @@ def _add_shape_impl(
             line_visible, line_color, line_weight, corner_radius, corner_radius_pt,
             width, height,
         )
+        # Before the move: place_in_zorder leaves this reference on whatever
+        # shape inherits its index.
+        if rotation is not None:
+            from ppt_com.shapes import _rotation_warning
+
+            raw(shape, _ROTATION).set(rotation)
+            got = raw(shape, _ROTATION).get()
+            warning = _rotation_warning(rotation, None if is_missing(got) else got)
+            if warning:
+                result.setdefault("warnings", []).append(warning)
         # Here rather than inside _apply_shape_attrs, which knows about a
         # shape and not about the slide it sits on.
         placed = place_in_zorder(slide, shape, zorder)
@@ -722,7 +732,7 @@ def _apply_line_visibility(line, visible: bool):
 def _add_textbox_impl(
     slide_index, left, top, width, height, text,
     font_name, font_size, bold, italic, font_color, align,
-    vertical_anchor, zorder="front",
+    vertical_anchor, zorder="front", auto_size=None,
 ):
     # Before the first Apple Event, so a misspelled name costs neither a stray
     # text box on the slide nor a jump to a slide the caller was not looking at.
@@ -772,10 +782,17 @@ def _add_textbox_impl(
     # Inline vertical anchor, which saves a follow-up ppt_set_textframe call.
     # A text box shrinks to its text as soon as the text is written, so a 120 pt
     # box asked to sit its text in the middle came back 27 pt tall with nothing
-    # to centre in. Off the top, the box keeps the height it was given.
-    if vertical_anchor is not None and vertical_anchor.lower() != "top":
+    # to centre in. Off the top, or with auto_size 'none', the box keeps the
+    # height it was given.
+    keep = auto_size == "none" or (
+        auto_size is None and vertical_anchor is not None
+        and vertical_anchor.lower() != "top")
+    if keep:
         textbox.text_frame.auto_size.set(to_keyword(PpAutoSize, ppAutoSizeNone, "auto size"))
         textbox.height.set(height)
+    elif auto_size == "shape_to_fit":
+        textbox.text_frame.auto_size.set(
+            to_keyword(PpAutoSize, ppAutoSizeShapeToFitText, "auto size"))
     if vertical_anchor is not None:
         textbox.text_frame.vertical_anchor.set(
             to_keyword(
