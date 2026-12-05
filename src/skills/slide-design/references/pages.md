@@ -1,8 +1,8 @@
 # Structural pages
 
-The cover, the agenda, section dividers, the closing page and the company
-pages. They use the same colours and fonts as the content pages; the cover,
-dividers and photo pages may leave out the title rule.
+The cover, the agenda, section dividers, statement pages, the closing page
+and the company pages. They use the same colours and fonts as the content
+pages; the cover, dividers and photo pages may leave out the title rule.
 
 Coordinates are `left, top, width, height` in points on 960 × 540. A
 "white" panel or tag means the deck's card colour: white on the grey tone,
@@ -11,6 +11,19 @@ existing deck, its own cover, agenda and divider pages win; copy one
 (`ppt_duplicate_slide`) rather than building these.
 
 ## Cover
+
+Pick the cover by how the deck will be used; do not ask.
+
+| Deck | Cover |
+|---|---|
+| Proposal, service or product introduction, seminar, event, hiring | the gradient cover or the shape cover; the photo cover when the user gave a photo |
+| Internal report, decision meeting, minutes | the plain cover, or the gradient cover |
+
+Use the cover's treatment again on the section dividers and the closing
+page's background if it is a coloured one, so the deck has one look. The
+rules for the shapes on these pages are under "Decoration" below.
+
+### Plain cover
 
 Use the `title` layout and move its placeholders. The cover carries five
 things at most: the title, who it is for, who it is from, the date, and
@@ -29,6 +42,94 @@ things at most: the title, who it is for, who it is from, the date, and
 - The page in the deck's tone (#F7F7F7 or white). No rule, no slide number.
 - With no photo and no brand colour block, leave the right side empty rather
   than filling it with shapes.
+
+### Gradient cover
+
+The whole page in a two-colour gradient, white text centred.
+
+| Element | Box | Style |
+|---|---|---|
+| Page | the slide background | `ppt_set_slide_background` `fill_type` "gradient", `gradient_color1` the accent's hex, `gradient_color2` its pair (table below), `gradient_style` "diagonal_up" |
+| Circles | two or three "oval"s, 240 to 480 across, each run off a different edge or corner, at least 24 pt clear of the text | white, `fill_transparency` 0.85 to 0.92, no line |
+| Label | text box 120, 184, 720, 28 | 18 bold white, centred, `char_spacing` 4 (「コスト削減プロジェクト」, the series or the department) |
+| Title | title placeholder at 120, 224, 720, 80 | 48 bold white, centred, `char_spacing` 3, one line |
+| Recipient and date | subtitle placeholder at 120, 320, 720, 32 | 16 bold white, centred, `char_spacing` 3 (「株式会社〇〇 御中 ｜ 2026年12月」) |
+| Sender | text box 696, 24, 240, 24 | 14 bold white, right |
+
+For an event or a talk, the same page with the text on the left: label,
+title and subtitle at left 66, width 600, left-aligned, and the date and
+place in a white pill under the subtitle (a "rounded_rectangle" with
+`corner_radius` 1, 320 × 36, 16 bold in the accent, centred), the speaker's
+role 14 bold and name 20 bold, white, at 66, 440. The right half then keeps
+the circles, or a picture the user gave.
+
+`gradient_style` sets where the colours go, the same on a shape
+(`fill_gradient_style`) and on the background:
+
+| Style | `color1` | `color2` |
+|---|---|---|
+| "vertical" | left | right |
+| "horizontal" | top | bottom |
+| "diagonal_up" | top left | bottom right |
+| "diagonal_down" | top right | bottom left |
+
+The pair is a neighbouring hue as dark as the accent, so that white bold
+text keeps 3:1 at both ends. `ppt_check_layout` measures text on a
+gradient; if it reports `low_contrast`, darken the lighter end.
+
+| Accent | Pair |
+|---|---|
+| blue #1585DC | teal #0E9AA7 |
+| navy #1F3A6B | blue #1585DC |
+| green #2E7D32 | teal #00897B |
+| teal #00897B | blue #1565C0 |
+| purple #5B3FD0 | blue #1585DC |
+| red #C8102E | orange #D9480F |
+
+### Shape cover
+
+The page in the deck's tone, with pills and dots run in from two opposite
+corners, and the text on the left.
+
+| Element | Box | Style |
+|---|---|---|
+| Pills, top left | "rounded_rectangle", `corner_radius` 1, `rotation` 35: -90, -12, 300, 64; 40, -60, 240, 48; -130, 70, 220, 48 | the first `fill_type` "gradient" from the accent to its pair, `fill_gradient_style` "vertical" (it runs along the pill); the second the accent at `fill_transparency` 0.6; the third the pair to the accent; no line |
+| Pills, bottom right | the same at 740, 470, 320, 64 and 860, 390, 220, 48 | the gradient, and the pair at 0.6 |
+| Dots | "oval"s 28 × 28 at 200, 96 and 716, 440; 16 × 16 at 250, 44 | the accent or the pair, solid |
+| Tag | "rounded_rectangle", `corner_radius` 1, at 66, 196, 320, 40 | the card colour (white), no line; 16 bold `dark1`, centred, `char_spacing` 2 |
+| Title | title placeholder at 66, 256, 560, 68 | 40 bold `dark1`, left, `char_spacing` 2 |
+| Recipient and date | subtitle placeholder at 66, 332, 560, 32 | 20 bold `dark2`, left, `char_spacing` 2 |
+| Sender | text box 696, 24, 240, 24 | 14 bold `dark2`, right |
+
+The pills keep their angle and their order; move the whole cluster rather
+than single pills, and keep it 24 pt clear of the tag and the title.
+
+### Photo cover
+
+Only with a photo the user gave or named; never fetch one unasked.
+
+- `ppt_add_picture` at 0, 0, 960, 540, `zorder` "back", then
+  `ppt_crop_picture` `crop_fit` "shape".
+- Over it a rectangle 0, 0, 960, 540, `fill_type` "gradient" from the accent
+  to its pair, "diagonal_up", `fill_transparency` 0.15 to 0.25, no line. The
+  photo shows through as texture; the page reads as the gradient.
+- The text of the gradient cover on top, in white.
+
+## Decoration
+
+The shapes that make the cover, dividers and statement pages look designed.
+Never on content pages.
+
+- Colours: the accent, its pair, white, and transparency. Nothing else.
+- Shapes: circles and pills only, run off the page edge, in one or two
+  corners. Never in the middle, never behind the title.
+- At least 24 pt between a decoration and any text.
+- A decoration run off the edge is reported as `off_slide`. That finding is
+  intended: leave the shape where it is. Every other finding is acted on.
+- Fill the title before adding a layer with `zorder` "behind_text": it goes
+  behind the shapes that have text at that moment, and an empty title
+  placeholder has none. If a layer ends up over the title, bring the title
+  forward (`ppt_set_shape_zorder` `command` "bring_to_front").
 
 ## Agenda
 
@@ -55,10 +156,26 @@ out every item but the current one: their numbers #D9D9D9, their text
 「目次」.
 
 **A coloured page.** Use the `section_header` layout. Page `accent1`
-(`ppt_set_slide_background`). The section number in white, 64 bold, at
+(`ppt_set_slide_background`), or the cover's gradient and circles when the
+cover is the gradient one. The section number in white, 64 bold, at
 96, 176, 200, 80; the section name in the title placeholder at 96, 264, 768,
 56, 32 bold white; one line on what the section shows at 96, 332, 768, 32,
 18 white. No rule.
+
+**A photo with the sections.** When the user gave photos. `title_only`
+layout:
+
+| Element | Box | Style |
+|---|---|---|
+| Photo | 0, 0, 960, 540 | `ppt_crop_picture` `crop_fit` "shape", `zorder` "back" |
+| Dark layer | 0, 0, 960, 540 | black, `fill_transparency` 0.5, no line, `zorder` "behind_text" |
+| Band | 744, 0, 216, 540 | `accent1`, no line, `zorder` "behind_text" |
+| Section | text box 36, 28, 400, 28 | 18 bold white (「02 ｜ 打ち手」) |
+| Statement | title placeholder at 66, 180, 828, 140 | 40 bold white, left, `char_spacing` 2, `line_spacing_pt` 60, two lines |
+| Sections | rectangles 180 × 32 at y 468, x 36, 272, 508, 744 | white line 1.5 pt, no fill, 14 bold white, centred; the current one filled white with its text in `accent1` |
+| Joins | `ppt_add_line` between the rectangles at y 484 | white, 1.5 pt (`ppt_set_line`) |
+
+Up to five sections; with five, the rectangles are 152 wide at a pitch of 184.
 
 ## Closing page
 
@@ -134,7 +251,12 @@ For a plan over weeks or months, where the overlap of the work matters.
 
 The lead sentence says when it ends and what decides the date.
 
-## Photo page
+## Statement pages
+
+A page that says one thing, between sections or before the conclusion. Only
+with a photo the user gave; without one, use a section divider.
+
+### Photo page
 
 For a chapter's opening statement or a mission.
 
@@ -145,6 +267,24 @@ For a chapter's opening statement or a mission.
 - The statement: text box 72, 168, 816, 120, 32 bold white, left, two lines.
 - A supporting paragraph: 72, 300, 816, 120, 18 white, left, line spacing 1.5.
 - Text never sits on the photo without the dark layer.
+
+For a mission or a promise, the text centred instead: the statement at
+66, 140, 828, 64, 36 bold white, centred, `char_spacing` 4; the paragraph at
+66, 232, 828, 240, 18 white, centred, `line_spacing_pt` 40; the section name
+18 bold white at 36, 28.
+
+### Question page
+
+A question the audience should answer for themselves, before the deck
+answers it.
+
+- The photo on the left half: `ppt_add_picture` at 0, 0, 480, 540, then
+  `ppt_crop_picture` `crop_fit` "shape" and `ppt_set_picture_format`
+  `color_type` "grayscale".
+- A rectangle 480, 0, 480, 540 in `dark1` (#404040), no line.
+- The question: text box 528, 150, 384, 240, `auto_size` "none", 32 bold
+  white, `char_spacing` 3, `line_spacing_pt` 52, `space_after` 24; one or two
+  questions of two lines each, broken by hand.
 
 ## Member introduction
 

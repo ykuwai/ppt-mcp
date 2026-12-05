@@ -47,6 +47,15 @@ Never mix the two in one deck. In this skill and its references, "white"
 for a card, tile, panel, row or callout means the card colour of this table,
 and "the page" means the page colour. White text stays white.
 
+Choose the cover the same way, without asking. A deck for people outside
+(a proposal, a service introduction, a seminar, hiring) gets a cover with
+a gradient or with pills and dots run in from the corners, and its section
+dividers follow it; an internal report gets the plain cover or the
+gradient one. That treatment, and photos with a dark layer, stay on the
+cover, dividers, statement pages and closing page. Content pages stay as
+this skill sets them. The covers are in
+[pages](references/pages.md), "Cover" and "Decoration".
+
 ## 1. Never do these
 
 Each of these marks a slide as AI-made. None of them appears in professional
