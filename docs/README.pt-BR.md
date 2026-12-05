@@ -308,13 +308,12 @@ Numa apresentação feita a partir de um modelo, o modelo entra na verificação
 
 ### 📚 Skills: guias que vêm com o servidor
 
-O servidor traz três [Agent Skills](https://agentskills.io) que ensinam um modelo a usá-lo bem e a fazer slides que valham a pena ver:
+O servidor traz duas [Agent Skills](https://agentskills.io) que ensinam um modelo a usá-lo bem e a fazer slides que valham a pena ver:
 
 | Skill | O que ensina |
 |---|---|
-| `ppt-mcp-workflow` | Conduzir o servidor: modo catálogo, escolher a apresentação-alvo, montar um slide por vez, espaços reservados, trocar o layout sem refazer o slide, agir sobre `layout_issues`, prévias, salvar e o que o macOS recusa. Com um livro de receitas de sequências de chamadas e uma tabela de solução de problemas |
-| `slide-design` | Uma mensagem por slide, uma grade sobre a tela 16:9, uma escala tipográfica para projeção (japonês e alfabeto latino), um sistema de cores contido, gráficos, tabelas, ícones e fotos, com doze padrões de layout em coordenadas e um checklist de revisão |
-| `deck-storytelling` | Transformar um briefing em um roteiro antes de montar: a resposta primeiro, um esboço só com os títulos, a quantidade de slides, as notas do apresentador |
+| `slide-design` | Uma estrutura de página (um título curto, a mensagem numa frase de abertura, uma área de objetos que a comprova), uma única cor de destaque sobre um fundo cinza-claro, cartões planos, diagramas com rótulos curtos, a redação e a pontuação em japonês, e os hábitos que fazem um slide parecer feito por IA. Com catorze padrões de conteúdo, as páginas estruturais, e gráficos e tabelas, tudo em coordenadas |
+| `deck-storytelling` | Planejar a apresentação antes de montá-la: o briefing, a ordem das páginas para uma apresentação de vendas, uma proposta, um relatório, um seminário, uma apresentação institucional ou um white paper, uma mensagem por página, um esboço para aprovar, as notas do apresentador |
 
 Elas chegam a cada cliente pelo caminho que ele souber ler:
 - **Como skills do próprio cliente.** Um cliente com suporte à extensão MCP Skills (`io.modelcontextprotocol/skills`, na revisão 2026-07-28 do protocolo) as lista como `powerpoint:slide-design` e assim por diante, e carrega uma quando a tarefa pede. O Claude Code 2.1.331 ou posterior faz isso, no terminal, nas IDEs e na aba Code do app desktop. Para isso o servidor precisa do mcp 2.x, que o `uvx ppt-mcp` instala; no mcp 1.x, os dois caminhos abaixo continuam funcionando.

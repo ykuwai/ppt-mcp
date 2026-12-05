@@ -25,7 +25,7 @@ SHIPPED = skills.skills()
 
 
 def test_the_skills_are_shipped():
-    assert {s.name for s in SHIPPED} >= {"ppt-mcp-workflow", "slide-design", "deck-storytelling"}
+    assert {s.name for s in SHIPPED} >= {"slide-design", "deck-storytelling"}
     # Every folder with a SKILL.md loaded; none was dropped for a bad file.
     folders = {p.name for p in skills.SKILLS_DIR.iterdir() if (p / "SKILL.md").is_file()}
     assert folders == {s.name for s in SHIPPED}

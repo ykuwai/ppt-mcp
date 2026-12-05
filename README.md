@@ -307,13 +307,12 @@ On a deck made from a template, the template is part of the check. The graphics 
 
 ### 📚 Skills: guides that come with the server
 
-The server ships three [Agent Skills](https://agentskills.io) that teach a model to use it well and to make slides worth looking at:
+The server ships two [Agent Skills](https://agentskills.io) that teach a model to use it well and to make slides worth looking at:
 
 | Skill | What it teaches |
 |---|---|
-| `ppt-mcp-workflow` | Driving the server: catalog mode, targeting a deck, building a slide at a time, placeholders, changing a layout in place, acting on `layout_issues`, previews, saving, and what macOS refuses. With a cookbook of call sequences and a troubleshooting table |
-| `slide-design` | One message per slide, a grid on the 16:9 canvas, a type scale for projection (Japanese and Latin), a restrained colour system, charts, tables, icons and photos, with twelve layout patterns in coordinates and a review checklist |
-| `deck-storytelling` | Turning a brief into a storyline before building: the answer first, a headline-only outline, slide counts, speaker notes |
+| `slide-design` | A page frame (a short title, the message in a lead sentence, an object area that proves it), one accent colour on a pale grey page, flat cards, diagrams with short labels, Japanese wording and punctuation, and the habits that make slides look AI-made. With fourteen content patterns, the structural pages, and charts and tables, all in coordinates |
+| `deck-storytelling` | Planning a deck before building it: the brief, the order of pages for a sales deck, proposal, report, seminar, company introduction or white paper, one message per page, an outline to agree on, speaker notes |
 
 They reach a client in whichever way it reads them:
 - **As skills of the client's own.** A client that supports the MCP Skills extension (`io.modelcontextprotocol/skills`, on protocol revision 2026-07-28) lists them as `powerpoint:slide-design` and so on, and loads one when a task calls for it. Claude Code 2.1.331 or later does, in the terminal, the IDEs and the desktop app's Code tab. The server needs mcp 2.x for this, which `uvx ppt-mcp` installs; on mcp 1.x the two ways below still work.

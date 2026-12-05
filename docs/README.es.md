@@ -309,13 +309,12 @@ En una presentación creada a partir de una plantilla, la plantilla forma parte 
 
 ### 📚 Skills: guías que vienen con el servidor
 
-El servidor incluye tres [Agent Skills](https://agentskills.io) que enseñan a un modelo a usarlo bien y a hacer diapositivas que valga la pena mirar:
+El servidor incluye dos [Agent Skills](https://agentskills.io) que enseñan a un modelo a usarlo bien y a hacer diapositivas que valga la pena mirar:
 
 | Skill | Qué enseña |
 |---|---|
-| `ppt-mcp-workflow` | Manejar el servidor: el modo catálogo, apuntar a una presentación, construir una diapositiva a la vez, los marcadores de posición, cambiar un diseño sin rehacer la diapositiva, actuar según `layout_issues`, las vistas previas, guardar y lo que macOS rechaza. Con un recetario de secuencias de llamadas y una tabla de solución de problemas |
-| `slide-design` | Un mensaje por diapositiva, una cuadrícula sobre el lienzo 16:9, una escala tipográfica para proyección (japonés y alfabeto latino), un sistema de color sobrio, gráficos, tablas, iconos y fotos, con doce patrones de diseño en coordenadas y una lista de comprobación para la revisión |
-| `deck-storytelling` | Convertir un encargo en un hilo narrativo antes de construir: la respuesta primero, un esquema solo con los titulares, el número de diapositivas, las notas del orador |
+| `slide-design` | Una estructura de página (un título corto, el mensaje en una frase de entrada, una zona de objetos que lo demuestra), un solo color de acento sobre un fondo gris claro, tarjetas planas, diagramas con etiquetas cortas, la redacción y la puntuación en japonés, y los hábitos que hacen que una diapositiva parezca hecha por una IA. Con catorce patrones de contenido, las páginas de estructura, y gráficos y tablas, todo en coordenadas |
+| `deck-storytelling` | Planificar la presentación antes de construirla: el encargo, el orden de las páginas para una presentación de ventas, una propuesta, un informe, un seminario, una presentación de empresa o un libro blanco, un mensaje por página, un esquema para acordar, las notas del orador |
 
 Llegan a cada cliente por la vía que este sepa leer:
 - **Como skills propias del cliente.** Un cliente compatible con la extensión MCP Skills (`io.modelcontextprotocol/skills`, en la revisión 2026-07-28 del protocolo) las lista como `powerpoint:slide-design`, etc., y carga una cuando una tarea la requiere. Claude Code 2.1.331 o posterior lo hace, en la terminal, los IDE y la pestaña Code de la app de escritorio. Para esto el servidor necesita mcp 2.x, que `uvx ppt-mcp` instala; con mcp 1.x siguen funcionando las dos vías de abajo.

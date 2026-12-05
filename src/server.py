@@ -485,24 +485,21 @@ On Windows, a presentation opened from a server (SharePoint, OneDrive) can be ed
 - `ppt_set_slide_layout`: Switches existing slides to another layout in place (PowerPoint's Layout button), keeping their content.
 - `ppt_set_slide_background` and `ppt_set_slide_transition`: Accept `slide_indices` to change several slides in one call.
 
-## Design thinking
+## Design
 
-Before placing any shapes, take a moment to plan:
-- **Slide structure**: decide the narrative arc and number of slides upfront
-- **Color system**: use the deck's accent colors instead of hardcoding RGB values: pass the name, such as `"accent1"`, where a fill, line, text or icon color is taken, and the shape follows the theme if it changes. Pick one accent and use it consistently for icons, headings, and highlights.
-- **Icons**: whenever content has distinct points, steps, or features, add an icon for each — use `ppt_search_icons` + `ppt_add_svg_icon`
-- **One message per slide**: decide what this slide communicates, then place only what supports that message
+How slides should look is in the `slide-design` skill and how to plan a deck in `deck-storytelling` (see below): read them before building a deck. In short:
 
-Standard 16:9 slide = 960 × 540 pt. Default to light backgrounds unless the user specifies otherwise. Always ensure sufficient contrast between text and background.
+- One message per slide. The title is a short topic; the message is a sentence under it; the rest of the slide is the evidence.
+- Colours by theme name (`"accent1"`, `"dark1"`) where a tool takes them, so shapes follow the theme. One accent colour, greys for the rest.
+- Flat shapes: no shadows, gradients or borders on cards. Lines run the full width or join two things.
+- An icon only where it says more than a word would; most slides need none. Never emoji.
+- Font sizes: titles 24–32 pt, the message sentence 20 pt, body text 16 pt or more, notes 12–14 pt, sources 10 pt.
 
-**Consistency across slides:** use the same heading size, card style, and spacing throughout. `ppt_set_default_shape_style` and `ppt_batch_apply_formatting` are your tools for this. For rounded rectangles, use `corner_radius_pt` (e.g. `10`) to keep the same corner radius across shapes.
+Standard 16:9 slide = 960 × 540 pt. Always ensure sufficient contrast between text and background.
 
-**Font sizes** — you should use these. They are what makes a slide readable when projected:
-- Slide title: 40–48 pt
-- Section heading / subheading: 24–32 pt
-- Body text: 20–28 pt
-- Caption / annotation: 16–20 pt
-- **Never go below 16 pt.** Smaller text is unreadable when projected.
+**Placeholders.** Titles go in the title placeholder, so `ppt_get_all_text`, the outline and the title checks see them. On a "Title and Content" layout the body is an Object placeholder: `placeholder_type: "body"` does not find it; use `"object"` or the `placeholder_index` from `ppt_list_placeholders`.
+
+**Steps.** In `ppt_run_steps`, a failing step stops the run, and the steps before it have already landed: run again only the failed step and those after it, or shapes are added twice. A `$prev.key` reference must be the whole string value.
 """ + _skills.instructions_note()
     + _MACOS_NOTE,
 )

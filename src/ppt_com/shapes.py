@@ -142,11 +142,14 @@ ADJUSTMENT_LABELS: dict[int, dict[int, str]] = {
     94: {1: "inner_radius"},                            # star_16point
     95: {1: "inner_radius"},                            # star_24point
     96: {1: "inner_radius"},                            # star_32point
-    # Callouts (pointer_y/pointer_x position relative to shape; can exceed 0–1)
-    105: {1: "pointer_y", 2: "pointer_x"},                              # rectangular_callout
-    106: {1: "pointer_y", 2: "pointer_x", 3: "corner_radius"},         # rounded_rectangular_callout
-    107: {1: "pointer_y", 2: "pointer_x"},                              # oval_callout
-    108: {1: "pointer_y", 2: "pointer_x"},                              # cloud_callout
+    # Callouts: the pointer's tip, as an offset from the shape's centre in
+    # fractions of its width (1) and height (2); it can exceed ±0.5 to point
+    # outside the shape. 1 is x: on PowerPoint for Mac 16.114, -0.2083 put the
+    # tip left of centre, 0.625 below the bottom edge.
+    105: {1: "pointer_x", 2: "pointer_y"},                              # rectangular_callout
+    106: {1: "pointer_x", 2: "pointer_y", 3: "corner_radius"},         # rounded_rectangular_callout
+    107: {1: "pointer_x", 2: "pointer_y"},                              # oval_callout
+    108: {1: "pointer_x", 2: "pointer_y"},                              # cloud_callout
     # Structural shapes
     158: {1: "border_thickness"},                                        # frame
     159: {1: "arm_thickness_x", 2: "base_thickness_y"},                  # half_frame
@@ -460,7 +463,7 @@ class UpdateShapeInput(BaseModel):
             "Use ppt_get_shape_info to discover current values, count, and "
             "semantic labels for each handle. "
             "Examples: triangle apex {1: 0.25}, arrow head {1: 0.4, 2: 0.6}, "
-            "cross thickness {1: 0.3}, star depth {1: 0.4}, callout pointer {1: 0.1, 2: 0.8}."
+            "cross thickness {1: 0.3}, star depth {1: 0.4}, callout pointer below and right of centre {1: 0.1, 2: 0.8} (1 is x, 2 is y, from the centre in fractions of the width and height)."
         ),
     )
 

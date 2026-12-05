@@ -950,13 +950,16 @@ class TestFontSizeWarning:
     def test_large_size_returns_none(self):
         assert font_size_warning(20) is None
 
-    def test_boundary_16_returns_none(self):
-        assert font_size_warning(16) is None
+    def test_notes_at_12_to_14_are_not_warned_about(self):
+        # A note beside a diagram is set at 12 to 14 pt in professional work;
+        # warning at 16 pushed every label to body size.
+        assert font_size_warning(12) is None
+        assert font_size_warning(14) is None
 
-    def test_just_below_16_returns_warning(self):
-        result = font_size_warning(15.9)
+    def test_just_below_12_returns_warning(self):
+        result = font_size_warning(11.9)
         assert result is not None
-        assert "15.9pt" in result
+        assert "11.9pt" in result
         # Worded as an instruction. A caller that reads this as a preference
         # answers it by saying the size was deliberate, which is the whole
         # reason the soft wording was dropped.
@@ -3772,3 +3775,18 @@ class TestColoursCheckedBeforeAShapeIsMade:
             anyio.run(server.mcp.call_tool, "ppt_add_shape",
                       {"params": {**self.BOX, "line_color": "none"}})
         execute.assert_not_called()
+
+
+# ============================================================================
+# shapes.py — ADJUSTMENT_LABELS
+# ============================================================================
+def test_a_callout_names_its_first_handle_x():
+    # Read back on PowerPoint for Mac 16.114: a rectangular callout made with
+    # its tip left of centre and below the shape answered {1: -0.2083,
+    # 2: 0.625}, so the first handle moves the tip across and the second down.
+    # The labels said the opposite, and a pointer aimed up went sideways.
+    from ppt_com.shapes import ADJUSTMENT_LABELS
+
+    for callout in (105, 106, 107, 108):
+        assert ADJUSTMENT_LABELS[callout][1] == "pointer_x"
+        assert ADJUSTMENT_LABELS[callout][2] == "pointer_y"
