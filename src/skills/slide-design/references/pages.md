@@ -34,7 +34,8 @@ things at most: the title, who it is for, who it is from, the date, and
 | Recipient | 36, 32, 600, 28 | text box, margins 0, 16 bold `dark1` (「株式会社〇〇 御中」) |
 | Title | title placeholder at 36, 196, 560, 104 | 36 bold `dark1`, left, `vertical_anchor` "bottom", margins 0, two lines at most, broken by hand |
 | Subtitle | subtitle placeholder at 36, 312, 560, 32 | 18 `dark2`, left |
-| Sender and date | 36, 476, 560, 28 | text box, margins 0, 14 `dark2` (「株式会社△△ ｜ 2026年12月」) |
+| Sender | 36, 452, 560, 24 | text box, margins 0, 14 `dark2` (「株式会社△△」) |
+| Date | 36, 480, 560, 24 | text box, margins 0, 14 `dark2` (「2026年12月」) |
 | Picture or colour | 624, 0, 336, 540 | a photo cropped to the box (`ppt_crop_picture` `crop_fit` "shape"), or a rectangle in `accent1`; it runs off the top, right and bottom edges |
 
 - The title says what the document is: 「物流拠点集約のご提案」, 「2026年度
@@ -53,13 +54,15 @@ The whole page in a two-colour gradient, white text centred.
 | Circles | two or three "oval"s, 240 to 480 across, each run off a different edge or corner, at least 24 pt clear of the text | white, `fill_transparency` 0.85 to 0.92, no line |
 | Label | text box 120, 184, 720, 28 | 18 bold white, centred, `char_spacing` 4 (「コスト削減プロジェクト」, the series or the department) |
 | Title | title placeholder at 120, 224, 720, 80 | 48 bold white, centred, `char_spacing` 3, one line |
-| Recipient and date | subtitle placeholder at 120, 320, 720, 32 | 16 bold white, centred, `char_spacing` 3 (「株式会社〇〇 御中 ｜ 2026年12月」) |
+| Recipient | subtitle placeholder at 120, 320, 720, 32 | 16 bold white, centred, `char_spacing` 3 (「株式会社〇〇 御中」) |
+| Date | text box 120, 356, 720, 24 | 14 bold white, centred, `char_spacing` 3 (「2026年12月」) |
 | Sender | text box 696, 24, 240, 24 | 14 bold white, right |
 
 For an event or a talk, the same page with the text on the left: label,
-title and subtitle at left 66, width 600, left-aligned, and the date and
-place in a white pill under the subtitle (a "rounded_rectangle" with
-`corner_radius` 1, 320 × 36, 16 bold in the accent, centred), the speaker's
+title, subtitle and date at left 66, width 600, left-aligned, and the time
+and place in a white pill under them, set apart by a space (a
+"rounded_rectangle" with `corner_radius` 1, 320 × 36, 16 bold in the
+accent, centred), the speaker's
 role 14 bold and name 20 bold, white, at 66, 440. The right half then keeps
 the circles, or a picture the user gave.
 
@@ -98,7 +101,8 @@ corners, and the text on the left.
 | Dots | "oval"s 28 × 28 at 200, 96 and 716, 440; 16 × 16 at 250, 44 | the accent or the pair, solid |
 | Tag | "rounded_rectangle", `corner_radius` 1, at 66, 196, 320, 40 | the card colour (white), no line; 16 bold `dark1`, centred, `char_spacing` 2 |
 | Title | title placeholder at 66, 256, 560, 68 | 40 bold `dark1`, left, `char_spacing` 2 |
-| Recipient and date | subtitle placeholder at 66, 332, 560, 32 | 20 bold `dark2`, left, `char_spacing` 2 |
+| Recipient | subtitle placeholder at 66, 332, 560, 32 | 20 bold `dark2`, left, `char_spacing` 2 (「株式会社〇〇 御中」) |
+| Date | text box 66, 372, 560, 24 | 16 `dark2`, left, `char_spacing` 2 |
 | Sender | text box 696, 24, 240, 24 | 14 bold `dark2`, right |
 
 The pills keep their angle and their order; move the whole cluster rather
@@ -170,7 +174,8 @@ layout:
 | Photo | 0, 0, 960, 540 | `ppt_crop_picture` `crop_fit` "shape", `zorder` "back" |
 | Dark layer | 0, 0, 960, 540 | black, `fill_transparency` 0.5, no line, `zorder` "behind_text" |
 | Band | 744, 0, 216, 540 | `accent1`, no line, `zorder` "behind_text" |
-| Section | text box 36, 28, 400, 28 | 18 bold white (「02 ｜ 対策」) |
+| Section number | text box 36, 28, 40, 28 | 18 bold white (「02」) |
+| Section name | text box 92, 28, 360, 28 | 18 bold white (「対策」), 16 pt right of the number |
 | Statement | title placeholder at 66, 180, 828, 140 | 40 bold white, left, `char_spacing` 2, `line_spacing_pt` 60, two lines |
 | Sections | rectangles 180 × 32 at y 468, x 36, 272, 508, 744 | white line 1.5 pt, no fill, 14 bold white, centred; the current one filled white with its text in `accent1` |
 | Joins | `ppt_add_line` between the rectangles at y 484 | white, 1.5 pt (`ppt_set_line`) |

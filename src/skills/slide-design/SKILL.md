@@ -70,9 +70,9 @@ work, so none of them may appear in yours, whatever the content.
    number in a sentence, a chart, a table, or after its label (section 6).
 4. **A small icon in the top-left corner of a card.** An icon is large and
    centred, or left of a row and centred on it, or absent (section 6).
-5. **Colons and dashes.** No 「結論：」「課題：」「これまで：」, no
+5. **Colons, dashes and pipes.** No 「結論：」「課題：」「これまで：」, no
    "Label: text", no "—" or "–" joining words or starting a line, no dash
-   bullets. A label and its content are told apart by layout (section 7).
+   bullets, no 「｜」 joining two parts (「02 ｜ 対策」). A label and its content are told apart by layout (section 7).
    Times (10:00) and unit notes (単位：万円) are the only colons.
 6. **Chips.** No pale tinted fill with a darker rounded border of the same hue
    and text in that hue. A label in a shape is white text on a solid accent
@@ -299,8 +299,9 @@ border, a shadow, a bigger box or an extra colour.
 - Finish every sentence. No fragments, no 体言止め teasers. Japanese text
   follows the [japanese](references/japanese.md) reference: て before 「、」,
   subject and predicate that match, 「・」 for parallel words.
-- Parallel words: 「・」. Ranges: 「〜」. Asides: （ ）. Notes: 「※」. Two-part
-  titles: 「比較 ｜ プラン別」 with spaces around 「｜」.
+- Parallel words: 「・」. Ranges: 「〜」. Asides: （ ）. Notes: 「※」. No 「｜」
+  between two parts (「02 ｜ 対策」, 「〇〇 御中 ｜ 2026年12月」): each part
+  gets its own text box set apart from the other, or its own line.
 - Label and content are separated by layout, never by a colon:
   two columns (label left, text right), a line break with a change of size or
   weight, a band or pill holding the label, or a table's header column.
