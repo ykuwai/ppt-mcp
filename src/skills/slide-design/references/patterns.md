@@ -69,7 +69,8 @@ column for every page and read it down:
 - No pattern three pages in a row, and not twice in a row unless the repeat
   is the point (the same chart with the focus moved). Four chart pages in a
   row take four forms: chart and side panel, the chart full width with a
-  callout on it, two small charts side by side, a big number.
+  callout on it, two small charts side by side, a big number (pages.md,
+  "Big number page").
 - Two exhibits side by side (Before and after, Right beside wrong) at most
   twice in a deck; a third comparison takes another form (a table, two flows,
   one exhibit with the fault marked on it).
@@ -136,14 +137,14 @@ Row height for n rows: h = (332 − 16·(n−1)) / n, top of row i (from 0):
 |---|---|---|
 | Row | 36, top, 888, h | rectangle, white, no line |
 | Icon | 76, top + (h−56)/2, 56, 56 | `accent1`, filled |
-| Heading | 168, top + (h − 76)/2, 716, 28 | text box, margins 0, 20 bold `accent1`, left |
-| Text | 168, top + (h − 76)/2 + 32, 716, 44 | text box, margins 0, 16 `dark1`, left, at most two lines (44 characters each) |
+| Heading | 168, top + (h − 28)/2, 240, 28 | text box, margins 0, 20 bold `accent1`, left, one line (12 characters at most) |
+| Text | 432, top + (h − 48)/2, 452, 48 | text box, margins 0, `auto_size` "none", `vertical_anchor` "middle", 16 `dark1`, left, at most two lines (28 characters each) |
 
-The headings are parallel noun phrases; the text under each is a full
-sentence. Without icons, start the heading and the text at 68. With one-line
-text the block is 56 tall: the heading at top + (h − 56)/2, the text 32 below
-it, 24 tall. A numbered circle may stand in for the icon: an oval 40 at
-84, top + (h − 40)/2 (SKILL.md, numbered circles).
+The heading and its sentence sit side by side, so no line runs across the
+row (SKILL.md section 1, item 20). The headings are parallel noun phrases;
+the text beside each is a full sentence. Without icons, the heading is at
+68, 288 wide, and the text at 380, 504 wide (31 characters a line). A numbered circle may stand in for the icon: an
+oval 40 at 84, top + (h − 40)/2 (SKILL.md, numbered circles).
 
 ## 4. Tile grid
 

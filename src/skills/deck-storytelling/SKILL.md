@@ -38,7 +38,9 @@ the person has, the service as the answer, one page per strength, comparison
 with other services, the effect in numbers, a customer case, prices, a cost
 simulation, how to start, questions and answers, company profile, the next
 step. The comparison, the case, the simulation and the questions decide most
-deals; give them the most care.
+deals; give them the most care. A proposal to a customer's decision makers
+is a sales deck with the ask (what to decide, by when) on page 2 as well as
+at the end.
 
 **Proposal to a decision maker** (the goal is approval): the conclusion and
 the ask first, then the background, the current figures, the options, why

@@ -277,8 +277,8 @@ tall as its content needs and is centred vertically in the object area.
 | Featured number | 40 to 72 | bold; its unit at half the size |
 
 - Fonts: macOS, Hiragino Sans for Japanese and Latin; Windows, BIZ UDPゴシック
-  with Segoe UI. Set them with `ppt_set_default_fonts` and again on every
-  title. Never a Light weight.
+  with Segoe UI. Set them with `ppt_set_default_fonts` (charts follow it)
+  and again on every title. Never a Light weight.
 - 游ゴシック is too thin for slides. Japanese PowerPoint makes 游ゴシック Light
   the heading font of a new deck; never keep it. Where 游ゴシック has to stay
   (an existing deck or template set in it, or the user asks for it), set all

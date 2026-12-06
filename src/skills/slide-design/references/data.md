@@ -40,7 +40,7 @@ pages"). The other forms: the chart full width with a callout on the bar or
 point in focus ("Draw the point onto it"); two small charts side by side,
 36, 168, 432, 300 and 492, 168, 432, 300, each with its heading, for two
 questions on one subject; or the one number as a big number page with the
-chart left out.
+chart left out (pages.md, "Big number page").
 
 ### Make it quiet
 
@@ -56,6 +56,14 @@ chart left out.
    `major_tick_mark` "none". Set `min_scale` 0 for bars and columns.
 5. Gridlines cannot be removed with the tools; leave the template's light
    ones.
+6. Two series compared (before and after, plan and actual): the one before
+   #BFBFBF, the one the lead is about in the accent, data labels on both.
+   Keep the legend here, `legend_position` "top", `legend_font_size` 16:
+   two colours need their names, and the top is where the eye starts.
+7. A chart draws Japanese in the theme's font for Japanese, not in the font
+   set on the text. `ppt_set_default_fonts` with `east_asian` sets it; do
+   that before the first chart. `ppt_check_layout` reports `chart_font`
+   when a chart is still in another font (often 游ゴシック).
 
 To make one bar of a single series stand out, colour the bars one by one:
 `ppt_set_chart_series` `point_colors`, #D9D9D9 for each bar and the accent

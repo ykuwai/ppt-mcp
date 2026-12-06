@@ -138,7 +138,9 @@ With a picture from "Pictures" below.
   photo shows through as texture; the page reads as the gradient. Look at
   the preview: the white title must still stand out; if it does not, lower
   the transparency a step rather than darkening the photo.
-- The text of the gradient cover on top, in white.
+- The text of the gradient cover on top, in white. Where its boxes fall on
+  the photo's subject (a face, the product, a truck), move the whole block
+  up or down onto the quiet part (sky, wall, floor), its gaps kept.
 
 ## Pictures
 
@@ -495,6 +497,25 @@ A break in a session: when it ends, and what comes next.
   fixed so the line does not drop.
 - The second line: 96, 316, 768, 40, 18 white, centred: what comes after the
   break (「後半は、誤解されない描き方です。」).
+
+## Big number page
+
+One number that carries the point, with the frame of a content page and no
+lead. The title says what the number means; nothing else on the page
+competes with it.
+
+| Element | Box | Style |
+|---|---|---|
+| Number | 36, 234, 424, 200 | text box, margins 0, `auto_size` "none", `vertical_anchor` "middle", centred, 120 bold `accent1`, its unit at 60 with `ppt_format_text_range` (the one place a number goes past 72) |
+| Rule | 476, 254, 0, 160 | line, 1 pt, #D9D9D9 |
+| Heading | 508, 254, 416, 32 | text box, margins 0, 24 bold `dark1`: what is counted (「時間外が上限に近いドライバー」) |
+| Text | 508, 302, 416, 112 | text box, margins 0, 16 `dark1`, up to four lines, broken at phrases |
+| Source | 36, 508, 780, 20 | text box, margins 0, 12 `dark2` |
+
+The block is centred in the object area (168 to 500). A comparison of two
+numbers takes two of these halves, 36 and 492 wide 424, with the number at
+96. Never three or more numbers in a row (SKILL.md
+section 1, item 3).
 
 ## Statement pages
 
