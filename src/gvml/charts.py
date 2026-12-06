@@ -1522,7 +1522,7 @@ def set_series(
     asked = [name for name, value in zip(_LABEL_ARGS, (
         data_label_font_size, data_label_color, data_label_bold, data_label_position,
         data_label_contents)) if value is not None]
-    if asked and not (show_data_labels or (show_data_labels is None and _labels_shown(ser))):
+    if asked and not (show_data_labels or (show_data_labels is None and _labels_shown(ser, plot))):
         raise ValueError(
             f"Series {series_index} shows no data labels, so there is nothing for "
             f"{', '.join(asked)} to change. Pass show_data_labels=true with "
@@ -1573,9 +1573,9 @@ def set_series(
                 _line_colour(dpt.find(f"{_C}spPr"), line_hex, width)
     # Labels already showing are left as they are: rebuilding them put the
     # value back in place of a percentage (round 5, 2026-12-05).
-    if show_data_labels is not None and not (show_data_labels and _labels_shown(ser)):
+    if show_data_labels is not None and not (show_data_labels and _labels_shown(ser, plot)):
         d = _el("dLbls")
-        old = ser.find(f"{_C}dLbls")
+        old = _effective_labels(ser, plot)
         # What the labels already look like (their size, number format,
         # fill, place) stays when they are switched on or off again.
         for name in ("numFmt", "spPr", "txPr", "dLblPos"):
@@ -1592,6 +1592,12 @@ def set_series(
                 d.append(kept)
         _insert_ordered(ser, d, _SER_ORDER)
     d = ser.find(f"{_C}dLbls")
+    if d is None and asked:
+        # The labels show through the plot's own c:dLbls. The series is
+        # given a copy of them, so the style asked for is its own and the
+        # labels keep showing what they showed.
+        d = _copy.deepcopy(plot.find(f"{_C}dLbls"))
+        _insert_ordered(ser, d, _SER_ORDER)
     if data_label_contents is not None:
         for key, flag in _CONTENT_FLAGS:
             _insert_ordered(d, _val(flag, 1 if key in data_label_contents else 0), _DLBLS_ORDER)
@@ -1603,9 +1609,17 @@ def set_series(
     return dump(root)
 
 
-def _labels_shown(ser: ET.Element) -> bool:
-    """Whether a series' own labels show anything."""
+def _effective_labels(ser: ET.Element, plot: Optional[ET.Element]) -> Optional[ET.Element]:
+    """The c:dLbls a series' labels follow: its own, or else its plot's."""
     d = ser.find(f"{_C}dLbls")
+    if d is None and plot is not None:
+        d = plot.find(f"{_C}dLbls")
+    return d
+
+
+def _labels_shown(ser: ET.Element, plot: Optional[ET.Element] = None) -> bool:
+    """Whether a series' labels show anything, its own or its plot's."""
+    d = _effective_labels(ser, plot)
     if d is None or (d.find(f"{_C}delete") is not None and d.find(f"{_C}delete").get("val") in ("1", "true")):
         return False
     return any(

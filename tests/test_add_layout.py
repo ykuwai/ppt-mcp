@@ -371,6 +371,20 @@ class TestCom:
         border = layout.Shapes("Frame Rectangle 1")
         assert border.Fill.Visible == 0 and border.Line.Weight == 8
 
+    def test_a_title_on_a_base_without_one_is_refused_before_the_copy(self, pres):
+        master = pres.Designs(1).SlideMaster
+        before = [l.Name for l in master._layouts]
+        result = _run(name="x", based_on="blank", title=FRAME["title"])
+        assert "no title placeholder" in result["error"]
+        assert [l.Name for l in master._layouts] == before
+
+    def test_a_refused_replace_keeps_the_frame(self, pres):
+        _run(name="罫線だけ", based_on="blank", lines=FRAME["lines"])
+        layout = pres.Designs(1).SlideMaster._layouts[4]
+        result = _run(name="罫線だけ", based_on="blank", title=FRAME["title"], replace=True)
+        assert "nothing was changed" in result["error"]
+        assert "Frame Line 1" in [s.Name for s in layout.Shapes._items]
+
     def test_an_unknown_base_names_the_layouts(self, pres):
         with pytest.raises(ValueError, match="タイトルのみ"):
             _run(name="x", based_on="Title Only Wide")

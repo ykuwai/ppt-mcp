@@ -349,12 +349,20 @@ def _add_layout_impl(name, based_on, design_index, title, lead, slide_number,
             "Pass replace true to rebuild it in place (every slide on it follows), "
             "or choose another name.")}
 
+    # Everything that can refuse the call is asked before the layout is
+    # copied or its frame taken away, so a refused call leaves the deck as it was.
+    source = existing if existing is not None else _base_layout(master, based_on)
+    if title is not None and _placeholder(source, kind=ppPlaceholderTitle) is None:
+        return {"error": (
+            f"The layout '{source.Name}' has no title placeholder to place, and "
+            "nothing was changed. Base it on 'title_only', or leave title out.")}
+
     if existing is not None:
         custom_layout = existing
         _clear_frame(custom_layout)
         created = False
     else:
-        base = _base_layout(master, based_on)
+        base = source
         custom_layout = base.Duplicate()
         custom_layout.Name = name
         created = True
@@ -364,10 +372,6 @@ def _add_layout_impl(name, based_on, design_index, title, lead, slide_number,
 
     if title is not None:
         ph = _placeholder(custom_layout, kind=ppPlaceholderTitle)
-        if ph is None:
-            return {"error": (
-                f"The layout '{custom_layout.Name}' has no title placeholder to "
-                "place; base it on 'title_only'.")}
         _style_box(ph, title)
         read["title"], missed = _read_box(ph, title)
         warnings += [f"title: {m}" for m in missed]

@@ -856,6 +856,21 @@ def _series(**fields):
     return got
 
 
+def _plot_labels_on():
+    """The recorded chart with its plot's own labels showing the value, and
+    no labels on the series."""
+    root = ET.fromstring(chart_bytes())
+    plot = next(p for p in root.iter() if _local(p.tag) == "barChart")
+    for ser in plot.findall(f"{C}ser"):
+        own = ser.find(f"{C}dLbls")
+        if own is not None:
+            ser.remove(own)
+    d = plot.find(f"{C}dLbls")
+    assert d is not None, "the fixture's plot has its own c:dLbls"
+    d.find(f"{C}showVal").set("val", "1")
+    return ET.tostring(root)
+
+
 class TestOneChartSeries:
     def test_a_bar_series_takes_a_fill_labels_and_a_weight(self):
         out = charts.set_series(chart_bytes(), 2, color="#ff0000", show_data_labels=True, line_weight=1.5)
@@ -898,6 +913,21 @@ class TestOneChartSeries:
         off = charts.set_series(chart_bytes(), 1, show_data_labels=False)
         with pytest.raises(ValueError, match="shows no data labels"):
             charts.set_series(off, 1, data_label_font_size=16)
+
+    def test_labels_shown_by_the_plot_take_a_size(self):
+        """Labels can show through the plot's own c:dLbls with none on the
+        series; a size for them is theirs, and they keep showing."""
+        out = charts.set_series(_plot_labels_on(), 1, data_label_font_size=18)
+        got = charts.read_series(out, 1)
+        assert got["show_data_labels"] is True and got["data_label_font_size"] == 18
+        assert got["data_label_contents"] == ["value"]
+        d = next(ET.fromstring(out).iter(f"{C}ser")).find(f"{C}dLbls")
+        assert _in_order(_children(d), charts._DLBLS_ORDER)
+
+    def test_labels_shown_by_the_plot_are_not_rebuilt_when_switched_on(self):
+        out = charts.set_series(_plot_labels_on(), 1, show_data_labels=True,
+                                data_label_contents=["category_name"])
+        assert charts.read_series(out, 1)["data_label_contents"] == ["category_name"]
 
     def test_an_index_past_the_end_is_the_windows_error(self):
         with pytest.raises(ValueError, match="series_index 4 out of range \\(chart has 3 series\\)"):
