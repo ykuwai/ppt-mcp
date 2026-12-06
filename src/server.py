@@ -1386,7 +1386,7 @@ async def ppt_run_steps(steps: list[dict], presentation: str | None = None,
         more = f" ({len(failed)} steps failed)" if len(failed) > 1 else ""
         summary["error"] = f"Step {number} ({tool}) failed: {message}{more}"
         if stop_on_error:
-            summary["error"] += (
+            summary["error"] = summary["error"].rstrip(".") + (
                 f". Steps before it have landed: fix step {number} and call again "
                 f"with start_from {number}.")
     summary = json.dumps(summary, ensure_ascii=False)

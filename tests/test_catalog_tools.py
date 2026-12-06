@@ -337,6 +337,7 @@ class TestRunSteps:
         ])
         assert report["resume_from"] == 2
         assert "start_from 2" in report["error"]
+        assert ".." not in report["error"]
 
     def test_start_from_runs_the_rest_and_leaves_the_earlier_steps_alone(self, probes):
         report, _ = steps(probes, [

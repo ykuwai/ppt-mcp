@@ -14,7 +14,7 @@ from utils.offload import run_offloaded
 from backend import ppt
 from ppt_com.layout_check import report_layout, touched_names
 from utils.navigation import goto_slide
-from utils.color import COLOR_OR_THEME, check_color, set_com_color
+from utils.color import COLOR_OR_THEME, check_color, int_to_hex, set_com_color
 from ppt_com.constants import (
     msoTrue, msoFalse,
     msoFillSolid, msoFillGradient,
@@ -240,12 +240,17 @@ def _set_line_impl(slide_index, shape_name_or_index,
 
     if visible is not None:
         line.Visible = msoTrue if visible else msoFalse
-
-    if color is not None:
-        set_com_color(line.ForeColor, color)
+    elif color is not None or weight is not None:
+        # A colour or weight asks for a border to see. A picture has none
+        # until it is shown: a colour alone left it hidden, and a weight
+        # with it brought PowerPoint's black (2026-12-06).
+        line.Visible = msoTrue
 
     if weight is not None:
         line.Weight = weight
+
+    if color is not None:
+        set_com_color(line.ForeColor, color)
 
     if dash_val is not None:
         line.DashStyle = dash_val
@@ -253,10 +258,19 @@ def _set_line_impl(slide_index, shape_name_or_index,
     if transparency is not None:
         line.Transparency = transparency
 
-    return {
+    result = {
         "status": "success",
         "shape_name": shape.Name,
     }
+    if color is not None and color.startswith("#"):
+        measured = int_to_hex(line.ForeColor.RGB)
+        result["color_hex"] = measured
+        if measured.upper() != color.upper():
+            result["warnings"] = [
+                f"The border colour reads back as {measured}, not {color}: "
+                "PowerPoint did not take it. Call ppt_set_line again with color "
+                "alone."]
+    return result
 
 
 def _set_shadow_impl(slide_index, shape_name_or_index,

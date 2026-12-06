@@ -38,12 +38,22 @@ class _FakeWin32:
         return 1 if self._lock_succeeds else 0
 
 
+def _install(monkeypatch, fake):
+    """win32gui finds the window; user32 (through ctypes) locks it.
+
+    pywin32 has no win32gui.LockWindowUpdate, so the window finder handed to
+    the module carries none either.
+    """
+    finder = type("Win32Gui", (), {"FindWindow": staticmethod(fake.FindWindow)})()
+    monkeypatch.setattr(redraw, "_WIN32_AVAILABLE", True)
+    monkeypatch.setattr(redraw, "win32gui", finder, raising=False)
+    monkeypatch.setattr(redraw, "_LOCK_WINDOW_UPDATE", fake.LockWindowUpdate)
+    return fake
+
+
 @pytest.fixture
 def fake_win32(monkeypatch):
-    fake = _FakeWin32()
-    monkeypatch.setattr(redraw, "_WIN32_AVAILABLE", True)
-    monkeypatch.setattr(redraw, "win32gui", fake, raising=False)
-    return fake
+    return _install(monkeypatch, _FakeWin32())
 
 
 def test_locks_and_unlocks_around_block(fake_win32):
@@ -53,33 +63,11 @@ def test_locks_and_unlocks_around_block(fake_win32):
     assert fake_win32.lock_calls == [12345, 0]
 
 
-class _PyWin32Style(_FakeWin32):
-    """pywin32's own convention: None on success, an exception on failure."""
-
-    def __init__(self):
-        super().__init__()
-        self.locked = None
-
-    def LockWindowUpdate(self, hwnd):
-        self.lock_calls.append(hwnd)
-        if hwnd == 0:
-            self.locked = None
-            return None
-        if self.locked is not None:
-            raise OSError("another window is locked")
-        self.locked = hwnd
-        return None
-
-
-def test_a_lock_pywin32_answers_with_none_is_released(monkeypatch):
-    fake = _PyWin32Style()
-    monkeypatch.setattr(redraw, "_WIN32_AVAILABLE", True)
-    monkeypatch.setattr(redraw, "win32gui", fake, raising=False)
-    for _ in range(2):
-        with FrozenRedraw() as fr:
-            assert fr._locked
-    assert fake.lock_calls == [12345, 0, 12345, 0]
-    assert fake.locked is None
+def test_the_lock_does_not_look_for_it_in_pywin32(fake_win32):
+    assert not hasattr(redraw.win32gui, "LockWindowUpdate")
+    with FrozenRedraw() as fr:
+        assert fr._locked
+    assert fake_win32.lock_calls == [12345, 0]
 
 
 def test_unlocks_even_when_block_raises(fake_win32):
@@ -98,8 +86,7 @@ def test_does_not_suppress_exceptions(fake_win32):
 
 def test_no_unlock_when_lock_fails(monkeypatch):
     fake = _FakeWin32(lock_succeeds=False)
-    monkeypatch.setattr(redraw, "_WIN32_AVAILABLE", True)
-    monkeypatch.setattr(redraw, "win32gui", fake, raising=False)
+    _install(monkeypatch, fake)
     with FrozenRedraw():
         pass
     # Lock attempt was made, but since it failed we must NOT call unlock(0)
@@ -109,8 +96,7 @@ def test_no_unlock_when_lock_fails(monkeypatch):
 
 def test_unlock_failure_is_swallowed(monkeypatch):
     fake = _FakeWin32(raise_on_unlock=True)
-    monkeypatch.setattr(redraw, "_WIN32_AVAILABLE", True)
-    monkeypatch.setattr(redraw, "win32gui", fake, raising=False)
+    _install(monkeypatch, fake)
     # A failure releasing the lock must not propagate out of the context
     # manager (the user's operation already succeeded), and the unlock must
     # have been attempted.
@@ -122,8 +108,7 @@ def test_unlock_failure_is_swallowed(monkeypatch):
 
 def test_noop_when_window_not_found(monkeypatch):
     fake = _FakeWin32(hwnd=0)
-    monkeypatch.setattr(redraw, "_WIN32_AVAILABLE", True)
-    monkeypatch.setattr(redraw, "win32gui", fake, raising=False)
+    _install(monkeypatch, fake)
     with FrozenRedraw():
         pass
     # hwnd 0 means "not found" -> never attempt to lock.
