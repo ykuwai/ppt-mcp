@@ -295,6 +295,16 @@ def _turned(shape) -> bool:
     return min(rotation, 180.0 - rotation) > 0.5
 
 
+def _square_turn(shape) -> bool:
+    """Whether a turned shape lies along the axes again, at 90 or 270 degrees.
+
+    Its box then swaps width and height and covers what it draws, as an
+    unturned one does: the pale triangle pointing right between two steps.
+    """
+    rotation = (shape.get("rotation") or 0.0) % 90.0
+    return min(rotation, 90.0 - rotation) <= 0.5
+
+
 def shape_box(shape):
     """The shape's own box, or the box around it when it is rotated."""
     left, top = shape["left"], shape["top"]
@@ -1219,7 +1229,11 @@ def _overlap(slide_index, shapes, layout):
             continue
         for b in shapes:
             # Text spilling out of its own box is the overflow check's.
-            if b is a or _turned(b) or b.get("moves") or not _together(a, b):
+            # Something turned a right angle covers its swapped box, so text
+            # can run into it; at a slant the box is too large to say.
+            if b is a or b.get("moves") or not _together(a, b):
+                continue
+            if _turned(b) and not (_square_turn(b) and paints_box(b)):
                 continue
             b_ink = ink_box(b)
             if b_ink is None:
@@ -1367,7 +1381,9 @@ def _collision_finding(slide_index, a, a_text, group, shapes, layout):
     size = "height" if vertical else "width"
     # A picture keeps its proportions, so it would narrow as well; a table's
     # rows do not give.
+    # A turned shape's own height is not the one on the slide.
     if fix is None and len(others) == 1 and not carried and others[0][size] > 2 * clear \
+            and not _turned(others[0]) \
             and others[0]["type"] not in (msoTable, msoPicture, msoLinkedPicture):
         # Trimmed on the side the text is on, it keeps the rest of its place.
         b = others[0]

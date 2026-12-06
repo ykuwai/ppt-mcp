@@ -287,6 +287,27 @@ class TestOverlap:
         [finding] = [f for f in found if f["type"] == "overlap"]
         assert "runs into 'icon'" in finding["message"]
 
+    def test_text_running_into_an_arrow_turned_a_right_angle_is_reported(self):
+        # The pale triangle between two steps is turned 90 degrees to point
+        # right. In the cycle sample on 2026-12-06 a label ran under the
+        # arrowhead at the end of an arc and nothing was reported.
+        arrow = card("arrow", 312, 228, 24, 16, z=1, colour="#D9D9D9") | {"rotation": 90.0}
+        found = check(arrow, textbox("label", 310, 220, 200, 40, z=2))
+        [finding] = [f for f in found if f["type"] == "overlap"]
+        assert set(finding["shapes"]) == {"arrow", "label"}
+        # Measured by the box it covers once turned, 16 wide and 24 tall.
+        assert finding["overlap_pt"] == {"width": 14.8, "height": 24.0}
+
+    def test_an_arrow_turned_a_right_angle_beside_text_is_not_reported(self):
+        arrow = card("arrow", 312, 228, 24, 16, z=1, colour="#D9D9D9") | {"rotation": 90.0}
+        found = check(arrow, textbox("label", 340, 220, 200, 40, z=2))
+        assert "overlap" not in kinds(found)
+
+    def test_text_crossing_a_shape_turned_at_a_slant_is_still_left_alone(self):
+        # The box around a slanted shape is far larger than what it draws.
+        bar = card("bar", 312, 228, 24, 16, z=1) | {"rotation": 45.0}
+        assert "overlap" not in kinds(check(bar, textbox("label", 310, 220, 200, 40, z=2)))
+
     def test_the_card_grows_with_padding_and_its_row_with_it(self):
         # Live: "larger by that much" left the last line on the card's edge
         # and the card taller than the other two.

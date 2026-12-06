@@ -495,27 +495,31 @@ Labels go beside, never inside the narrow levels.
 
 ## 21. Cycle
 
-Steps that come round again: improve, measure, review, improve. Four steps
-on a ring, the arcs between them pale arrows, a label in the middle.
+Steps that come round again: plan, do, check, act. Four steps on a ring,
+the arcs between them pale arrows, a label in the middle.
 
-For four steps round the centre 480, 334 (radius 126 to the middle of the
-band):
+The circles sit on the diagonals, so every step label lies outside the ring's
+square (340 to 620 across, 194 to 474 down). `ppt_check_layout` measures an
+arc by that square, and a label next to a circle at the top or bottom of the
+ring runs into the arrowhead there as well. For four steps round the centre
+480, 334 (radius 126 to the middle of the band), clockwise from the top left:
 
 | Element | Box | Style |
 |---|---|---|
-| Arc i | "block_arc" 340, 194, 280, 280; `ppt_update_shape` `adjustments` {"1": a + 22, "2": a + 60, "3": 0.1} with a = −90, 0, 90, 180 | #D9D9D9 or the accent at 25 %, no line |
-| Arrowhead i | "triangle" 32 × 24 at 576.3, 264.8 (`rotation` 153); 521.2, 434.3 (243); 351.7, 379.2 (333); 406.8, 209.7 (63) | the arc's colour, no line; it covers the arc's end |
-| Step circle | "oval" 64 at 448, 176; 574, 302; 448, 428; 322, 302 | `accent1`, a white icon 36 or the digit (SKILL.md, numbered circles) |
-| Step label | beside its circle, outside the ring: right of the top, right and bottom circles (left at 528, 654 and 528), left of the left one (36, right-aligned), 270 × 56 | heading 18 bold `dark1`, one line 16 `dark1` under it |
+| Arc i | "block_arc" 340, 194, 280, 280; `ppt_update_shape` `adjustments` {"1": a + 22, "2": a + 60, "3": 0.1} with a = −135, −45, 45, 135 | #D9D9D9 or the accent at 25 %, no line |
+| Arrowhead i | "triangle" 32 × 24 at 502.9, 202.2 (`rotation` 108); 583.8, 360.9 (198); 425.1, 441.8 (288); 344.2, 283.1 (18) | the arc's colour, no line; it covers the arc's end |
+| Step circle | "oval" 64 at 359, 213; 537, 213; 537, 391; 359, 391 | `accent1`, a white icon 36 or the digit (SKILL.md, numbered circles) |
+| Step label | 270 × 56, `vertical_anchor` "middle": right of the right-hand circles at 617, 217 and 617, 395; left of the left-hand ones at 73, 217 and 73, 395, right-aligned | heading 18 bold `dark1`, one line 16 `dark1` under it |
 | Centre | text box 400, 310, 160, 48 | 24 bold `accent1`, centred: what goes round (「改善の輪」) |
 
 The angles are in degrees, clockwise from three o'clock, and come back
-between −180 and 180. For n steps, a = −90 + 360·i / n, the arc from a + 22
-to a + 360/n − 30, the arrowhead's centre at angle a + 360/n − 27 on the
-band (x = 480 + 126 cos θ − 16, y = 334 + 126 sin θ − 12), `rotation`
-θ + 180. `ppt_check_layout` measures an arc by its square, so it reports
-the centre label on the arcs: intended. A step in focus gets its circle in
-`accent1` and the others in `dark2`.
+between −180 and 180. For n steps, a = −90 − 180 / n + 360·i / n, the arc
+from a + 22 to a + 360/n − 30, the arrowhead's centre at angle
+a + 360/n − 27 on the band (x = 480 + 126 cos θ − 16, y = 334 + 126 sin θ −
+12), `rotation` θ + 180, and the circle's centre at angle a on the band.
+With three or five steps one circle falls at the top or bottom: put its
+label outside the square too, or take four steps. A step in focus gets its
+circle in `accent1` and the others in `dark2`.
 
 ## 22. Folded flow
 
