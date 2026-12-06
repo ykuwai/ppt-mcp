@@ -243,11 +243,14 @@ def _set_line_impl(slide_index, shape_name_or_index,
     if visibility_failed:
         warnings.append(visibility_failed)
 
-    if color is not None:
-        set_mac_color(line, "fore_color", color)
-
     if weight is not None:
         line.line_weight.set(weight)
+
+    # After the weight: a picture has no border until one is given a weight,
+    # and the border that weight brings is black, over a colour set before it
+    # (2026-12-06, a picture's #D9D9D9 frame read back as black).
+    if color is not None:
+        set_mac_color(line, "fore_color", color)
 
     if dash_keyword is not None:
         # `dash style` is a name AppleScript's own vocabulary already owns, so
@@ -281,6 +284,11 @@ def _set_line_impl(slide_index, shape_name_or_index,
             measured_color = rgb_list_to_hex(line.fore_color())
             if measured_color is not None:
                 result["color_hex"] = measured_color
+                if color.startswith("#") and measured_color.upper() != color.upper():
+                    warnings.append(
+                        f"The border colour reads back as {measured_color}, not "
+                        f"{color}: PowerPoint did not take it. Call ppt_set_line "
+                        "again with color alone.")
         except (CommandError, AttributeError, TypeError, ValueError):
             pass
 

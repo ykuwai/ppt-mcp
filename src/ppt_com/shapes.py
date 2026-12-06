@@ -321,6 +321,18 @@ class AddShapeInput(BaseModel):
             )
         return self
 
+    @model_validator(mode="after")
+    def check_line_not_both_hidden_and_styled(self):
+        """A hidden border with a colour or weight asks for two things."""
+        if self.line_visible is False and (
+                self.line_color is not None or self.line_weight is not None):
+            raise ValueError(
+                "line_visible false hides the border, so line_color and "
+                "line_weight would draw nothing. Leave out line_visible (a "
+                "colour or weight shows the border), or leave out line_color "
+                "and line_weight for no border.")
+        return self
+
     @field_validator("font_color", "fill_color", "fill_color2", "line_color")
     @classmethod
     def validate_colours(cls, value, info):

@@ -183,6 +183,10 @@ ROUTES = {
     ("ppt_com.tables", "_set_table_style_impl"): ALWAYS,
     # A custom layout has no name and no shapes in the dictionary.
     ("ppt_com.layouts", "_add_layout_impl"): ALWAYS,
+    # Listed by Apple Events with no names, and a layout ppt_add_layout made
+    # was not counted (2026-12-06: layout_count 0 after four were made).
+    ("ppt_com.placeholders", "_list_layouts_impl"): ALWAYS,
+    ("ppt_com.placeholders", "_list_designs_impl"): ALWAYS,
     # Through the clipboard on the Mac, which recreates the shape.
     ("ppt_com.charts", "_format_chart_impl"): ALWAYS,
     ("ppt_com.charts", "_format_chart_axis_impl"): ALWAYS,

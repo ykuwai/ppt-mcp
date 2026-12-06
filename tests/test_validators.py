@@ -3831,3 +3831,11 @@ def test_cell_margins_that_do_not_take_are_reported():
     read = {"left": 20.0, "right": 7.2}.get
     notes = _margin_warnings({"left": 20, "right": 20, "top": None, "bottom": None}, read)
     assert notes == ["margin_right 20 was asked for and the cell reads back 7.2."]
+
+
+def test_a_hidden_border_with_a_colour_is_refused():
+    with pytest.raises(ValidationError, match="line_visible false hides the border"):
+        AddShapeInput(slide_index=1, shape_type="rectangle", left=0, top=0, width=10,
+                      height=10, line_visible=False, line_color="accent1")
+    AddShapeInput(slide_index=1, shape_type="rectangle", left=0, top=0, width=10,
+                  height=10, line_visible=False)

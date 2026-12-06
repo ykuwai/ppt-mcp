@@ -302,3 +302,9 @@ def test_own_name_counts_past_the_names_taken():
     assert [x.Name for x in shapes.items] == ["Edge Band", "Edge Band 2", "Edge Band 3"]
     _give_own_name(slide, shapes(3))
     assert shapes(3).Name == "Edge Band 3"
+
+
+@pytest.mark.parametrize("impl", ["_list_layouts_impl", "_list_designs_impl"])
+def test_the_mac_lists_layouts_through_vba(impl):
+    """Apple Events name no layout and miss the ones ppt_add_layout made."""
+    assert routes.ROUTES[("ppt_com.placeholders", impl)] is routes.ALWAYS

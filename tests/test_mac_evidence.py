@@ -317,6 +317,34 @@ class TestLineVisibility:
         assert result["color_hex"] == "#FF0000"
         assert any("no line format" in warning for warning in result["warnings"])
 
+    def test_a_pictures_border_keeps_its_colour_when_given_a_weight(self):
+        """A picture's first border weight brings a black border with it."""
+        from ppt_mac.formatting import _set_line_impl
+
+        with _fake_deck(["Picture"]) as deck:
+            line = deck.shape("Picture").line_format
+            colour = line.fore_color
+
+            class _WeightBringsBlack(_Prop):
+                def set(self, value):
+                    super().set(value)
+                    colour.value = [0, 0, 0]
+
+            line.line_weight = _WeightBringsBlack(0.0)
+            result = _set_line_impl(1, "Picture", "#D9D9D9", 1.0, None, None, None)
+
+        assert result["color_hex"] == "#D9D9D9"
+        assert "warnings" not in result
+
+    def test_a_colour_that_did_not_take_is_said(self):
+        from ppt_mac.formatting import _set_line_impl
+
+        with _fake_deck(["Picture"]) as deck:
+            deck.shape("Picture").line_format.fore_color.clamp_to = [64, 64, 64]
+            result = _set_line_impl(1, "Picture", "#D9D9D9", None, None, None, None)
+
+        assert "reads back as #404040, not #D9D9D9" in result["warnings"][0]
+
     def test_a_clamped_weight_is_reported_as_powerpoint_holds_it(self):
         from ppt_mac.formatting import _set_line_impl
 
