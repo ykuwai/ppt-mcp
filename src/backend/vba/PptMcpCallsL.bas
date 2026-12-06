@@ -173,6 +173,19 @@ Public Function CallL(o As Object, kind As String, m As String, f() As String, n
                     Case Else: CallL = False
                 End Select
             End If
+        Case "Load"
+            If kind = "l" Then
+                o.Load = ArgOf(f(3))
+            ElseIf kind = "s" Then
+                Set o.Load = ArgOf(f(3))
+            Else
+                Select Case n
+                    Case 0: Assign r, o.Load
+                    Case 1: Assign r, o.Load(ArgOf(f(3)))
+                    Case 2: Assign r, o.Load(ArgOf(f(3)), ArgOf(f(4)))
+                    Case Else: CallL = False
+                End Select
+            End If
         Case "LockAspectRatio"
             If kind = "l" Then
                 o.LockAspectRatio = ArgOf(f(3))

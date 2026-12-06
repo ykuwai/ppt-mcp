@@ -473,6 +473,43 @@ def _list_fonts_impl():
     }
 
 
+def _set_script_fonts_com(east_asian):
+    """Run on PowerPoint's VBA: the theme's per-script fonts are in no Apple Event."""
+    from ppt_com.advanced_ops import set_script_fonts
+
+    pres = ppt._get_pres_impl()
+    return set_script_fonts(pres.SlideMaster.Theme.ThemeFontScheme, east_asian, pres)
+
+
+def _set_script_fonts(east_asian):
+    """The theme's Japanese, Chinese and Korean fonts set too, or a warning.
+
+    PowerPoint draws Japanese in the theme's "Jpan" font, not its East Asian
+    one, wherever no font is set by name, so setting only the East Asian slot
+    left titles, text boxes and charts in 游ゴシック. Only the add-in reaches
+    that font (``ppt_com.advanced_ops.set_script_fonts``).
+    """
+    reason = vba.unavailable_reason()
+    if reason is not None:
+        return (
+            "The theme's own font for Japanese, Chinese and Korean text was left "
+            f"as it was: only the VBA add-in can set it, and it cannot be used now "
+            f"({reason}). PowerPoint draws Japanese in that font wherever no font "
+            f"is set by name, charts included, so such text may not show in "
+            f"'{east_asian}'. Load the add-in and call again, or set fonts by name "
+            "(ppt_format_text font_name_fareast)."
+        )
+    try:
+        return vba.run(_set_script_fonts_com, east_asian)
+    except Exception as exc:  # noqa: BLE001 - the East Asian slot is set; say what is not
+        logger.warning("Could not set the theme's script fonts: %s", exc)
+        return (
+            "The theme's own font for Japanese, Chinese and Korean text could not "
+            f"be set to '{east_asian}' ({exc}). PowerPoint draws Japanese in it "
+            "wherever no font is set by name, charts included."
+        )
+
+
 def _set_default_fonts_impl(latin, east_asian, apply_to_existing):
     """Set the theme fonts, and optionally rewrite the text already there.
 
@@ -530,6 +567,10 @@ def _set_default_fonts_impl(latin, east_asian, apply_to_existing):
             f"The theme font scheme could not be written ({exc}). New text will "
             "keep the fonts it had."
         )
+    if east_asian:
+        script_warning = _set_script_fonts(east_asian)
+        if script_warning:
+            warnings.append(script_warning)
 
     slides_processed = 0
     shapes_updated = 0

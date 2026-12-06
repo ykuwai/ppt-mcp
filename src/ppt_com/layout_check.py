@@ -226,8 +226,8 @@ _ORDER = (
     "off_slide", "overflow", "overlap", "stretched_picture", "blurry_picture", "low_contrast",
     "small_text", "cramped_text", "chart_overlap",
     "narrow_margin", "misaligned", "title_edge", "uneven_spacing", "uneven_sizes",
-    "number_order", "text_direction", "mixed_direction", "font_missing", "empty_placeholder",
-    "sample_text", "typo",
+    "number_order", "text_direction", "mixed_direction", "font_missing", "chart_font",
+    "empty_placeholder", "sample_text", "typo",
     "chart_sample_data", "missing_alt_text", "vague_link",
     "missing_title", "duplicate_titles", "unchecked_language",
     "inconsistent_titles",
@@ -4583,6 +4583,49 @@ def _fonts(slide_index, shapes, theme_fonts=None):
     return findings
 
 
+def _chart_fonts(slide_index, shapes, text_font):
+    """A chart whose Japanese is drawn in another font than the slide's text.
+
+    A chart names no font of its own unless one is set on it, and draws
+    Japanese in the theme's own font for Japanese. A deck whose text is set in
+    Hiragino Sans by name, or whose theme's East Asian font is, can still
+    have that font at 游ゴシック, which is thin when projected: round 10's
+    charts were in it on a deck otherwise all Hiragino Sans. Judged from the
+    saved file (``utils.package``), so only when it can be read.
+    """
+    findings = []
+    if not text_font:
+        return findings
+    for shape in shapes:
+        font = (shape.get("chart") or {}).get("japanese_font")
+        if not font or not shape.get("visible", True):
+            continue
+        drawn = font.get("font")
+        if not drawn or drawn.casefold() == text_font.casefold():
+            continue
+        name = shape["name"]
+        if font.get("by_name"):
+            fix = (f"Set the chart's font to '{text_font}' in PowerPoint: select "
+                   f"'{name}' and choose the font on the Home tab. No ppt tool sets "
+                   "a chart's font.")
+        else:
+            fix = (f"Set the theme's font for Japanese to '{text_font}' "
+                   f"(ppt_set_default_fonts east_asian='{text_font}' "
+                   "apply_to_existing=false): the chart follows it, and text set "
+                   "by name is left as it is.")
+        findings.append(_finding(
+            slide_index, "chart_font", [name],
+            f"The Japanese in the chart '{name}' is drawn in '{drawn}', not in "
+            f"'{text_font}' like the rest of the slide's text"
+            + ("." if font.get("by_name") else
+               f": the chart names no font, so it takes the theme's font for "
+               f"Japanese, which is '{drawn}'."),
+            fix,
+            severity="warning", fonts=[drawn],
+        ))
+    return findings
+
+
 def _empty_placeholders(slide_index, shapes):
     findings = []
     for shape in shapes:
@@ -4636,6 +4679,7 @@ def slide_findings(slide, slide_w, slide_h, only=None, trust_template=True):
         + _typos(index, shapes)
         + _chart_sample_data(index, shapes)
         + _fonts(index, shapes, slide.get("theme_fonts"))
+        + _chart_fonts(index, shapes, slide.get("japanese_font"))
         + _stretched(index, shapes, slide_w * slide_h)
         + _blurry(index, shapes)
         + _small_text(index, shapes)
@@ -6501,6 +6545,9 @@ def _with_package(slides, facts):
         aspects, pixels, charts = entries("pictures"), entries("pixels"), entries("charts")
         described, scales, links = entries("described"), entries("text_scale"), entries("links")
         languages = entries("languages")
+        japanese = (facts.get("japanese_text") or {}).get(index)
+        if japanese:
+            slide["japanese_font"] = japanese
         stack = (facts.get("order") or {}).get(index) or []
         # PowerPoint for Mac gives no id, so a shape's place in the stack
         # stands in for it: Apple Events count shapes in the file's order.
@@ -6869,6 +6916,8 @@ def register_tools(mcp):
         - blurry_picture: a picture drawn larger than its image's pixels
         - chart_overlap: data labels on each other, or a legend or title on
           the plot (Windows only)
+        - chart_font: a chart's Japanese drawn in another font than the
+          slide's text, often the theme's 游ゴシック (read from the saved file)
         - missing_alt_text: a picture, chart or SmartArt with no alt text
         - vague_link: a link whose words say nothing on their own ("click
           here", "read more"), which is all a screen reader's list of links
