@@ -69,12 +69,16 @@ class FrozenRedraw:
             self.hwnd = _find_ppt_hwnd()
         if self.hwnd and _WIN32_AVAILABLE:
             try:
-                # Returns nonzero on success. Only one window can be locked
-                # system-wide; if another lock is active this fails and we
-                # simply proceed without suppression.
-                self._locked = bool(win32gui.LockWindowUpdate(self.hwnd))
-            except Exception:
-                logger.warning("Failed to lock PowerPoint window for redraw")
+                # pywin32 answers None on success and raises on failure; the
+                # bare Win32 call answers nonzero on success. Taking None for
+                # a failure left every lock held and unreleased, so each
+                # later lock failed (2026-12-06, the warning on every call).
+                # Only one window can be locked system-wide; if another lock
+                # is active this fails and we proceed without suppression.
+                answer = win32gui.LockWindowUpdate(self.hwnd)
+                self._locked = answer is None or bool(answer)
+            except Exception as exc:
+                logger.debug("Could not lock PowerPoint window for redraw: %s", exc)
                 self._locked = False
         return self
 
@@ -84,8 +88,8 @@ class FrozenRedraw:
                 # Passing 0 unlocks; the system repaints the accumulated
                 # invalid regions automatically.
                 win32gui.LockWindowUpdate(0)
-            except Exception:
-                logger.warning("Failed to unlock PowerPoint window for redraw")
+            except Exception as exc:
+                logger.warning("Failed to unlock PowerPoint window for redraw: %s", exc)
             finally:
                 self._locked = False
         return False  # never suppress exceptions

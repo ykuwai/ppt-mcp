@@ -53,6 +53,35 @@ def test_locks_and_unlocks_around_block(fake_win32):
     assert fake_win32.lock_calls == [12345, 0]
 
 
+class _PyWin32Style(_FakeWin32):
+    """pywin32's own convention: None on success, an exception on failure."""
+
+    def __init__(self):
+        super().__init__()
+        self.locked = None
+
+    def LockWindowUpdate(self, hwnd):
+        self.lock_calls.append(hwnd)
+        if hwnd == 0:
+            self.locked = None
+            return None
+        if self.locked is not None:
+            raise OSError("another window is locked")
+        self.locked = hwnd
+        return None
+
+
+def test_a_lock_pywin32_answers_with_none_is_released(monkeypatch):
+    fake = _PyWin32Style()
+    monkeypatch.setattr(redraw, "_WIN32_AVAILABLE", True)
+    monkeypatch.setattr(redraw, "win32gui", fake, raising=False)
+    for _ in range(2):
+        with FrozenRedraw() as fr:
+            assert fr._locked
+    assert fake.lock_calls == [12345, 0, 12345, 0]
+    assert fake.locked is None
+
+
 def test_unlocks_even_when_block_raises(fake_win32):
     with pytest.raises(ValueError):
         with FrozenRedraw():
