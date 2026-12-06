@@ -391,7 +391,7 @@ Un cliente envía la descripción de cada herramienta que lista con cada petici�
 |---|---|
 | `ppt_describe` | Sin nombres, la lista de todas las herramientas, una línea por cada una. Con nombres, su descripción completa y sus argumentos. |
 | `ppt_run` | Ejecuta una herramienta: `{"tool": "ppt_add_textbox", "params": {...}}`. |
-| `ppt_run_steps` | Ejecuta varias en orden, en una sola llamada. Un paso puede usar lo que respondió uno anterior: `"$prev.shape_name"` es el `shape_name` del paso anterior, `"$2.shape_name"` el del segundo paso. El primer paso que falla termina la ejecución e indica por qué. |
+| `ppt_run_steps` | Ejecuta varias en orden, en una sola llamada. Un paso puede usar lo que respondió uno anterior: `"$prev.shape_name"` es el `shape_name` del paso anterior, `"$2.shape_name"` el del segundo paso. El primer paso que falla termina la ejecución e indica por qué, con `resume_from`: envía los mismos pasos otra vez, ese ya corregido, con `start_from` igual a ese número, y los pasos que ya se aplicaron no se repiten. |
 
 Las herramientas en sí son las mismas, con los mismos argumentos, comprobaciones y respuestas, y `presentation` se pasa de la misma manera. El modelo consulta `ppt_describe` antes de usar una herramienta por primera vez, lo que cuesta una llamada. Al crear la misma presentación de 12 diapositivas con Claude Code, el contexto llegó como máximo a 136k tokens en modo catálogo frente a 206k con todas las herramientas listadas, y la ejecución costó un tercio menos.
 

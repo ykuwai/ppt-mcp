@@ -141,7 +141,9 @@ def test_ppt_run_steps_with_a_failing_step_is_an_error_and_stops_there(srv, flag
     step = summary["steps"][1]
     assert step["error"] == FAILURE["error"]
     assert step["details"] == {k: v for k, v in FAILURE.items() if k != "error"}
-    assert summary["error"] == f"Step 2 (ppt_refuse) failed: {FAILURE['error']}"
+    assert summary["error"].startswith(f"Step 2 (ppt_refuse) failed: {FAILURE['error']}. ")
+    assert "call again with start_from 2" in summary["error"]
+    assert summary["resume_from"] == 2
 
 
 def test_ppt_run_steps_without_stopping_runs_on_and_counts_the_failures(srv, flagged):

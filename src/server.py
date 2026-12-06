@@ -499,7 +499,7 @@ Standard 16:9 slide = 960 × 540 pt. Always ensure sufficient contrast between t
 
 **Placeholders.** Titles go in the title placeholder, so `ppt_get_all_text`, the outline and the title checks see them. On a "Title and Content" layout the body is an Object placeholder: `placeholder_type: "body"` does not find it; use `"object"` or the `placeholder_index` from `ppt_list_placeholders`.
 
-**Steps.** In `ppt_run_steps`, a failing step stops the run, and the steps before it have already landed: run again only the failed step and those after it, or shapes are added twice. A `$prev.key` reference must be the whole string value.
+**Steps.** In `ppt_run_steps`, a failing step stops the run, and the steps before it have already landed: send the same steps again, the failed one fixed, with `start_from` set to the `resume_from` the answer gives, or shapes are added twice. A `$prev.key` reference must be the whole string value.
 """ + _skills.instructions_note()
     + _MACOS_NOTE,
 )
@@ -1236,6 +1236,10 @@ async def _run(tool, params, presentation):
     return _content_of(await mcp.call_tool(tool, arguments))
 
 
+# A step start_from left out: it ran in an earlier call, not in this one.
+_SKIPPED = object()
+
+
 def _resolve_refs(value, results):
     """Replace "$prev.key" and "$N.key" (N counts steps from 1) with what that
     step answered, read from its JSON result."""
@@ -1252,6 +1256,11 @@ def _resolve_refs(value, results):
         index = int(which) - 1
     else:
         return value
+    if 0 <= index < len(results) and results[index] is _SKIPPED:
+        raise ToolError(
+            f"'{value}' refers to step {index + 1}, which start_from left out, so "
+            "it has no result in this run. Write the value itself, from the "
+            "answer of the run where that step landed.")
     if not 0 <= index < len(results) or results[index] is None:
         raise ToolError(f"'{value}' refers to a step that has no result.")
     node = results[index]
@@ -1304,7 +1313,7 @@ async def ppt_run(tool: str, params: dict | None = None, presentation: str | Non
 
 @mcp.tool(name="ppt_run_steps")
 async def ppt_run_steps(steps: list[dict], presentation: str | None = None,
-                        stop_on_error: bool = True):
+                        stop_on_error: bool = True, start_from: int = 1):
     """Run several PowerPoint tools in order, in one call.
 
     Each step is {"tool": name, "params": {...}}. A value "$prev.key" is
@@ -1312,12 +1321,26 @@ async def ppt_run_steps(steps: list[dict], presentation: str | None = None,
     step's, so a step can use the shape the one before it made. The answer
     lists each step's result; images (slide previews) follow it. A step
     fails when its tool raises or answers {"error": ...}; with
-    stop_on_error, the first failing step ends the run and says why.
+    stop_on_error, the first failing step ends the run, says why, and
+    gives resume_from: the steps before it have landed, so send the same
+    steps again, the failed one fixed, with start_from set to that number
+    to run it and the rest without doing the earlier ones twice. A step
+    left out that way has no result here: a reference to it is an error
+    naming it, so write its value from the earlier answer instead.
     """
+    if not isinstance(start_from, int) or not 1 <= start_from <= max(len(steps), 1):
+        raise ToolError(
+            f"start_from {start_from!r} is not a step: give a number from 1 to "
+            f"{len(steps)}, the step to run first.")
     report, results, images, failed = [], [], [], []
     for number, step in enumerate(steps, start=1):
         step = step if isinstance(step, dict) else {}
         tool = step.get("tool")
+        if number < start_from:
+            report.append({"step": number, "tool": tool,
+                           "skipped": "before start_from"})
+            results.append(_SKIPPED)
+            continue
         try:
             params = _resolve_refs(step.get("params") or {}, results)
             blocks = await _run(tool, params, step.get("presentation", presentation))
@@ -1350,13 +1373,22 @@ async def ppt_run_steps(steps: list[dict], presentation: str | None = None,
         report.append({"step": number, "tool": tool, "result": data})
         images += [b for b in blocks if getattr(b, "type", "") == "image"]
         results.append(data)
-    summary = {"steps": report, "ran": len(report), "of": len(steps)}
+    skipped = start_from - 1
+    summary = {"steps": report, "ran": len(report) - skipped, "of": len(steps)}
+    if skipped:
+        summary["skipped"] = skipped
+    if failed and stop_on_error:
+        summary["resume_from"] = failed[0][0]
     if failed:
         # A top-level "error", so the run is marked failed (isError true) by
         # the same rule as any tool's own answer; see _flag_failure.
         number, tool, message = failed[0]
         more = f" ({len(failed)} steps failed)" if len(failed) > 1 else ""
         summary["error"] = f"Step {number} ({tool}) failed: {message}{more}"
+        if stop_on_error:
+            summary["error"] += (
+                f". Steps before it have landed: fix step {number} and call again "
+                f"with start_from {number}.")
     summary = json.dumps(summary, ensure_ascii=False)
     return [summary, *images] if images else summary
 

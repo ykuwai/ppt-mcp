@@ -329,6 +329,38 @@ class TestRunSteps:
                                       "error": report["steps"][1]["error"]}
         assert "Error executing tool ppt_fail" in report["steps"][1]["error"]
 
+    def test_a_stopped_run_says_where_to_resume(self, probes):
+        report, _ = steps(probes, [
+            {"tool": "ppt_make", "params": {"name": "Card"}},
+            {"tool": "ppt_fail", "params": {}},
+            {"tool": "ppt_echo", "params": {"value": "$1.shape_name"}},
+        ])
+        assert report["resume_from"] == 2
+        assert "start_from 2" in report["error"]
+
+    def test_start_from_runs_the_rest_and_leaves_the_earlier_steps_alone(self, probes):
+        report, _ = steps(probes, [
+            {"tool": "ppt_fail", "params": {}},
+            {"tool": "ppt_make", "params": {"name": "Card"}},
+            {"tool": "ppt_echo", "params": {"value": "$prev.shape_name"}},
+        ], start_from=2)
+        assert (report["ran"], report["of"], report["skipped"]) == (2, 3, 1)
+        assert report["steps"][0] == {"step": 1, "tool": "ppt_fail",
+                                      "skipped": "before start_from"}
+        assert report["steps"][2]["result"]["value"] == "Card"
+        assert "error" not in report and "resume_from" not in report
+
+    def test_a_reference_to_a_step_left_out_says_so(self, probes):
+        report, _ = steps(probes, [
+            {"tool": "ppt_make", "params": {"name": "Card"}},
+            {"tool": "ppt_echo", "params": {"value": "$1.shape_name"}},
+        ], start_from=2)
+        assert "step 1, which start_from left out" in report["steps"][1]["error"]
+
+    def test_start_from_past_the_last_step_is_refused(self, probes):
+        with pytest.raises(Exception, match="start_from 4 is not a step"):
+            run(probes.ppt_run_steps, [{"tool": "ppt_bare"}], start_from=4)
+
     def test_a_refusal_in_a_step_keeps_its_reason(self, probes):
         report, _ = steps(probes, [{"tool": "ppt_refuse", "params": {}}])
         assert "slide 9 does not exist" in report["steps"][0]["error"]
