@@ -243,13 +243,16 @@ def _drawn_in(typeface, faces, family):
 
 
 def _japanese_text(slide, faces, inherited):
-    """The font most of the slide's Japanese text is drawn in, or None.
+    """The font most of the slide's Japanese body text is drawn in, or None.
 
-    Counted by character, over the runs of its text shapes. A run's East
-    Asian font is its own, its paragraph's, or ``inherited(shape, level)``:
-    the shape's list style, its layout's and master's for a placeholder.
-    Where none names one, or names the theme's, it is the theme's Japanese
-    font, the heading one for a title.
+    Counted by character, over the runs of its text shapes other than the
+    title, which is a chart's text's match no more than a heading is: it is
+    often set in a heading weight (Hiragino Sans W6) or left in the theme's
+    游ゴシック Light, neither of which is a font to put a chart in. A run's
+    East Asian font is its own, its paragraph's, or ``inherited(shape,
+    level)``: the shape's list style, its layout's and master's for a
+    placeholder. Where none names one, or names the theme's, it is the
+    theme's Japanese body font.
     """
     counts = {}
     for shape in slide.iter("{%s}sp" % _NS["p"]):
@@ -257,8 +260,9 @@ def _japanese_text(slide, faces, inherited):
         if body is None:
             continue
         holder = shape.find("p:nvSpPr/p:nvPr/p:ph", _NS)
-        family = ("major" if holder is not None and holder.get("type") in _TITLE_PLACEHOLDERS
-                  else "minor")
+        if holder is not None and holder.get("type") in _TITLE_PLACEHOLDERS:
+            continue
+        family = "minor"
         for paragraph in body.iter(_A_PARAGRAPH):
             props = paragraph.find("a:pPr", _NS)
             level = int(props.get("lvl", "0")) + 1 if props is not None else 1

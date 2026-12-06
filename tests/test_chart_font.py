@@ -123,12 +123,29 @@ class TestReadFromTheFile:
 
         assert "japanese_font" not in facts["charts"][1]["グラフ"]
 
-    def test_text_is_counted_by_character_and_a_title_takes_the_heading_font(self, tmp_path):
+    def test_text_is_counted_by_character(self, tmp_path):
         facts = deck(tmp_path, [
-            text_box("タイトル", "配車業務の見直しのご提案", title=True),
-            text_box("本文", "連絡", ea="Hiragino Sans", shape_id=4)], chart())
+            text_box("本文", "配車業務の見直しのご提案", shape_id=3),
+            text_box("注記", "連絡", ea="Hiragino Sans", shape_id=4)], chart())
 
-        assert facts["japanese_text"] == {1: "游ゴシック Light"}
+        assert facts["japanese_text"] == {1: "游ゴシック"}
+
+    def test_the_title_is_not_what_a_chart_is_matched_with(self, tmp_path):
+        """A long title in a heading weight would otherwise outvote a short
+        body, and the fix would put the whole deck in Hiragino Sans W6."""
+        facts = deck(tmp_path, [
+            text_box("タイトル", "時間外労働の上限に近いドライバーが9名います",
+                     ea="Hiragino Sans W6", title=True),
+            text_box("本文", "連絡", ea="Hiragino Sans", shape_id=4)], chart(ea="Hiragino Sans"))
+
+        assert facts["japanese_text"] == {1: "Hiragino Sans"}
+        shape = chart_shape(facts["charts"][1]["グラフ"]["japanese_font"])
+        assert layout_check._chart_fonts(1, [shape], facts["japanese_text"][1]) == []
+
+    def test_a_slide_with_only_a_title_is_not_judged(self, tmp_path):
+        facts = deck(tmp_path, [text_box("タイトル", "配車業務の見直し", title=True)], chart())
+
+        assert facts["japanese_text"] == {1: None}
 
 
 def chart_shape(font):
