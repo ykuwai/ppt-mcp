@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <strong>English (en)</strong> · <a href="i18n/README.ja.md">日本語 (ja)</a> · <a href="i18n/README.zh-CN.md">简体中文 (zh-CN)</a> · <a href="i18n/README.es.md">Español (es)</a> · <a href="i18n/README.pt-BR.md">Português (pt-BR)</a> · <a href="i18n/README.he.md">עברית (he)</a>
+  <strong>English (en)</strong> · <a href="docs/README.ja.md">日本語 (ja)</a> · <a href="docs/README.zh-CN.md">简体中文 (zh-CN)</a> · <a href="docs/README.es.md">Español (es)</a> · <a href="docs/README.pt-BR.md">Português (pt-BR)</a> · <a href="docs/README.he.md">עברית (he)</a>
 </p>
 
 <p align="center">
@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <strong>Real-time PowerPoint control on Windows and macOS —<br>an MCP server with <!--tools-->157<!--/tools--> tools for AI agents and developers.</strong>
+  <strong>Real-time PowerPoint control on Windows and macOS —<br>an MCP server with <!--tools-->160<!--/tools--> tools for AI agents and developers.</strong>
 </p>
 
 ---
@@ -290,7 +290,7 @@ Auto-fix strategies include widening text boxes and inserting soft returns.
 - **Small text** — text under 10 pt, which a projected slide loses, measured at the size PowerPoint draws text it shrinks to fit
 - **Blurry pictures** — a picture drawn larger than its image has pixels for
 - **Charts** — data labels running into each other, or a legend or title lying on the plot. Windows only: PowerPoint for Mac has no chart object to read
-- **Alt text** — a picture, chart or SmartArt graphic a screen reader cannot describe. `ppt_update_shape alt_text` sets it on Windows; PowerPoint for Mac does not let a tool set it, so there it is set by hand
+- **Alt text** — a picture, chart or SmartArt graphic a screen reader cannot describe. `ppt_update_shape alt_text` sets it, and `ppt_add_svg_icon alt_text` gives an icon one as it is placed; on a Mac both need the VBA add-in, and without it alt text is set by hand
 - **Fonts** — text in a font this computer does not have, so PowerPoint draws it in a stand-in, and Hebrew or Arabic drawn in another font than the one asked for
 - **Right-to-left text** — on a Hebrew or Arabic slide, a line of numbers only, such as "1948–1967", which PowerPoint draws left to right and a reader reads backwards, and a paragraph left to right in a file another program wrote. `ppt_set_paragraph_format direction='rtl'` sets a paragraph's direction and keeps the side it is aligned to
 - **Empty placeholders**, and, for the whole deck, **titles** that change size, position, alignment, weight, typeface or colour from slide to slide, or are typed in capitals among titles in normal case, **body text** a size or two off the rest of the deck's, and slides with **no title** or **the same title** as another, which a screen reader and the outline cannot tell apart. A right-aligned title, as in a Hebrew or Arabic deck, is compared on its right edge, and a title on a layout no other slide uses is held to where its layout puts it
@@ -304,6 +304,20 @@ Each issue names the shapes and says how to fix it, with the tool call and its v
 Each of those checks reads the slide back, which adds a moment to every write, more on the Mac. To leave the checking to `ppt_check_layout` alone, set `PPT_LAYOUT_CHECKS=off` in the server's `env`; the server's instructions then tell the model to run it after each few changes. The accepted values are `on` (the default) and `off`; anything else is ignored with a warning and the checks stay on. A change to the whole deck (theme, theme colours, font, default fonts, slide size) reads every slide before and after. On a deck of more than 300 shapes it reads neither, since that would take longer than the change, and says so under `layout_check_skipped`, leaving the deck to `ppt_check_layout`. Paragraph formatting, bullets, picture crops and formats, grouping, SmartArt, chart data, lines, deleting table rows and columns, splitting cells and copying slides are checked the same way. A slide copied into another open deck is not: the check reads the deck the server is working on.
 
 On a deck made from a template, the template is part of the check. The graphics its slide master and layouts draw are read, so a chart sized over the logo or a footnote on the confidentiality line is reported, and what the template designed is taken as meant: a placeholder still in the theme's colours, or a caption layout's own smaller title, is not held to the rest, and in a deck on two designs each design's titles are compared only with each other. Theme colours set with `ppt_set_theme_colors` are the caller's, so that call judges the placeholders in them too, and so does every later check once the theme's own text colour no longer reads on its background. PowerPoint for Mac exposes the master's graphics but not a layout's own, nor what is inside a group, so there the layout's graphics, its title's place, the theme's fonts and the text inside groups are read from the deck's saved file, while it holds what is on screen. On a deck not yet saved, or changed since, a layout's design is allowed for through its placeholders.
+
+### 📚 Skills: guides that come with the server
+
+The server ships two [Agent Skills](https://agentskills.io) that teach a model to use it well and to make slides worth looking at:
+
+| Skill | What it teaches |
+|---|---|
+| `slide-design` | A page frame (a short title, the message in a lead sentence, an object area that proves it), one accent colour on a pale grey page, flat cards, diagrams with short labels, Japanese wording and punctuation, and the habits that make slides look AI-made. With fourteen content patterns, the structural pages, and charts and tables, all in coordinates |
+| `deck-storytelling` | Planning a deck before building it: the brief, the order of pages for a sales deck, proposal, report, seminar, company introduction or white paper, one message per page, an outline to agree on, speaker notes |
+
+They reach a client in whichever way it reads them:
+- **As skills of the client's own.** A client that supports the MCP Skills extension (`io.modelcontextprotocol/skills`, on protocol revision 2026-07-28) lists them as `powerpoint:slide-design` and so on, and loads one when a task calls for it. Claude Code 2.1.331 or later does, in the terminal, the IDEs and the desktop app's Code tab. The server needs mcp 2.x for this, which `uvx ppt-mcp` installs; on mcp 1.x the two ways below still work.
+- **As resources**, `skill://<name>/SKILL.md` and the files it links to, for a client that reads MCP resources.
+- **Through the tool `ppt_read_skill`**, for any other client, Claude Desktop's chat among them: with no arguments it lists the skills, with `name` it returns one, with `name` and `file` one of its references. The server's instructions point the model at it.
 
 ## ⚙️ Advanced Configuration
 
@@ -375,7 +389,7 @@ A client sends the description of every tool it lists with every request, and th
 |---|---|
 | `ppt_describe` | With no names, the list of all the tools, one line each. With names, their full description and arguments. |
 | `ppt_run` | Runs one tool: `{"tool": "ppt_add_textbox", "params": {...}}`. |
-| `ppt_run_steps` | Runs several in order, in one call. A step can use what an earlier one answered: `"$prev.shape_name"` is the previous step's `shape_name`, `"$2.shape_name"` the second step's. The first step that fails ends the run and says why. |
+| `ppt_run_steps` | Runs several in order, in one call. A step can use what an earlier one answered: `"$prev.shape_name"` is the previous step's `shape_name`, `"$2.shape_name"` the second step's. The first step that fails ends the run and says why, with `resume_from`: send the same steps again, that one fixed, with `start_from` set to it, and the steps that already landed are not run twice. |
 
 The tools themselves are the same, with the same arguments, checks and answers, and `presentation` is passed the same way. The model asks `ppt_describe` before using a tool for the first time, which costs one call. Building the same 12-slide deck through Claude Code, the context peaked at 136k tokens in catalog mode against 206k with every tool listed, and the run cost a third less.
 
@@ -395,7 +409,7 @@ What catalog mode gives up is per-tool control in the client: approving or block
 
 ## 🍎 macOS support
 
-**With the VBA add-in, on by default, 3 tools refuse on macOS; without it, <!--mac-refusals-->10<!--/mac-refusals--> do. The rest work.** The <!--mac-refusals-->10<!--/mac-refusals--> are listed by name in
+**With the VBA add-in, on by default, 3 tools refuse on macOS; without it, <!--mac-refusals-->11<!--/mac-refusals--> do. The rest work.** The <!--mac-refusals-->11<!--/mac-refusals--> are listed by name in
 [MACOS_PORT.md](MACOS_PORT.md) section 6.1, and a test keeps that list honest.
 
 The same tools, the same arguments, the same answers. What differs is what

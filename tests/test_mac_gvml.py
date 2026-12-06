@@ -776,9 +776,66 @@ class TestChartEditors:
         }
         from gvml import Package, charts
 
-        assert charts.read_series(Package.from_bytes(deck.shapes[0].package).chart(), 2) == {
+        got = charts.read_series(Package.from_bytes(deck.shapes[0].package).chart(), 2)
+        assert {k: got[k] for k in ("color", "line_weight", "show_data_labels",
+                                    "data_label_font_size")} == {
             "color": "#FF0000", "line_weight": 2.0, "show_data_labels": True,
+            "data_label_font_size": None,
         }
+
+    def test_set_chart_series_label_size(self):
+        from ppt_mac.charts import _set_chart_series_impl
+
+        with _fake_deck(shapes=[("Sales", "chart", _fixture_bytes("chart"))]) as deck:
+            result = _set_chart_series_impl(1, "Sales", 1, None, True, None, 16)
+
+        assert result["success"] is True
+        from gvml import Package, charts
+
+        got = charts.read_series(Package.from_bytes(deck.shapes[0].package).chart(), 1)
+        assert got["data_label_font_size"] == 16
+
+    def test_set_chart_series_points_and_label_styles(self):
+        """One bar in the accent with white borders, and bold white labels
+        inside the bar's end naming the category with its value."""
+        from ppt_mac.charts import _set_chart_series_impl
+
+        with _fake_deck(shapes=[("Sales", "chart", _fixture_bytes("chart"))]) as deck:
+            result = _set_chart_series_impl(
+                1, "Sales", 1, None, True, None, 16, [None, "#1A8FE8"], "#FFFFFF",
+                "#FFFFFF", "inside_end", True, ["value", "category_name"])
+
+        assert result["success"] is True, result
+        from gvml import Package, charts
+
+        got = charts.read_series(Package.from_bytes(deck.shapes[0].package).chart(), 1)
+        assert got["point_colors"] == [None, "#1A8FE8", None, None]
+        assert got["point_line_colors"] == ["#FFFFFF"] * 4
+        assert (got["data_label_color"], got["data_label_bold"], got["data_label_position"]) == (
+            "#FFFFFF", True, "inside_end")
+        assert got["data_label_contents"] == ["value", "category_name"]
+
+    def test_set_chart_series_with_only_point_colours_is_pasted(self):
+        from ppt_mac.charts import _NOTHING_ASKED, _set_chart_series_impl
+
+        with _fake_deck(shapes=[("Sales", "chart", _fixture_bytes("chart"))]) as deck:
+            result = _set_chart_series_impl(1, "Sales", 1, None, None, None, None, ["#1A8FE8"])
+
+        assert result.get("note") != _NOTHING_ASKED
+        from gvml import Package, charts
+
+        got = charts.read_series(Package.from_bytes(deck.shapes[0].package).chart(), 1)
+        assert got["point_colors"][0] == "#1A8FE8"
+
+    def test_a_position_the_chart_cannot_take_changes_nothing(self):
+        from ppt_mac.charts import _set_chart_series_impl
+
+        before = _fixture_bytes("chart")
+        with _fake_deck(shapes=[("Sales", "chart", before)]) as deck:
+            with pytest.raises(ValueError, match="cannot put its labels at 'best_fit'"):
+                _set_chart_series_impl(1, "Sales", 1, "#FF0000", True, None, None, None, None,
+                                       None, "best_fit")
+            assert deck.shapes[0].package == before
 
     def test_a_series_past_the_end_is_the_windows_error(self):
         from ppt_mac.charts import _set_chart_series_impl

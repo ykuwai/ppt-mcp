@@ -14,6 +14,10 @@ from pydantic import (
     BaseModel, ConfigDict, Field, StringConstraints,
     field_validator, model_validator,
 )
+from ppt_com.layout_target import (
+    check_target, design_index_field, layout_name_field,
+    reaches_layout, slide_index_field, target_of,
+)
 
 from utils import deck_text
 from utils.offload import run_offloaded
@@ -44,6 +48,7 @@ from ppt_com.constants import (
     msoTextOrientationUpward, msoTextOrientationDownward,
     msoAnchorTop, msoAnchorMiddle, msoAnchorBottom,
     msoAnchorTopBaseline, msoAnchorBottomBaseLine,
+    ppBaselineAlignBaseline,
 )
 from ppt_com.shape_lookup import (
     PATH_SEPARATOR, resolve_shape as _get_shape, walk_group_children,
@@ -169,6 +174,21 @@ class TextFormatSpec(BaseModel):
         return v
 
 
+class SpanFormatSpec(TextFormatSpec):
+    """The formatting ppt_format_text_range gives a span or the frame."""
+
+    char_spacing: Optional[float] = Field(
+        default=None,
+        ge=-20.0,
+        le=100.0,
+        description=(
+            "Space between characters, in points: positive spreads the text, "
+            "negative tightens it, 0 is the font's own spacing. A large "
+            "Japanese heading often reads better at 1 to 3."
+        ),
+    )
+
+
 class RunSpec(TextFormatSpec):
     """A piece of text and the formatting it is written with."""
 
@@ -182,7 +202,7 @@ class RunSpec(TextFormatSpec):
     )
 
 
-class TextRangeSpec(TextFormatSpec):
+class TextRangeSpec(SpanFormatSpec):
     """One span of a text frame, and what to do to it.
 
     Prefer search_text. start is a 1-based character offset into a string
@@ -228,6 +248,13 @@ def _check_span(spec):
     return spec
 
 
+# Text written or matched as given: the model's str_strip_whitespace took a
+# soft return off the front of "\vスタッフに", so a span edit meant to break a
+# line before a word wrote the word alone and still answered success
+# (round 5, 2026-12-05). \v and \n are whitespace to str.strip().
+VerbatimText = Annotated[str, StringConstraints(strip_whitespace=False)]
+
+
 class SetTextInput(BaseModel):
     """Input for setting text content of a shape."""
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
@@ -236,7 +263,7 @@ class SetTextInput(BaseModel):
     shape_name_or_index: Union[str, int] = Field(
         ..., description="Shape name (str) or 1-based index (int). Prefer name — indices shift when shapes are added/removed"
     )
-    text: Optional[str] = Field(
+    text: Optional[VerbatimText] = Field(
         default=None,
         description=(
             "Text content. Use \n for paragraph breaks (Enter) "
@@ -245,7 +272,7 @@ class SetTextInput(BaseModel):
             "unless a span is given."
         ),
     )
-    search_text: Optional[str] = Field(
+    search_text: Optional[VerbatimText] = Field(
         default=None,
         description=(
             "Replace the span matching this text instead of the whole frame. "
@@ -332,7 +359,7 @@ class FormatTextInput(BaseModel):
     """Input for formatting all text in a shape."""
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    slide_index: int = Field(..., description="1-based slide index")
+    slide_index: Optional[int] = slide_index_field()
     shape_name_or_index: Union[str, int] = Field(
         ..., description="Shape name (str) or 1-based index (int). Prefer name — indices shift when shapes are added/removed"
     )
@@ -351,6 +378,16 @@ class FormatTextInput(BaseModel):
         default=None,
         description="Text highlight (marker) color as '#RRGGBB' hex string, or 'clear' to remove highlight. Requires Office 2019+.",
     )
+    char_spacing: Optional[float] = Field(
+        default=None,
+        ge=-20.0,
+        le=100.0,
+        description=(
+            "Space between characters, in points: positive spreads the text, "
+            "negative tightens it, 0 is the font's own spacing. A large "
+            "Japanese heading often reads better at 1 to 3."
+        ),
+    )
 
     @field_validator("color")
     @classmethod
@@ -367,6 +404,14 @@ class FormatTextInput(BaseModel):
         if not re.fullmatch(r"#[0-9A-Fa-f]{6}", v):
             raise ValueError("highlight_color must be '#RRGGBB' hex string or 'clear'")
         return v
+
+    layout_name: Optional[str] = layout_name_field()
+    design_index: Optional[int] = design_index_field()
+
+    @model_validator(mode="after")
+    def check_slide_or_layout(self):
+        check_target(self.slide_index, self.layout_name, self.design_index)
+        return self
 
 
 class FormatTextRangeInput(BaseModel):
@@ -402,7 +447,18 @@ class FormatTextRangeInput(BaseModel):
         description="Text highlight (marker) color as '#RRGGBB' hex string, or 'clear' to remove highlight. Requires Office 2019+.",
     )
 
-    base: Optional[TextFormatSpec] = Field(
+    char_spacing: Optional[float] = Field(
+        default=None,
+        ge=-20.0,
+        le=100.0,
+        description=(
+            "Space between characters, in points: positive spreads the text, "
+            "negative tightens it, 0 is the font's own spacing. A large "
+            "Japanese heading often reads better at 1 to 3."
+        ),
+    )
+
+    base: Optional[SpanFormatSpec] = Field(
         default=None,
         description=(
             "Formatting for the whole text frame, applied before ranges. Set "
@@ -457,7 +513,7 @@ class FormatTextRangeInput(BaseModel):
                     "start", "length", "search_text", "font_name",
                     "font_name_fareast", "font_size", "bold", "italic",
                     "underline", "color", "font_color_theme",
-                    "highlight_color",
+                    "highlight_color", "char_spacing",
                 ) if getattr(self, name) is not None
             ]
             if single:
@@ -494,7 +550,18 @@ class SetParagraphFormatInput(BaseModel):
     alignment: Optional[str] = Field(
         default=None, description="'left', 'center', 'right', 'justify', or 'distribute'"
     )
-    line_spacing: Optional[float] = Field(default=None, description="Line spacing multiplier")
+    line_spacing: Optional[float] = Field(default=None, gt=0, description="Line spacing multiplier")
+    line_spacing_pt: Optional[float] = Field(
+        default=None,
+        gt=0,
+        description=(
+            "Line spacing as an exact height in points, instead of a multiple. "
+            "Every line is then that tall whatever its characters' sizes, so a "
+            "number enlarged inside a sentence rises above the line instead of "
+            "pushing the line down. About 1.5 times the text's size: 30 for "
+            "20 pt text. Not with line_spacing."
+        ),
+    )
     space_before: Optional[float] = Field(default=None, description="Space before paragraph in points")
     space_after: Optional[float] = Field(default=None, description="Space after paragraph in points")
     indent_level: Optional[int] = Field(default=None, ge=1, le=9, description="Indent level (1-9)")
@@ -509,6 +576,15 @@ class SetParagraphFormatInput(BaseModel):
             "until it is. Set it on every right-to-left paragraph."
         ),
     )
+
+    @model_validator(mode="after")
+    def one_kind_of_line_spacing(self):
+        if self.line_spacing is not None and self.line_spacing_pt is not None:
+            raise ValueError(
+                "line_spacing is a multiple and line_spacing_pt an exact height "
+                "in points; give one of them, not both"
+            )
+        return self
 
 
 class SetBulletInput(BaseModel):
@@ -555,7 +631,13 @@ class SetBulletInput(BaseModel):
     )
     font_name: Optional[str] = Field(
         default=None, min_length=1,
-        description="Font used to render the bullet glyph (e.g. 'Wingdings'). Setting this implicitly disables UseTextFont.",
+        description=(
+            "Font used to render the bullet glyph (e.g. 'Wingdings'). Setting "
+            "this implicitly disables UseTextFont. An unnumbered bullet with "
+            "no bullet_char and no font_name is drawn in Arial at size 1.2: "
+            "the theme's font, which PowerPoint uses otherwise, draws the dot "
+            "too small to see (Hiragino Sans, Helvetica Neue)."
+        ),
     )
     numbered_style: Optional[str] = Field(
         default=None,
@@ -572,6 +654,16 @@ class SetBulletInput(BaseModel):
     use_text_font: Optional[bool] = Field(
         default=None,
         description="If true, bullet inherits the paragraph text font. Overridden by an explicit font_name.",
+    )
+    text_gap: Optional[float] = Field(
+        default=None, ge=0, le=144,
+        description=(
+            "Space from the bullet to the text, in points. Sets the hanging "
+            "indent of the shape's text ruler at this indent level, so it "
+            "applies to every paragraph of the shape at that level. Omitted "
+            "with an unnumbered bullet and no bullet_char or font_name, it is "
+            "the text's size; otherwise the gap is left as it is."
+        ),
     )
 
     @field_validator("bullet_type")
@@ -628,8 +720,8 @@ class FindReplaceTextInput(BaseModel):
     # mode. With forbid, the legacy field raises a clear ValidationError.
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    find_text: str = Field(..., min_length=1, description="Text to find")
-    replace_text: Optional[str] = Field(
+    find_text: VerbatimText = Field(..., min_length=1, description="Text to find")
+    replace_text: Optional[VerbatimText] = Field(
         default=None,
         description="Replacement text. Omit (or use dry_run) to run in find-only mode.",
     )
@@ -1828,13 +1920,39 @@ def _apply_font_props(font, font_name, font_name_fareast, font_size, bold, itali
         font.Color.ObjectThemeColor = get_theme_color_index(font_color_theme)
 
 
+def _char_spacing_warning(asked, got):
+    """A sentence when the character spacing read back is not the one asked for."""
+    if got is None or abs(got - asked) > 0.05:
+        return (f"char_spacing {asked} was asked for and the text reads back "
+                f"{got}. Set it again with ppt_format_text_range.")
+    return None
+
+
+def _apply_char_spacing(shape, spacing, start=None, length=None):
+    """Set the space between characters, on the whole frame or one span.
+
+    The legacy TextRange's Font has no spacing; TextFrame2's has, in points,
+    and counts characters the same way as TextRange.Characters. Its span is
+    taken through InvokeTypes: late-bound ``Characters(start, length)``
+    answers "does not support a collection" on Windows.
+    """
+    target = shape.TextFrame2.TextRange
+    if start is not None:
+        target = _get_textrange2_characters(target, start, length)
+    target.Font.Spacing = spacing
+    return _char_spacing_warning(spacing, target.Font.Spacing)
+
+
+@reaches_layout
 def _format_text_impl(slide_index, shape_name_or_index,
                        font_name, font_name_fareast, font_size, bold, italic, underline,
-                       color, font_color_theme, highlight_color) -> dict:
+                       color, font_color_theme, highlight_color, char_spacing=None,
+                       layout_name=None, design_index=None) -> dict:
     app = ppt._get_app_impl()
-    goto_slide(app, slide_index)
     pres = ppt._get_pres_impl()
-    slide = pres.Slides(slide_index)
+    if layout_name is None:
+        goto_slide(app, slide_index)
+    slide = target_of(pres, slide_index, layout_name, design_index)
     shape = _get_shape(slide, shape_name_or_index)
 
     if not shape.HasTextFrame:
@@ -1846,13 +1964,20 @@ def _format_text_impl(slide_index, shape_name_or_index,
     if highlight_color is not None:
         _apply_highlight(shape, highlight_color)
 
-    return {
+    warning = None
+    if char_spacing is not None:
+        warning = _apply_char_spacing(shape, char_spacing)
+
+    result = {
         "status": "success",
         "shape_name": shape.Name,
         "formatted_text": tr.Text,
         "start": tr.Start,
         "length": tr.Length,
     }
+    if warning:
+        result["warnings"] = [warning]
+    return result
 
 
 def _resolve_span(full_text, shape_name, start, length, search_text, occurrence):
@@ -1919,11 +2044,43 @@ def _format_span(shape, tr, start, length, spec) -> dict:
     )
     if spec.get("highlight_color") is not None:
         _apply_highlight(shape, spec["highlight_color"], start, length)
-    return {
+    entry = {
         "formatted_text": target.Text,
         "start": target.Start,
         "length": target.Length,
     }
+    warnings = []
+    if spec.get("char_spacing") is not None:
+        warning = _apply_char_spacing(shape, spec["char_spacing"], start, length)
+        if warning:
+            warnings.append(warning)
+    if spec.get("font_size") is not None:
+        warning = _align_baselines(tr)
+        if warning:
+            warnings.append(warning)
+    if warnings:
+        entry["warnings"] = warnings
+    return entry
+
+
+def _baseline_warning(got) -> Optional[str]:
+    return None if got == ppBaselineAlignBaseline else (
+        "The text's paragraphs did not take baseline alignment (read back "
+        f"{got!r}), so an enlarged span may sit higher than the text around it. "
+        "Set Format > Paragraph > Text alignment to Baseline in PowerPoint.")
+
+
+def _align_baselines(tr) -> Optional[str]:
+    """Stand characters of every size on one baseline.
+
+    A span set larger than its line (a number in a lead sentence) is centred
+    on the line by Japanese text's default alignment, so its foot sits above
+    the text around it. Baseline alignment stands it on the same line.
+    Returns a warning when PowerPoint does not keep it.
+    """
+    pf = tr.ParagraphFormat
+    pf.BaseLineAlignment = ppBaselineAlignBaseline
+    return _baseline_warning(pf.BaseLineAlignment)
 
 
 def _text_frame_of(slide_index, shape_name_or_index):
@@ -1976,7 +2133,8 @@ def _format_text_ranges_impl(slide_index, shape_name_or_index, base, ranges) -> 
 def _format_text_range_impl(slide_index, shape_name_or_index, start, length,
                               search_text, occurrence,
                               font_name, font_name_fareast, font_size, bold, italic, underline,
-                              color, font_color_theme, highlight_color) -> dict:
+                              color, font_color_theme, highlight_color,
+                              char_spacing=None) -> dict:
     shape, tr = _text_frame_of(slide_index, shape_name_or_index)
 
     start, length = _com_span(
@@ -1987,14 +2145,25 @@ def _format_text_range_impl(slide_index, shape_name_or_index, start, length,
         "underline": underline, "color": color,
         "font_color_theme": font_color_theme,
         "highlight_color": highlight_color,
+        "char_spacing": char_spacing,
     })
-
     return {"status": "success", "shape_name": shape.Name, **applied}
+
+
+def _line_spacing_warning(asked, exact, rule_lines, got):
+    """A sentence when the line spacing read back is not the one asked for."""
+    if bool(rule_lines) == exact or got is None or abs(got - asked) > 0.05:
+        kind = "an exact height of" if exact else "a multiple of"
+        return (f"Line spacing of {kind} {asked} was asked for and the paragraph "
+                f"reads back {got} {'lines' if rule_lines else 'pt'}. Set it again "
+                "with ppt_set_paragraph_format.")
+    return None
 
 
 def _set_paragraph_format_impl(slide_index, shape_name_or_index, paragraph_index,
                                  alignment, line_spacing, space_before, space_after,
-                                 indent_level, first_line_indent, direction=None) -> dict:
+                                 indent_level, first_line_indent, direction=None,
+                                 line_spacing_pt=None) -> dict:
     # Checked before anything is written, so a bad value changes nothing.
     if alignment is not None and alignment not in ALIGNMENT_MAP:
         raise ValueError(
@@ -2036,9 +2205,16 @@ def _set_paragraph_format_impl(slide_index, shape_name_or_index, paragraph_index
     if alignment is not None:
         pf.Alignment = ALIGNMENT_MAP[alignment]
 
-    if line_spacing is not None:
-        pf.LineRuleWithin = msoTrue
-        pf.SpaceWithin = line_spacing
+    warnings = []
+    for asked, exact in ((line_spacing, False), (line_spacing_pt, True)):
+        if asked is None:
+            continue
+        pf.LineRuleWithin = msoFalse if exact else msoTrue
+        pf.SpaceWithin = asked
+        warning = _line_spacing_warning(asked, exact, pf.LineRuleWithin == msoTrue,
+                                        pf.SpaceWithin)
+        if warning:
+            warnings.append(warning)
 
     if space_before is not None:
         pf.LineRuleBefore = msoFalse
@@ -2054,17 +2230,54 @@ def _set_paragraph_format_impl(slide_index, shape_name_or_index, paragraph_index
     if first_line_indent is not None:
         pf.FirstLineIndent = first_line_indent
 
-    return {
+    result = {
         "status": "success",
         "shape_name": shape.Name,
         "paragraph_index": paragraph_index or "all",
     }
+    if warnings:
+        result["warnings"] = warnings
+    return result
+
+
+BULLET_FONT = "Arial"
+BULLET_SIZE = 1.2
+
+
+def bullet_look(bullet_type, bullet_char, font_name, size, use_text_font):
+    """The font and size to give the bullet, and whether its gap follows the text.
+
+    A plain unnumbered bullet takes the theme's font when none is named, and
+    in Hiragino Sans or Helvetica Neue that dot is about 1.5 pt across at
+    20 pt text: there, but too small to see (2026-12-05). Arial at 1.2 reads
+    as a bullet. A caller who names a character, a font or the text's font
+    keeps what they asked for.
+    """
+    plain = (bullet_type == "unnumbered" and bullet_char is None
+             and font_name is None and not use_text_font)
+    if not plain:
+        return font_name, size, False
+    return BULLET_FONT, BULLET_SIZE if size is None else size, True
+
+
+def gap_warning(asked, got) -> Optional[str]:
+    if got is None or abs(got - asked) > 0.5:
+        return (f"text_gap {asked:g} did not take: the ruler reads {got}. "
+                "The bullet may sit at another distance from the text.")
+    return None
+
+
+def _set_text_gap(shape, level, gap) -> Optional[str]:
+    ruler_level = shape.TextFrame.Ruler.Levels(level)
+    ruler_level.LeftMargin = ruler_level.FirstMargin + gap
+    return gap_warning(gap, ruler_level.LeftMargin - ruler_level.FirstMargin)
 
 
 def _set_bullet_impl(slide_index, shape_name_or_index, paragraph_index,
                        bullet_type, bullet_char, bullet_start_value,
                        indent_level, color, size, font_name,
-                       numbered_style, use_text_color, use_text_font) -> dict:
+                       numbered_style, use_text_color, use_text_font,
+                       text_gap=None) -> dict:
     app = ppt._get_app_impl()
     goto_slide(app, slide_index)
     pres = ppt._get_pres_impl()
@@ -2080,6 +2293,11 @@ def _set_bullet_impl(slide_index, shape_name_or_index, paragraph_index,
         target = tr.Paragraphs(paragraph_index)
     else:
         target = tr
+
+    font_name, size, gap_follows_text = bullet_look(
+        bullet_type, bullet_char, font_name, size, use_text_font)
+    if text_gap is None and gap_follows_text:
+        text_gap = round(float(target.Paragraphs(1).Font.Size or 0)) or None
 
     # bullet_type has already been coerced to "numbered" at the Pydantic
     # layer when numbered_style is set, so we can trust it here.
@@ -2130,7 +2348,13 @@ def _set_bullet_impl(slide_index, shape_name_or_index, paragraph_index,
     effective_use_text_color = False if color is not None else use_text_color
     effective_use_text_font = False if font_name is not None else use_text_font
 
-    return {
+    warnings = []
+    if text_gap is not None and bullet_type_val != ppBulletNone:
+        warning = _set_text_gap(shape, indent_level or 1, text_gap)
+        if warning:
+            warnings.append(warning)
+
+    result = {
         "status": "success",
         "shape_name": shape.Name,
         "paragraph_index": paragraph_index or "all",
@@ -2142,7 +2366,11 @@ def _set_bullet_impl(slide_index, shape_name_or_index, paragraph_index,
         "font_name": font_name,
         "use_text_color": effective_use_text_color,
         "use_text_font": effective_use_text_font,
+        "text_gap": text_gap,
     }
+    if warnings:
+        result["warnings"] = warnings
+    return result
 
 
 def _searchable_shapes(slide, include_groups):
@@ -2488,12 +2716,14 @@ def format_text(params: FormatTextInput) -> str:
             params.font_name, params.font_name_fareast,
             params.font_size, params.bold, params.italic,
             params.underline, params.color, params.font_color_theme,
-            params.highlight_color,
+            params.highlight_color, params.char_spacing,
+            params.layout_name, params.design_index,
         )
         warn = font_size_warning(params.font_size)
         if warn:
             result["warning"] = warn
-        report_layout(result, params.slide_index, touched_names(result))
+        if params.layout_name is None:
+            report_layout(result, params.slide_index, touched_names(result))
         return json.dumps(result)
     except Exception as e:
         return json.dumps({"error": str(e)})
@@ -2536,7 +2766,7 @@ def format_text_range(params: FormatTextRangeInput) -> str:
             params.font_name, params.font_name_fareast,
             params.font_size, params.bold, params.italic,
             params.underline, params.color, params.font_color_theme,
-            params.highlight_color,
+            params.highlight_color, params.char_spacing,
         )
         warn = font_size_warning(params.font_size)
         if warn:
@@ -2555,7 +2785,7 @@ def set_paragraph_format(params: SetParagraphFormatInput) -> str:
             params.slide_index, params.shape_name_or_index, params.paragraph_index,
             params.alignment, params.line_spacing, params.space_before,
             params.space_after, params.indent_level, params.first_line_indent,
-            params.direction,
+            params.direction, params.line_spacing_pt,
         )
         report_layout(result, params.slide_index,
                       touched_names(result) or [params.shape_name_or_index])
@@ -2573,6 +2803,7 @@ def set_bullet(params: SetBulletInput) -> str:
             params.bullet_type, params.bullet_char, params.bullet_start_value,
             params.indent_level, params.color, params.size, params.font_name,
             params.numbered_style, params.use_text_color, params.use_text_font,
+            params.text_gap,
         )
         report_layout(result, params.slide_index,
                       touched_names(result) or [params.shape_name_or_index])
@@ -2682,7 +2913,14 @@ def get_all_text(params: GetAllTextInput) -> str:
 # ---------------------------------------------------------------------------
 
 def _is_latin(text: str) -> bool:
-    """Return True if text is primarily Latin characters."""
+    """Return True if text is primarily Latin characters.
+
+    A line with any Japanese or Chinese in it is not: 「Node.jsを導入」 and
+    「Slackで聞く」 are mostly Latin letters, yet counted as one or two words
+    they were reported as too short after a line break.
+    """
+    if any(ord(c) >= 0x3000 for c in text):
+        return False
     latin = sum(1 for c in text if c.isascii() and c.isalpha())
     return latin > len(text) * 0.5
 
@@ -2752,6 +2990,57 @@ def _find_best_vbreak(prev_line_text, widow_text):
     valid.sort(key=lambda x: (x[1], x[0]), reverse=True)
     pos = valid[0][0]
     return pos, prev_line_text[:pos], prev_line_text[pos:] + widow_text
+
+
+# A particle belongs to the word in front of it, so a wrapped line that starts
+# with one splits a phrase: 「スタッフ／に1人ずつ」 (round 5, 2026-12-05).
+# Longest first, so 「から」 is matched before 「か」 could be.
+_PARTICLES = ("から", "まで", "より", "を", "に", "が", "は", "の", "へ", "で", "と", "も", "や")
+# Words that start with a particle's kana and are not one.
+_NOT_PARTICLES = ("でき", "では", "でも", "とき", "とても", "ともに", "もの", "もし", "もっと",
+                  "もう", "はじめ", "はず", "には", "のみ", "やす", "よう")
+_WORD_TYPES = ("kanji", "katakana", "digit", "latin")
+
+
+def split_phrases(lines):
+    """Wrapped lines that start with a particle torn from the word before it.
+
+    ``lines`` are the text of each line as drawn, a typed break ending a line
+    with \r (paragraph) or \n (soft return). A soft return put in the wrong
+    place tears a phrase as wrapping does (「スタッフが締切／までに」, round 5),
+    so both are looked at; a new paragraph is a new thought and is not.
+    """
+    found = []
+    for li in range(2, len(lines) + 1):
+        prev = lines[li - 2]
+        if prev.endswith("\r"):
+            continue
+        prev, cur = prev.rstrip(), lines[li - 1].rstrip("\r\n")
+        if not prev or not cur:
+            continue
+        last = _char_type(prev[-1]) if prev[-1] != "\u30fc" else "katakana"
+        if last not in _WORD_TYPES:
+            continue
+        particle = next((p for p in _PARTICLES if cur.startswith(p)), None)
+        if particle is None or cur.startswith(_NOT_PARTICLES):
+            continue
+        start = len(prev)
+        while start > 0 and (_char_type(prev[start - 1]) == last
+                             or (last == "katakana" and prev[start - 1] == "\u30fc")):
+            start -= 1
+        word = prev[start:]
+        found.append({
+            "line_index": li,
+            "line_text": cur,
+            "prev_line_text": prev,
+            "type": "split_phrase",
+            "particle": particle,
+            "word": word,
+            "fix": (f"The line starts with 「{particle}」, torn from 「{word}」 at the end of the "
+                    f"line before: put a soft return (\\u000b) in front of 「{word}」, or "
+                    "reword or widen the box so the phrase stays on one line."),
+        })
+    return found
 
 
 def _get_widows(shape, max_chars, max_words):
@@ -2980,6 +3269,14 @@ def _check_typography_impl(slide_indices, max_chars, max_words,
                         "shape_name": shape.Name,
                         "shape_width": round(shape.Width, 2),
                         **vb,
+                    })
+                lines = [tr.Lines(i).Text for i in range(1, tr.Lines().Count + 1)]
+                for sp in split_phrases(lines):
+                    issues.append({
+                        "slide_index": si,
+                        "shape_name": shape.Name,
+                        "shape_width": round(shape.Width, 2),
+                        **sp,
                     })
 
             if not widows:

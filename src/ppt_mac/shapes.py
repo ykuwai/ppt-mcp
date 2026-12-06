@@ -27,6 +27,7 @@ from appscript import k
 from appscript.reference import CommandError
 
 from backend.unsupported import refusal as _refusal
+from ppt_mac.layouts import layout_target_refusal
 from backend.mac_ae import (
     count,
     elements,
@@ -54,7 +55,7 @@ from backend.mac_enums import (
 )
 from ppt_com.constants import (
     DASH_STYLE_MAP, DASH_STYLE_NAMES, GRADIENT_STYLE_MAP, SHAPE_TYPE_NAMES,
-    msoBringForward, msoGroup, msoSendToBack, ppAutoSizeNone,
+    msoBringForward, msoGroup, msoSendToBack, ppAutoSizeNone, ppAutoSizeShapeToFitText,
 )
 from utils.color import rgb_list_to_hex
 from utils.navigation import goto_slide
@@ -537,8 +538,11 @@ def _add_shape_impl(
     fill_color, fill_type, fill_color2, fill_gradient_style, fill_transparency,
     line_visible, line_color, line_weight,
     corner_radius, corner_radius_pt,
-    zorder="front",
+    zorder="front", rotation=None,
+    layout_name=None, design_index=None,
 ):
+    if layout_name is not None:
+        return layout_target_refusal("ppt_add_shape")
     # Both names are checked here rather than where they are used, so a
     # misspelling costs nothing. Checked later, it left a styled shape on the
     # slide and handed the caller an error for it.
@@ -575,6 +579,16 @@ def _add_shape_impl(
             line_visible, line_color, line_weight, corner_radius, corner_radius_pt,
             width, height,
         )
+        # Before the move: place_in_zorder leaves this reference on whatever
+        # shape inherits its index.
+        if rotation is not None:
+            from ppt_com.shapes import _rotation_warning
+
+            raw(shape, _ROTATION).set(rotation)
+            got = raw(shape, _ROTATION).get()
+            warning = _rotation_warning(rotation, None if is_missing(got) else got)
+            if warning:
+                result.setdefault("warnings", []).append(warning)
         # Here rather than inside _apply_shape_attrs, which knows about a
         # shape and not about the slide it sits on.
         placed = place_in_zorder(slide, shape, zorder)
@@ -722,8 +736,12 @@ def _apply_line_visibility(line, visible: bool):
 def _add_textbox_impl(
     slide_index, left, top, width, height, text,
     font_name, font_size, bold, italic, font_color, align,
-    vertical_anchor, zorder="front",
+    vertical_anchor, zorder="front", auto_size=None,
+    margin_left=None, margin_right=None, margin_top=None, margin_bottom=None,
+    layout_name=None, design_index=None,
 ):
+    if layout_name is not None:
+        return layout_target_refusal("ppt_add_textbox")
     # Before the first Apple Event, so a misspelled name costs neither a stray
     # text box on the slide nor a jump to a slide the caller was not looking at.
     _validate_align(align)
@@ -752,6 +770,12 @@ def _add_textbox_impl(
         textbox, width, height,
         expected_type=k.shape_type_text_box, what="text box",
     )
+    # Before the text, so a box that grows to its text grows with these.
+    frame = textbox.text_frame
+    for value, member in ((margin_left, frame.margin_left), (margin_right, frame.margin_right),
+                          (margin_top, frame.margin_top), (margin_bottom, frame.margin_bottom)):
+        if value is not None:
+            member.set(value)
     if text:
         text = text.replace("\n", "\r")  # \n -> paragraph break (Enter)
         # \v (vertical tab) -> line break (Shift+Enter), passed through as it is
@@ -772,10 +796,17 @@ def _add_textbox_impl(
     # Inline vertical anchor, which saves a follow-up ppt_set_textframe call.
     # A text box shrinks to its text as soon as the text is written, so a 120 pt
     # box asked to sit its text in the middle came back 27 pt tall with nothing
-    # to centre in. Off the top, the box keeps the height it was given.
-    if vertical_anchor is not None and vertical_anchor.lower() != "top":
+    # to centre in. Off the top, or with auto_size 'none', the box keeps the
+    # height it was given.
+    keep = auto_size == "none" or (
+        auto_size is None and vertical_anchor is not None
+        and vertical_anchor.lower() != "top")
+    if keep:
         textbox.text_frame.auto_size.set(to_keyword(PpAutoSize, ppAutoSizeNone, "auto size"))
         textbox.height.set(height)
+    elif auto_size == "shape_to_fit":
+        textbox.text_frame.auto_size.set(
+            to_keyword(PpAutoSize, ppAutoSizeShapeToFitText, "auto size"))
     if vertical_anchor is not None:
         textbox.text_frame.vertical_anchor.set(
             to_keyword(
@@ -798,7 +829,10 @@ def _add_textbox_impl(
 
 
 def _add_picture_impl(slide_index, file_path, left, top, width, height,
-                      zorder="front"):
+                      zorder="front",
+                      layout_name=None, design_index=None):
+    if layout_name is not None:
+        return layout_target_refusal("ppt_add_picture")
     app = ppt._get_app_impl()
     goto_slide(app, slide_index)
     pres = ppt._get_pres_impl()
@@ -892,7 +926,10 @@ def _image_pixels(path):
 
 
 def _add_line_impl(slide_index, begin_x, begin_y, end_x, end_y,
-                   zorder="front"):
+                   zorder="front",
+                   layout_name=None, design_index=None):
+    if layout_name is not None:
+        return layout_target_refusal("ppt_add_line")
     app = ppt._get_app_impl()
     goto_slide(app, slide_index)
     pres = ppt._get_pres_impl()
@@ -910,17 +947,42 @@ def _add_line_impl(slide_index, begin_x, begin_y, end_x, end_y,
     _verify_created(
         line, None, None, expected_type=k.shape_type_line, what="line"
     )
+    warning = _place_line_box(line, begin_x, begin_y, end_x, end_y)
     name = line.name()
     placed = place_in_zorder(slide, line, zorder)
-    return {
+    result = {
         "success": True,
         "shape_name": name,
         "shape_index": placed.get("z_position", line.z_order_position()),
         **placed,
     }
+    if warning:
+        result["warnings"] = [warning]
+    return result
 
 
-def _list_shapes_impl(slide_index):
+def _place_line_box(line, begin_x, begin_y, end_x, end_y):
+    """Put a line's box where its two ends say, and report it if it will not go.
+
+    PowerPoint for Mac flips a line drawn left or up, but leaves its box's
+    corner at the begin point: (500, 100) to (100, 300) came out as a line
+    from (900, 100) to (500, 300) (16.114, 2026-12-05).
+    """
+    left, top = min(begin_x, end_x), min(begin_y, end_y)
+    if abs(line.left_position() - left) > 0.5:
+        line.left_position.set(left)
+    if abs(line.top() - top) > 0.5:
+        line.top.set(top)
+    got = (line.left_position(), line.top())
+    if abs(got[0] - left) > 0.5 or abs(got[1] - top) > 0.5:
+        return (f"The line's box is at ({got[0]:g}, {got[1]:g}), not ({left:g}, {top:g}): "
+                "move it with ppt_update_shape left and top.")
+    return None
+
+
+def _list_shapes_impl(slide_index, layout_name=None, design_index=None):
+    if layout_name is not None:
+        return layout_target_refusal("ppt_list_shapes")
     ppt._get_app_impl()
     pres = ppt._get_pres_impl()
     slide = _slide(pres, slide_index)
@@ -1101,7 +1163,10 @@ def _text_frame_state(shape):
     return state
 
 
-def _get_shape_info_impl(slide_index, shape_name, shape_index):
+def _get_shape_info_impl(slide_index, shape_name, shape_index,
+                         layout_name=None, design_index=None):
+    if layout_name is not None:
+        return layout_target_refusal("ppt_get_shape_info")
     ppt._get_app_impl()
     pres = ppt._get_pres_impl()
     slide = _slide(pres, slide_index)
@@ -1309,13 +1374,16 @@ def _geometry_of(shape):
 
 def _update_many_impl(slide_index, shape_names, all_shapes, exclude,
                       left, top, width, height, rotation,
-                      dleft, dtop, dwidth, dheight):
+                      dleft, dtop, dwidth, dheight,
+                      layout_name=None, design_index=None):
     """The macOS half of ppt_com.shapes._update_many_impl.
 
     Same selection arithmetic, same all-or-nothing rule. Every shape is
     addressed by its own reference from one `shapes_of` read, and nothing here
     reorders, so the references stay good for the whole walk.
     """
+    if layout_name is not None:
+        return layout_target_refusal("ppt_update_shape")
     from ppt_com.shapes import select_targets
 
     app = ppt._get_app_impl()
@@ -1352,14 +1420,18 @@ def _update_many_impl(slide_index, shape_names, all_shapes, exclude,
 
 def _update_shape_impl(slide_index, shape_name, shape_index, left, top, width, height,
                        rotation, name, adjustments,
-                       dleft=None, dtop=None, dwidth=None, dheight=None, alt_text=None):
+                       dleft=None, dtop=None, dwidth=None, dheight=None, alt_text=None,
+                       layout_name=None, design_index=None):
+    if layout_name is not None:
+        return layout_target_refusal("ppt_update_shape")
     if alt_text is not None:
         # Refused before anything is written, so the rest of the call is not
         # half applied.
         raise ValueError(
-            "PowerPoint for Mac does not let a script set alt text: its scripting "
-            "dictionary has no such property. Set it in PowerPoint (right-click the "
-            "shape, View Alt Text), or on Windows with this tool."
+            "PowerPoint for Mac's Apple Events have no alt text: it is set "
+            "through the VBA add-in, which did not load. Load the add-in "
+            "(README, macOS) and call again, or set it in PowerPoint "
+            "(right-click the shape, View Alt Text)."
         )
     app = ppt._get_app_impl()
     goto_slide(app, slide_index)
@@ -1414,7 +1486,9 @@ def _update_shape_impl(slide_index, shape_name, shape_index, left, top, width, h
     return result
 
 
-def _delete_shape_impl(slide_index, shape_name, shape_index):
+def _delete_shape_impl(slide_index, shape_name, shape_index, layout_name=None, design_index=None):
+    if layout_name is not None:
+        return layout_target_refusal("ppt_delete_shape")
     app = ppt._get_app_impl()
     goto_slide(app, slide_index)
     pres = ppt._get_pres_impl()
@@ -1435,7 +1509,10 @@ def _delete_shape_impl(slide_index, shape_name, shape_index):
     return {"success": True, "deleted": deleted_name}
 
 
-def _duplicate_shape_impl(slide_index, shape_name, shape_index):
+def _duplicate_shape_impl(slide_index, shape_name, shape_index,
+                          layout_name=None, design_index=None):
+    if layout_name is not None:
+        return layout_target_refusal("ppt_duplicate_shape")
     app = ppt._get_app_impl()
     goto_slide(app, slide_index)
     pres = ppt._get_pres_impl()
@@ -1518,7 +1595,10 @@ def _presentation_index(app, pres) -> Optional[int]:
     return None
 
 
-def _set_zorder_impl(slide_index, shape_name, shape_index, z_order_cmd):
+def _set_zorder_impl(slide_index, shape_name, shape_index, z_order_cmd,
+                     layout_name=None, design_index=None):
+    if layout_name is not None:
+        return layout_target_refusal("ppt_set_shape_zorder")
     from ppt_com.shapes import BEHIND_TEXT
 
     # Translated before goto_slide, so a command macOS has no word for costs

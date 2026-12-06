@@ -56,7 +56,7 @@ HERE = Path(__file__).resolve().parent
 ADDIN_FILE = HERE / "ppt-mcp-bridge.ppam"
 ADDIN_NAME = "ppt-mcp-bridge"
 # Must match BRIDGE_VERSION in PptMcpBridge.bas; a test keeps them together.
-BRIDGE_VERSION = "8"
+BRIDGE_VERSION = "10"
 DISPATCH = "PptMcpBridge.Dispatch"
 PING = "PptMcpBridge.Ping"
 # PowerPoint is sandboxed. Its ~/Documents is this folder, which is where the
@@ -624,6 +624,24 @@ def _same_deck(app, name, full_name):
     if not matches:
         raise RuntimeError(f"PowerPoint's VBA does not see the presentation '{name}'.")
     return matches[0]
+
+
+def unavailable_reason() -> Optional[str]:
+    """None when the add-in can be used now, or why it cannot.
+
+    For an Apple Event implementation that needs the add-in for one part of
+    its work (alt text on a picture it placed), asked before anything is
+    written so that part can be refused rather than left undone.
+    """
+    if not ENABLED:
+        return OFF_NOTE
+    from backend import ppt
+
+    try:
+        _SESSION.bridge(ppt._get_app_impl())
+    except VbaUnavailable as exc:
+        return str(exc)
+    return None
 
 
 def run(com_impl: Callable, *args, **kwargs) -> Any:

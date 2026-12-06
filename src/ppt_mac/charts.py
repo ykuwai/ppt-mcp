@@ -414,7 +414,7 @@ def _format_chart_impl(
     slide_index, shape_name_or_index,
     title, has_legend, legend_position, chart_style, legend_font_size,
     legend_top, legend_left,
-    title_position, title_top, title_left,
+    title_position, title_top, title_left, has_title=None,
 ):
     """Title, legend and legend position, written into the chart's XML.
 
@@ -453,13 +453,15 @@ def _format_chart_impl(
 
     def edit(chart_bytes):
         new = _gvml_charts.format_chart(chart_bytes, title, has_legend, legend_position,
-                                        legend_font_size)
+                                        legend_font_size, has_title)
         return new, _gvml_charts.chart_summary(new)
 
     def verify(readback, wanted):
         got = _gvml_charts.chart_summary(readback)
         if title is not None and got["title"] != title:
             return f"the title read back as {got['title']!r}, not {title!r}"
+        if has_title is False and got["has_title"]:
+            return "the chart still has a title"
         if has_legend is not None and got["has_legend"] != has_legend:
             return f"has_legend read back as {got['has_legend']}"
         if legend_position is not None and got["legend_position"] != wanted["legend_position"]:
@@ -472,13 +474,13 @@ def _format_chart_impl(
         got = _gvml_charts.chart_summary(readback)
         return {"has_title": got["has_title"], "has_legend": got["has_legend"]}
 
-    # The four arguments below are every one this tool writes; the rest are
+    # The five arguments below are every one this tool writes; the rest are
     # refused by name above. An argument added to `edit` belongs here too, or
     # a call carrying it would be taken for a call that asked for nothing.
     return _edit_chart(
         "ppt_format_chart", slide_index, shape_name_or_index, edit, verify, describe,
         requested=any(v is not None for v in (title, has_legend, legend_position,
-                                              legend_font_size)),
+                                              legend_font_size, has_title)),
     )
 
 
@@ -554,23 +556,48 @@ def _format_chart_axis_impl(
 def _set_chart_series_impl(
     slide_index, shape_name_or_index,
     series_index, color, show_data_labels, line_weight,
+    data_label_font_size=None, point_colors=None, point_line_color=None,
+    data_label_color=None, data_label_position=None, data_label_bold=None,
+    data_label_contents=None,
 ):
-    """One series's colour, data labels and line weight, in the XML.
+    """One series's colour, points, data labels and line weight, in the XML.
 
     ``fill format`` on the chart shape does exist and paints the chart's
     background, not a series, so it is left alone; the series' own ``c:spPr``
-    is written instead.
+    and its points' ``c:dPt`` are written instead.
     """
+    asked = {
+        "color": color, "show_data_labels": show_data_labels, "line_weight": line_weight,
+        "data_label_font_size": data_label_font_size, "point_colors": point_colors,
+        "point_line_color": point_line_color, "data_label_color": data_label_color,
+        "data_label_position": data_label_position, "data_label_bold": data_label_bold,
+        "data_label_contents": data_label_contents,
+    }
+
     def edit(chart_bytes):
-        new = _gvml_charts.set_series(chart_bytes, series_index, color, show_data_labels, line_weight)
+        new = _gvml_charts.set_series(
+            chart_bytes, series_index, color, show_data_labels, line_weight,
+            data_label_font_size, point_colors, point_line_color, data_label_color,
+            data_label_position, data_label_bold, data_label_contents)
         return new, _gvml_charts.read_series(new, series_index)
 
     def verify(readback, wanted):
         got = _gvml_charts.read_series(readback, series_index)
         if got is None:
             return f"the pasted chart has no series {series_index}"
-        for field, value in (("color", color), ("show_data_labels", show_data_labels), ("line_weight", line_weight)):
-            if value is not None and got.get(field) != wanted.get(field):
+        for field, value in asked.items():
+            if value is None:
+                continue
+            if field == "point_colors":
+                for i, c in enumerate(value):
+                    have = (got["point_colors"] + [None] * len(value))[i]
+                    if c is not None and have != wanted["point_colors"][i]:
+                        return f"point_colors[{i}] read back as {have!r}, not {c!r}"
+            elif field == "point_line_color":
+                field = "point_line_colors"
+                if got.get(field) != wanted.get(field):
+                    return f"the points' lines read back as {got.get(field)!r}, not {value!r}"
+            elif got.get(field) != wanted.get(field):
                 return f"{field} read back as {got.get(field)!r}, not {wanted.get(field)!r}"
         return None
 
@@ -579,7 +606,7 @@ def _set_chart_series_impl(
 
     return _edit_chart(
         "ppt_set_chart_series", slide_index, shape_name_or_index, edit, verify, describe,
-        requested=any(v is not None for v in (color, show_data_labels, line_weight)),
+        requested=any(v is not None for v in asked.values()),
     )
 
 

@@ -950,13 +950,16 @@ class TestFontSizeWarning:
     def test_large_size_returns_none(self):
         assert font_size_warning(20) is None
 
-    def test_boundary_16_returns_none(self):
-        assert font_size_warning(16) is None
+    def test_notes_at_12_to_14_are_not_warned_about(self):
+        # A note beside a diagram is set at 12 to 14 pt in professional work;
+        # warning at 16 pushed every label to body size.
+        assert font_size_warning(12) is None
+        assert font_size_warning(14) is None
 
-    def test_just_below_16_returns_warning(self):
-        result = font_size_warning(15.9)
+    def test_just_below_12_returns_warning(self):
+        result = font_size_warning(11.9)
         assert result is not None
-        assert "15.9pt" in result
+        assert "11.9pt" in result
         # Worded as an instruction. A caller that reads this as a preference
         # answers it by saying the size was deliberate, which is the whole
         # reason the soft wording was dropped.
@@ -3163,6 +3166,11 @@ class TestIsLatin:
         # 1 latin + 3 kanji => <50%
         assert _is_latin("A\u64cd\u4f5c\u7d50") is False
 
+    @pytest.mark.parametrize("text", ["Node.js\u3092\u5c0e\u5165", "Slack\u3067\u805e\u304f"])
+    def test_mostly_latin_with_japanese_is_not_latin(self, text):
+        # 「Node.jsを導入」「Slackで聞く」 are measured in characters, not words.
+        assert _is_latin(text) is False
+
 
 # ============================================================================
 # text.py — _char_type helper
@@ -3772,3 +3780,67 @@ class TestColoursCheckedBeforeAShapeIsMade:
             anyio.run(server.mcp.call_tool, "ppt_add_shape",
                       {"params": {**self.BOX, "line_color": "none"}})
         execute.assert_not_called()
+
+
+# ============================================================================
+# shapes.py — ADJUSTMENT_LABELS
+# ============================================================================
+def test_a_callout_names_its_first_handle_x():
+    # Read back on PowerPoint for Mac 16.114: a rectangular callout made with
+    # its tip left of centre and below the shape answered {1: -0.2083,
+    # 2: 0.625}, so the first handle moves the tip across and the second down.
+    # The labels said the opposite, and a pointer aimed up went sideways.
+    from ppt_com.shapes import ADJUSTMENT_LABELS
+
+    for callout in (105, 106, 107, 108):
+        assert ADJUSTMENT_LABELS[callout][1] == "pointer_x"
+        assert ADJUSTMENT_LABELS[callout][2] == "pointer_y"
+
+
+def test_a_text_box_takes_only_the_auto_sizes_it_can_keep():
+    from pydantic import ValidationError
+
+    from ppt_com.shapes import AddTextboxInput
+
+    base = dict(slide_index=1, left=0, top=0, width=100, height=28)
+    assert AddTextboxInput(**base, auto_size="None").auto_size == "none"
+    with pytest.raises(ValidationError):
+        AddTextboxInput(**base, auto_size="shrink_to_fit")
+
+
+def test_a_shape_rotation_is_checked_before_the_shape_exists():
+    from pydantic import ValidationError
+
+    from ppt_com.shapes import AddShapeInput
+
+    base = dict(slide_index=1, shape_type="triangle", left=0, top=0, width=28, height=20)
+    assert AddShapeInput(**base, rotation=90).rotation == 90
+    with pytest.raises(ValidationError):
+        AddShapeInput(**base, rotation=400)
+
+
+def test_a_table_cell_margin_is_checked_before_the_cell_is_touched():
+    from pydantic import ValidationError
+
+    from ppt_com.tables import SetTableCellInput
+
+    base = dict(slide_index=1, shape_name_or_index="Table", row=1, col=2)
+    assert SetTableCellInput(**base, margin_left=20).margin_left == 20
+    with pytest.raises(ValidationError):
+        SetTableCellInput(**base, margin_left=-1)
+
+
+def test_cell_margins_that_do_not_take_are_reported():
+    from ppt_com.tables import _margin_warnings
+
+    read = {"left": 20.0, "right": 7.2}.get
+    notes = _margin_warnings({"left": 20, "right": 20, "top": None, "bottom": None}, read)
+    assert notes == ["margin_right 20 was asked for and the cell reads back 7.2."]
+
+
+def test_a_hidden_border_with_a_colour_is_refused():
+    with pytest.raises(ValidationError, match="line_visible false hides the border"):
+        AddShapeInput(slide_index=1, shape_type="rectangle", left=0, top=0, width=10,
+                      height=10, line_visible=False, line_color="accent1")
+    AddShapeInput(slide_index=1, shape_type="rectangle", left=0, top=0, width=10,
+                  height=10, line_visible=False)

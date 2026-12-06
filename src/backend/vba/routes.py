@@ -117,6 +117,23 @@ def keeps_layout(arguments) -> bool:
     return arguments.get("action") != "change_layout"
 
 
+def template_layout(arguments) -> bool:
+    """A layout change to a template's own layout: by name, from a slide, or
+    in a named design.
+
+    Apple Events set a slide's built-in layout type but not its custom
+    layout (-1708 on 16.114); VBA's Slide.CustomLayout takes one.
+    """
+    if arguments.get("like_slide_index") is not None or arguments.get("design_index") is not None:
+        return True
+    name = arguments.get("layout_name")
+    if not name:
+        return False
+    from ppt_com.slides import LAYOUT_NAME_MAP
+
+    return name.lower().strip().replace(" ", "_") not in LAYOUT_NAME_MAP
+
+
 def group_member(arguments) -> bool:
     """The text tool's target is inside a group.
 
@@ -128,6 +145,10 @@ def group_member(arguments) -> bool:
     ExecuteMso, neither of which the Mac has, and it would fail after the
     first write.
     """
+    # Character spacing is TextFrame2's, which the add-in does not write out;
+    # the Apple Event route says why a group's member cannot take it.
+    if arguments.get("char_spacing") is not None:
+        return False
     if arguments.get("highlight_color") is not None or any(
         isinstance(run, dict) and run.get("highlight_color") is not None
         for run in arguments.get("runs") or []
@@ -147,6 +168,11 @@ def group_member(arguments) -> bool:
     return target not in names
 
 
+def layout_or_group_member(arguments) -> bool:
+    """A custom layout's shape, or a group's member, as group_member says."""
+    return arguments.get("layout_name") is not None or group_member(arguments)
+
+
 ROUTES = {
     # Refused on the Mac: nothing in the dictionary reaches them.
     ("ppt_com.advanced_ops", "_select_shapes_impl"): ALWAYS,
@@ -155,6 +181,12 @@ ROUTES = {
     ("ppt_com.advanced_ops", "_copy_animation_impl"): ALWAYS,
     ("ppt_com.animation", "_remove_animation_impl"): ALWAYS,
     ("ppt_com.tables", "_set_table_style_impl"): ALWAYS,
+    # A custom layout has no name and no shapes in the dictionary.
+    ("ppt_com.layouts", "_add_layout_impl"): ALWAYS,
+    # Listed by Apple Events with no names, and a layout ppt_add_layout made
+    # was not counted (2026-12-06: layout_count 0 after four were made).
+    ("ppt_com.placeholders", "_list_layouts_impl"): ALWAYS,
+    ("ppt_com.placeholders", "_list_designs_impl"): ALWAYS,
     # Through the clipboard on the Mac, which recreates the shape.
     ("ppt_com.charts", "_format_chart_impl"): ALWAYS,
     ("ppt_com.charts", "_format_chart_axis_impl"): ALWAYS,
@@ -184,10 +216,12 @@ ROUTES = {
     # Through the clipboard on the Mac only for a group's member.
     ("ppt_com.text", "_copy_deck_impl"): ALWAYS,
     ("ppt_com.text", "_set_text_impl"): group_member,
-    ("ppt_com.text", "_format_text_impl"): group_member,
+    ("ppt_com.text", "_format_text_impl"): layout_or_group_member,
     # A template's own layout by name: the Mac reads names from the saved file
     # and pastes a slide on the layout; VBA finds the layout itself.
     ("ppt_com.slides", "_add_slide_impl"): given("layout_name"),
+    # The same for an existing slide: a template's layout goes through VBA.
+    ("ppt_com.slides", "_set_slide_layout_impl"): template_layout,
     # Arguments the Mac refuses; the rest of these tools' calls stay as they are.
     ("ppt_com.hyperlinks", "_add_hyperlink_impl"): given("screen_tip"),
     ("ppt_com.tables", "_add_table_row_impl"): given("position"),
@@ -198,6 +232,22 @@ ROUTES = {
     ("ppt_com.formatting", "_set_shadow_impl"): text_target,
     ("ppt_com.text", "_set_textframe_impl"): shrink_to_fit,
     ("ppt_com.media", "_set_media_settings_impl"): media_levels,
+    # A custom layout of the slide master: Apple Events answer no shapes for
+    # one, so drawing on it takes VBA (ppt_com/layout_target.py).
+    ("ppt_com.shapes", "_add_shape_impl"): given("layout_name"),
+    ("ppt_com.shapes", "_add_textbox_impl"): given("layout_name"),
+    ("ppt_com.shapes", "_add_picture_impl"): given("layout_name"),
+    ("ppt_com.shapes", "_add_line_impl"): given("layout_name"),
+    ("ppt_com.shapes", "_list_shapes_impl"): given("layout_name"),
+    ("ppt_com.shapes", "_get_shape_info_impl"): given("layout_name"),
+    ("ppt_com.shapes", "_update_many_impl"): given("layout_name"),
+    # Alt text: Apple Events have none; VBA's AlternativeText is saved.
+    ("ppt_com.shapes", "_update_shape_impl"): given("layout_name", "alt_text"),
+    ("ppt_com.shapes", "_delete_shape_impl"): given("layout_name"),
+    ("ppt_com.shapes", "_duplicate_shape_impl"): given("layout_name"),
+    ("ppt_com.shapes", "_set_zorder_impl"): given("layout_name"),
+    ("ppt_com.formatting", "_set_fill_impl"): given("layout_name"),
+    ("ppt_com.formatting", "_set_line_impl"): given("layout_name"),
 }
 
 # Left on the Apple Event route, and why. MACOS_PORT.md says the same.

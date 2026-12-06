@@ -115,6 +115,19 @@ class TestArgumentsAreCheckedFirst:
                     None, None, "centre",
                 )
 
+    def test_a_cell_takes_its_margins(self):
+        from ppt_mac.tables import _set_table_cell_impl
+
+        with _fake_deck(["Table"], table=(2, 2)) as deck:
+            result = _set_table_cell_impl(
+                1, "Table", 1, 2, None,
+                None, None, None, None, None, None,
+                None, None, None, 20, 20, None, None,
+            )
+            frame = deck.cell(1, 2).shape.text_frame
+        assert (frame.margin_left(), frame.margin_right()) == (20, 20)
+        assert "warnings" not in result
+
     def test_a_bad_dash_style_never_moves_the_view(self):
         from ppt_mac.formatting import _set_line_impl
 
@@ -304,6 +317,34 @@ class TestLineVisibility:
         assert result["color_hex"] == "#FF0000"
         assert any("no line format" in warning for warning in result["warnings"])
 
+    def test_a_pictures_border_keeps_its_colour_when_given_a_weight(self):
+        """A picture's first border weight brings a black border with it."""
+        from ppt_mac.formatting import _set_line_impl
+
+        with _fake_deck(["Picture"]) as deck:
+            line = deck.shape("Picture").line_format
+            colour = line.fore_color
+
+            class _WeightBringsBlack(_Prop):
+                def set(self, value):
+                    super().set(value)
+                    colour.value = [0, 0, 0]
+
+            line.line_weight = _WeightBringsBlack(0.0)
+            result = _set_line_impl(1, "Picture", "#D9D9D9", 1.0, None, None, None)
+
+        assert result["color_hex"] == "#D9D9D9"
+        assert "warnings" not in result
+
+    def test_a_colour_that_did_not_take_is_said(self):
+        from ppt_mac.formatting import _set_line_impl
+
+        with _fake_deck(["Picture"]) as deck:
+            deck.shape("Picture").line_format.fore_color.clamp_to = [64, 64, 64]
+            result = _set_line_impl(1, "Picture", "#D9D9D9", None, None, None, None)
+
+        assert "reads back as #404040, not #D9D9D9" in result["warnings"][0]
+
     def test_a_clamped_weight_is_reported_as_powerpoint_holds_it(self):
         from ppt_mac.formatting import _set_line_impl
 
@@ -384,6 +425,20 @@ class TestTextAtCreation:
         assert box.text_frame.auto_size() == k.ppAutoSizeNone
         assert box.height() == 120
 
+    def test_a_text_box_takes_its_margins(self):
+        from ppt_mac.shapes import _add_textbox_impl
+
+        with _fake_deck([]) as deck:
+            deck.make_is_a_text_box = True
+            _add_textbox_impl(
+                1, 10, 10, 300, 120, "Hello",
+                None, None, None, None, None, None, None, "front", None,
+                0, 0, 2, None,
+            )
+            frame = deck.slide_shapes[-1].text_frame
+        assert (frame.margin_left(), frame.margin_right(), frame.margin_top()) == (0, 0, 2)
+        assert frame.margin_bottom.writes == []
+
     def test_a_text_box_at_the_top_still_fits_its_text(self):
         from ppt_mac.shapes import _add_textbox_impl
 
@@ -395,6 +450,73 @@ class TestTextAtCreation:
             )
             box = deck.slide_shapes[-1]
         assert box.text_frame.auto_size() is None
+
+    def test_a_text_box_told_to_keep_its_height_keeps_it_at_the_top(self):
+        """A box lined up with a card was 19 pt tall instead of 28: a text box
+        fits its text unless told not to."""
+        from appscript import k
+
+        from ppt_mac.shapes import _add_textbox_impl
+
+        with _fake_deck([]) as deck:
+            deck.make_is_a_text_box = True
+            _add_textbox_impl(
+                1, 10, 10, 300, 28, "Hello",
+                None, None, None, None, None, None, None, "front", "none",
+            )
+            box = deck.slide_shapes[-1]
+        assert box.text_frame.auto_size() == k.ppAutoSizeNone
+        assert box.height() == 28
+
+    def test_shape_to_fit_is_kept_even_off_the_top(self):
+        from appscript import k
+
+        from ppt_mac.shapes import _add_textbox_impl
+
+        with _fake_deck([]) as deck:
+            deck.make_is_a_text_box = True
+            _add_textbox_impl(
+                1, 10, 10, 300, 120, "Hello",
+                None, None, None, None, None, None, "middle", "front", "shape_to_fit",
+            )
+            box = deck.slide_shapes[-1]
+        assert box.text_frame.auto_size() == k.ppAutoSizeShapeToFitText
+
+    def test_a_shape_is_rotated_as_it_is_made_and_read_back(self, monkeypatch):
+        import ppt_mac.shapes as shapes
+
+        rotations = {}
+
+        def fake_raw(shape, code):
+            assert code == shapes._ROTATION
+            return rotations.setdefault(id(shape), _Prop(0.0))
+
+        monkeypatch.setattr(shapes, "raw", fake_raw)
+        with _fake_deck([]) as deck:
+            result = shapes._add_shape_impl(
+                1, 7, 10, 10, 28, 20, None,
+                None, None, None, None, None, None,
+                None, None, None, None, None,
+                None, None, None, None, None, "front", 90,
+            )
+            arrow = deck.slide_shapes[-1]
+        assert rotations[id(arrow)]() == 90
+        assert "warnings" not in result
+
+    def test_a_rotation_that_does_not_take_is_reported(self, monkeypatch):
+        import ppt_mac.shapes as shapes
+
+        stuck = _Prop(0.0)
+        stuck.clamp_to = 0.0
+        monkeypatch.setattr(shapes, "raw", lambda shape, code: stuck)
+        with _fake_deck([]):
+            result = shapes._add_shape_impl(
+                1, 7, 10, 10, 28, 20, None,
+                None, None, None, None, None, None,
+                None, None, None, None, None,
+                None, None, None, None, None, "front", 90,
+            )
+        assert any("rotation 90" in w for w in result["warnings"])
 
     def test_text_that_lands_is_not_complained_about(self):
         from ppt_mac.shapes import _add_shape_impl

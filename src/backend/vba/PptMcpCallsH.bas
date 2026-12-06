@@ -92,6 +92,17 @@ Public Function CallH(o As Object, kind As String, m As String, f() As String, n
                     Case Else: CallH = False
                 End Select
             End If
+        Case "HasTitleMaster"
+            If kind = "l" Then
+                o.HasTitleMaster = ArgOf(f(3))
+            ElseIf kind = "s" Then
+                Set o.HasTitleMaster = ArgOf(f(3))
+            Else
+                Select Case n
+                    Case 0: Assign r, o.HasTitleMaster
+                    Case Else: CallH = False
+                End Select
+            End If
         Case "Height"
             If kind = "l" Then
                 o.Height = ArgOf(f(3))

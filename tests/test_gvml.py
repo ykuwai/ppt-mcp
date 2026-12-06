@@ -638,6 +638,24 @@ class TestChartTypeIsSwappedUnderTheData:
             charts.set_type(chart_bytes(), -4100)
 
 
+class TestPlotKinds:
+    def test_each_plot_group_by_its_kind(self):
+        xml = charts.chart_xml(51).replace(
+            "</c:barChart>", "</c:barChart><c:lineChart><c:grouping val=\"standard\"/>"
+            "<c:varyColors val=\"0\"/><c:axId val=\"10\"/><c:axId val=\"20\"/></c:lineChart>")
+        assert charts.plot_kinds(xml.encode()) == ["barChart", "lineChart"]
+        assert charts.plot_count(xml.encode()) == 2
+
+    def test_a_kind_gvml_cannot_add_takes_new_data(self):
+        """3-D area has no template here, and its series are rewritten all the same."""
+        xml = charts.chart_xml(1).replace("c:areaChart>", "c:area3DChart>").encode()
+        out = charts.set_data(xml, ["x", "y"], [{"name": "S", "values": [5, 6]}])
+        assert charts.plot_kinds(out) == ["area3DChart"]
+        got = charts.read_chart(out)
+        assert got["categories"] == ["x", "y"]
+        assert [(s["name"], s["values"]) for s in got["series"]] == [("S", [5.0, 6.0])]
+
+
 class TestAComboChartKeepsEveryGroupsSeries:
     """Two plot groups, the second over a secondary axis. The new kind has
     one plot, so every group's series goes into it; the secondary axis is
@@ -734,6 +752,19 @@ class TestChartTitleAndLegend:
         with pytest.raises(ValueError, match="Cannot set legend position when chart has no legend"):
             charts.format_chart(gone, legend_position="top")
 
+    def test_a_lone_series_shows_its_name_as_the_title(self):
+        # Round 5: a new pie showed 「Share」 above it, and the summary said
+        # has_title false.
+        assert charts.chart_summary(pie_bytes())["has_title"] is True
+
+    def test_has_title_false_removes_the_automatic_title_too(self):
+        out = charts.format_chart(charts.format_chart(pie_bytes(), title="A"), has_title=False)
+        chart = ET.fromstring(out).find(f"{C}chart")
+        assert "title" not in _children(chart)
+        assert chart.find(f"{C}autoTitleDeleted").get("val") == "1"
+        assert charts.chart_summary(out)["has_title"] is False
+        assert _in_order(_children(chart), charts._CHART_ORDER)
+
     def test_has_legend_and_a_position_in_one_call_apply_in_that_order(self):
         gone = charts.format_chart(chart_bytes(), has_legend=False)
         out = charts.format_chart(gone, has_legend=True, legend_position="bottom")
@@ -814,11 +845,38 @@ class TestChartAxes:
         assert charts.read_axis(chart_bytes(), "series") is None
 
 
+def _series(**fields):
+    """What read_series answers for a series of the fixture, four points,
+    with ``fields`` set."""
+    got = {"color": None, "line_weight": None, "show_data_labels": None,
+           "data_label_font_size": None, "point_colors": [None] * 4,
+           "point_line_colors": [None] * 4, "data_label_color": None,
+           "data_label_bold": None, "data_label_position": None, "data_label_contents": None}
+    got.update(fields)
+    return got
+
+
+def _plot_labels_on():
+    """The recorded chart with its plot's own labels showing the value, and
+    no labels on the series."""
+    root = ET.fromstring(chart_bytes())
+    plot = next(p for p in root.iter() if _local(p.tag) == "barChart")
+    for ser in plot.findall(f"{C}ser"):
+        own = ser.find(f"{C}dLbls")
+        if own is not None:
+            ser.remove(own)
+    d = plot.find(f"{C}dLbls")
+    assert d is not None, "the fixture's plot has its own c:dLbls"
+    d.find(f"{C}showVal").set("val", "1")
+    return ET.tostring(root)
+
+
 class TestOneChartSeries:
     def test_a_bar_series_takes_a_fill_labels_and_a_weight(self):
         out = charts.set_series(chart_bytes(), 2, color="#ff0000", show_data_labels=True, line_weight=1.5)
-        assert charts.read_series(out, 2) == {"color": "#FF0000", "line_weight": 1.5, "show_data_labels": True}
-        assert charts.read_series(out, 1) == {"color": None, "line_weight": None, "show_data_labels": None}
+        assert charts.read_series(out, 2) == _series(color="#FF0000", line_weight=1.5, show_data_labels=True,
+                                                     data_label_contents=["value"])
+        assert charts.read_series(out, 1) == _series()
         ser = list(ET.fromstring(out).iter(f"{C}ser"))[1]
         assert _children(ser) == ["idx", "order", "tx", "spPr", "invertIfNegative", "dLbls", "cat", "val"]
         assert _in_order(_children(ser.find(f"{C}dLbls")), charts._DLBLS_ORDER)
@@ -836,6 +894,41 @@ class TestOneChartSeries:
         off = charts.set_series(on, 1, show_data_labels=False)
         assert charts.read_series(off, 1)["show_data_labels"] is False
 
+    def test_labels_take_a_size(self):
+        """The default 10 pt label is too small to read projected."""
+        out = charts.set_series(chart_bytes(), 1, show_data_labels=True, data_label_font_size=16)
+        assert charts.read_series(out, 1)["data_label_font_size"] == 16
+        d = next(ET.fromstring(out).iter(f"{C}ser")).find(f"{C}dLbls")
+        assert _in_order(_children(d), charts._DLBLS_ORDER)
+
+    def test_the_size_stays_when_labels_are_switched_again(self):
+        sized = charts.set_series(chart_bytes(), 1, show_data_labels=True, data_label_font_size=16)
+        again = charts.set_series(charts.set_series(sized, 1, show_data_labels=False), 1,
+                                  show_data_labels=True)
+        assert charts.read_series(again, 1)["data_label_font_size"] == 16
+
+    def test_a_size_for_labels_that_do_not_show_is_refused(self):
+        with pytest.raises(ValueError, match="show_data_labels=true"):
+            charts.set_series(chart_bytes(), 1, data_label_font_size=16)
+        off = charts.set_series(chart_bytes(), 1, show_data_labels=False)
+        with pytest.raises(ValueError, match="shows no data labels"):
+            charts.set_series(off, 1, data_label_font_size=16)
+
+    def test_labels_shown_by_the_plot_take_a_size(self):
+        """Labels can show through the plot's own c:dLbls with none on the
+        series; a size for them is theirs, and they keep showing."""
+        out = charts.set_series(_plot_labels_on(), 1, data_label_font_size=18)
+        got = charts.read_series(out, 1)
+        assert got["show_data_labels"] is True and got["data_label_font_size"] == 18
+        assert got["data_label_contents"] == ["value"]
+        d = next(ET.fromstring(out).iter(f"{C}ser")).find(f"{C}dLbls")
+        assert _in_order(_children(d), charts._DLBLS_ORDER)
+
+    def test_labels_shown_by_the_plot_are_not_rebuilt_when_switched_on(self):
+        out = charts.set_series(_plot_labels_on(), 1, show_data_labels=True,
+                                data_label_contents=["category_name"])
+        assert charts.read_series(out, 1)["data_label_contents"] == ["category_name"]
+
     def test_an_index_past_the_end_is_the_windows_error(self):
         with pytest.raises(ValueError, match="series_index 4 out of range \\(chart has 3 series\\)"):
             charts.set_series(chart_bytes(), 4, color="#000000")
@@ -843,6 +936,172 @@ class TestOneChartSeries:
     def test_a_colour_that_is_not_hex_is_refused(self):
         with pytest.raises(ValueError, match="#RRGGBB"):
             charts.set_series(chart_bytes(), 1, color="red")
+
+
+GREY, ACCENT, WHITE = "#D9D9D9", "#1A8FE8", "#FFFFFF"
+# A slice as PowerPoint writes it: a theme fill and a white 1.5 pt border.
+_PPT_DPT = (
+    '<c:dPt><c:idx val="{i}"/><c:bubble3D val="0"/><c:spPr>'
+    '<a:solidFill><a:schemeClr val="accent{n}"/></a:solidFill>'
+    '<a:ln w="19050"><a:solidFill><a:schemeClr val="lt1"/></a:solidFill></a:ln>'
+    '</c:spPr></c:dPt>'
+)
+
+
+def pie_bytes(dpts=()):
+    """A five-slice pie, with ``c:dPt`` for the indexes in ``dpts`` as
+    PowerPoint writes them for a pie it made itself."""
+    xml = charts.chart_xml(5, ["A", "B", "C", "D", "E"], [{"name": "Share", "values": [22, 18, 14, 34, 12]}])
+    points = "".join(_PPT_DPT.format(i=i, n=i + 1) for i in dpts)
+    return xml.replace("<c:cat>", points + "<c:cat>", 1).encode("utf-8")
+
+
+def _ser(xml_bytes, index=0):
+    return list(ET.fromstring(xml_bytes).iter(f"{C}ser"))[index]
+
+
+def _ser_of(root, index=0):
+    return list(root.iter(f"{C}ser"))[index]
+
+
+def _point_indexes(ser):
+    return [int(d.find(f"{C}idx").get("val")) for d in ser.findall(f"{C}dPt")]
+
+
+class TestPiePointsAndLabels:
+    """One slice in the accent, the rest grey, white borders and white
+    labels inside: how a designer draws a pie."""
+
+    def _styled(self, chart):
+        return charts.set_series(
+            chart, 1, show_data_labels=True, point_colors=[GREY, GREY, GREY, ACCENT, GREY],
+            point_line_color=WHITE, data_label_color=WHITE, data_label_position="inside_end",
+            data_label_bold=True, data_label_font_size=20, data_label_contents=["percentage"])
+
+    def test_a_pie_takes_point_colours_borders_and_labels_inside(self):
+        out = self._styled(pie_bytes())
+        got = charts.read_series(out, 1)
+        assert got["point_colors"] == [GREY, GREY, GREY, ACCENT, GREY]
+        assert got["point_line_colors"] == [WHITE] * 5
+        assert got["data_label_color"] == WHITE and got["data_label_bold"] is True
+        assert got["data_label_font_size"] == 20
+        assert got["data_label_position"] == "inside_end"
+        assert got["data_label_contents"] == ["percentage"]
+        assert got["show_data_labels"] is True
+        ser = _ser(out)
+        assert _in_order(_children(ser), charts._SER_ORDER)
+        assert _point_indexes(ser) == [0, 1, 2, 3, 4]
+        for dpt in ser.findall(f"{C}dPt"):
+            assert _in_order(_children(dpt), charts._DPT_ORDER)
+        d = ser.find(f"{C}dLbls")
+        assert _in_order(_children(d), charts._DLBLS_ORDER)
+        # The percentage alone: the value that show_data_labels turns on is off.
+        assert d.find(f"{C}showVal").get("val") == "0"
+        assert d.find(f"{C}showPercent").get("val") == "1"
+
+    def test_labels_switched_on_again_keep_what_they_show(self):
+        # Round 5: moving the labels with show_data_labels=true and no
+        # contents turned "38%" back into "38".
+        out = charts.set_series(self._styled(pie_bytes()), 1, show_data_labels=True,
+                                data_label_position="center")
+        got = charts.read_series(out, 1)
+        assert got["data_label_contents"] == ["percentage"]
+        assert got["data_label_position"] == "center"
+        assert got["data_label_color"] == WHITE and got["data_label_font_size"] == 20
+
+    def test_slices_powerpoint_wrote_are_recoloured_in_place(self):
+        out = charts.set_series(pie_bytes(range(5)), 1, point_colors=[None, ACCENT],
+                                point_line_color=WHITE)
+        ser = _ser(out)
+        assert _point_indexes(ser) == [0, 1, 2, 3, 4]
+        got = charts.read_series(out, 1)
+        # A null leaves the slice's theme colour; it reads as no RGB of its own.
+        assert got["point_colors"] == [None, ACCENT, None, None, None]
+        first = ser.find(f"{C}dPt").find(f"{C}spPr")
+        assert first.find(f"{A}solidFill/{A}schemeClr").get("val") == "accent1"
+        assert got["point_line_colors"] == [WHITE] * 5
+        # Each slice's own border keeps its width.
+        assert {d.find(f"{C}spPr/{A}ln").get("w") for d in ser.findall(f"{C}dPt")} == {"19050"}
+        assert len(ser.findall(f"{C}dPt/{C}spPr/{A}solidFill")) == 5
+
+    def test_a_point_added_between_others_keeps_the_index_order(self):
+        out = charts.set_series(pie_bytes([3]), 1, point_colors=[GREY, GREY])
+        assert _point_indexes(_ser(out)) == [0, 1, 3]
+
+    def test_more_colours_than_points_is_refused_before_anything_is_written(self):
+        with pytest.raises(ValueError, match="point_colors has 6 entries, but series 1 has 5 points"):
+            charts.set_series(pie_bytes(), 1, color="#000000", point_colors=[GREY] * 6)
+
+    def test_the_label_colour_goes_before_the_fonts_of_a_run(self):
+        on = charts.set_series(pie_bytes(), 1, show_data_labels=True)
+        # Labels as PowerPoint styles them: a theme colour and the theme fonts.
+        txpr = ET.fromstring(
+            f'<c:txPr xmlns:c="{charts.NS_C}" xmlns:a="{charts.NS_A}"><a:bodyPr/><a:lstStyle/>'
+            '<a:p><a:pPr><a:defRPr sz="1330"><a:solidFill><a:schemeClr val="bg1"/></a:solidFill>'
+            '<a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/></a:defRPr></a:pPr>'
+            '<a:endParaRPr lang="en-US"/></a:p></c:txPr>')
+        root = charts.load(on)
+        charts._insert_ordered(_ser_of(root).find(f"{C}dLbls"), txpr, charts._DLBLS_ORDER)
+        out = charts.set_series(charts.dump(root), 1, data_label_color=WHITE, data_label_bold=False)
+        defrpr = _ser(out).find(f"{C}dLbls/{C}txPr/{A}p/{A}pPr/{A}defRPr")
+        assert _children(defrpr) == ["solidFill", "latin", "ea"]
+        assert defrpr.get("sz") == "1330" and defrpr.get("b") == "0"
+        got = charts.read_series(out, 1)
+        assert got["data_label_color"] == WHITE and got["data_label_bold"] is False
+
+    def test_the_position_and_contents_stay_when_labels_are_switched_again(self):
+        styled = self._styled(pie_bytes())
+        again = charts.set_series(charts.set_series(styled, 1, show_data_labels=False), 1,
+                                  show_data_labels=True)
+        got = charts.read_series(again, 1)
+        assert got["data_label_position"] == "inside_end"
+        assert got["data_label_color"] == WHITE
+
+    def test_contents_change_labels_already_shown(self):
+        on = charts.set_series(pie_bytes(), 1, show_data_labels=True)
+        out = charts.set_series(on, 1, data_label_contents=["category_name", "percentage"])
+        assert charts.read_series(out, 1)["data_label_contents"] == ["percentage", "category_name"]
+        assert _in_order(_children(_ser(out).find(f"{C}dLbls")), charts._DLBLS_ORDER)
+
+    @pytest.mark.parametrize("field,value", [
+        ("data_label_color", WHITE), ("data_label_bold", True),
+        ("data_label_position", "center"), ("data_label_contents", ["percentage"]),
+    ])
+    def test_label_styles_for_labels_that_do_not_show_are_refused(self, field, value):
+        with pytest.raises(ValueError, match=f"shows no data labels.*{field}"):
+            charts.set_series(pie_bytes(), 1, **{field: value})
+
+    @pytest.mark.parametrize("type_int,kwargs,message", [
+        (52, {"data_label_position": "outside_end"}, "stacked column or bar series cannot put"),
+        (5, {"data_label_position": "inside_base"}, "pie series cannot put its labels at 'inside_base'"),
+        (-4120, {"data_label_position": "center"}, "has no positions to choose from"),
+        (51, {"data_label_contents": ["percentage"]}, "shows only on a pie or doughnut"),
+        (4, {"point_colors": [GREY]}, "a line series has none to format"),
+        (1, {"point_line_color": WHITE}, "an area series has none to format"),
+    ])
+    def test_what_the_chart_cannot_take_is_refused(self, type_int, kwargs, message):
+        chart = charts.chart_xml(type_int).encode("utf-8")
+        on = charts.set_series(chart, 1, show_data_labels=True)
+        with pytest.raises(ValueError, match=message):
+            charts.set_series(on, 1, **kwargs)
+
+    def test_a_clustered_column_takes_outside_end_and_a_highlighted_bar(self):
+        on = charts.set_series(chart_bytes(), 1, show_data_labels=True)
+        out = charts.set_series(on, 1, data_label_position="outside_end", point_colors=[None, ACCENT])
+        got = charts.read_series(out, 1)
+        assert got["data_label_position"] == "outside_end"
+        assert got["point_colors"] == [None, ACCENT, None, None]
+        dpt = _ser(out).find(f"{C}dPt")
+        assert _children(dpt) == ["idx", "invertIfNegative", "bubble3D", "spPr"]
+        assert _in_order(_children(_ser(out)), charts._SER_ORDER)
+
+    def test_the_windows_chart_types_map_to_their_plots(self):
+        assert charts.plot_of_type(5) == ("pieChart", None)
+        assert charts.plot_of_type(52) == ("barChart", "stacked")
+        assert charts.plot_of_type(70) == ("pie3DChart", None)
+        assert charts.plot_of_type(-4111) is None
+        assert charts.label_positions("barChart", "clustered") == [
+            "center", "inside_end", "inside_base", "outside_end"]
 
 
 class TestPackagePartsCanBeLetGoOf:

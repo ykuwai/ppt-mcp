@@ -117,6 +117,13 @@ class SetTableCellInput(BaseModel):
     vertical_alignment: Optional[str] = Field(
         default=None, description="Vertical text alignment: 'top', 'middle', or 'bottom'"
     )
+    margin_left: Optional[float] = Field(
+        default=None, ge=0, le=200,
+        description="Space between the cell's left edge and its text, in points. 20 lines a label up with the rest of a page's text.",
+    )
+    margin_right: Optional[float] = Field(default=None, ge=0, le=200, description="Space between the cell's right edge and its text, in points.")
+    margin_top: Optional[float] = Field(default=None, ge=0, le=200, description="Space above the cell's text, in points.")
+    margin_bottom: Optional[float] = Field(default=None, ge=0, le=200, description="Space below the cell's text, in points.")
 
     @field_validator("color", "fill_color")
     @classmethod
@@ -434,11 +441,28 @@ def _get_table_data_impl(slide_index, shape_name_or_index, include_format):
     return result
 
 
+def _margin_warnings(asked, read):
+    """Sentences for the cell margins that read back other than asked.
+
+    ``asked`` maps a side to the points asked for, ``read(side)`` reads it.
+    """
+    notes = []
+    for side, points in asked.items():
+        if points is None:
+            continue
+        got = read(side)
+        if not isinstance(got, (int, float)) or abs(got - points) > 0.05:
+            notes.append(f"margin_{side} {points} was asked for and the cell reads "
+                         f"back {got}.")
+    return notes
+
+
 def _set_table_cell_impl(
     slide_index, shape_name_or_index,
     row, col, text,
     font_name, font_name_fareast, font_size, bold, italic, color,
     fill_color, alignment, vertical_alignment,
+    margin_left=None, margin_right=None, margin_top=None, margin_bottom=None,
 ):
     app = ppt._get_app_impl()
     goto_slide(app, slide_index)
@@ -490,12 +514,23 @@ def _set_table_cell_impl(
             )
         cell.Shape.TextFrame.VerticalAnchor = VERTICAL_ALIGNMENT_MAP[va_key]
 
-    return {
+    frame = cell.Shape.TextFrame
+    margins = {"left": margin_left, "right": margin_right,
+               "top": margin_top, "bottom": margin_bottom}
+    for side, points in margins.items():
+        if points is not None:
+            setattr(frame, "Margin" + side.title(), points)
+    warnings = _margin_warnings(margins, lambda side: getattr(frame, "Margin" + side.title()))
+
+    result = {
         "success": True,
         "row": row,
         "col": col,
         "text": cell.Shape.TextFrame.TextRange.Text,
     }
+    if warnings:
+        result["warnings"] = warnings
+    return result
 
 
 def _set_table_data_impl(
@@ -850,6 +885,7 @@ def set_table_cell(params: SetTableCellInput) -> str:
             params.bold, params.italic,
             params.color, params.fill_color, params.alignment,
             params.vertical_alignment,
+            params.margin_left, params.margin_right, params.margin_top, params.margin_bottom,
         )
         warn = font_size_warning(params.font_size)
         if warn:

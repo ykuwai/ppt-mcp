@@ -15,6 +15,28 @@ Public Function CallB(o As Object, kind As String, m As String, f() As String, n
                     Case Else: CallB = False
                 End Select
             End If
+        Case "Background"
+            If kind = "l" Then
+                o.Background = ArgOf(f(3))
+            ElseIf kind = "s" Then
+                Set o.Background = ArgOf(f(3))
+            Else
+                Select Case n
+                    Case 0: Assign r, o.Background
+                    Case Else: CallB = False
+                End Select
+            End If
+        Case "BaseLineAlignment"
+            If kind = "l" Then
+                o.BaseLineAlignment = ArgOf(f(3))
+            ElseIf kind = "s" Then
+                Set o.BaseLineAlignment = ArgOf(f(3))
+            Else
+                Select Case n
+                    Case 0: Assign r, o.BaseLineAlignment
+                    Case Else: CallB = False
+                End Select
+            End If
         Case "BeginConnected"
             If kind = "l" Then
                 o.BeginConnected = ArgOf(f(3))
@@ -34,6 +56,17 @@ Public Function CallB(o As Object, kind As String, m As String, f() As String, n
             Else
                 Select Case n
                     Case 0: Assign r, o.BeginConnectedShape
+                    Case Else: CallB = False
+                End Select
+            End If
+        Case "BeginConnectionSite"
+            If kind = "l" Then
+                o.BeginConnectionSite = ArgOf(f(3))
+            ElseIf kind = "s" Then
+                Set o.BeginConnectionSite = ArgOf(f(3))
+            Else
+                Select Case n
+                    Case 0: Assign r, o.BeginConnectionSite
                     Case Else: CallB = False
                 End Select
             End If

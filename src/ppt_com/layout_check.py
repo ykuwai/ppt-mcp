@@ -38,7 +38,7 @@ from utils.navigation import goto_slide
 from utils.offload import run_offloaded
 from utils.package import package_facts, picture_aspects  # noqa: F401
 from ppt_com.constants import (
-    msoChart, msoEmbeddedOLEObject, msoFillGradient, msoFillSolid, msoGroup, msoLine,
+    msoArrowheadNone, msoChart, msoEmbeddedOLEObject, msoFillGradient, msoFillSolid, msoGroup, msoLine,
     msoLinkedOLEObject, msoLinkedPicture, msoMedia, msoPicture,
     msoPlaceholder, msoSmartArt, msoTable, msoTextBox, msoTrue,
     ppAlignCenter, ppAlignRight, ppDirectionRightToLeft,
@@ -226,8 +226,8 @@ _ORDER = (
     "off_slide", "overflow", "overlap", "stretched_picture", "blurry_picture", "low_contrast",
     "small_text", "cramped_text", "chart_overlap",
     "narrow_margin", "misaligned", "title_edge", "uneven_spacing", "uneven_sizes",
-    "number_order", "text_direction", "mixed_direction", "font_missing", "empty_placeholder",
-    "sample_text", "typo",
+    "number_order", "text_direction", "mixed_direction", "font_missing", "chart_font",
+    "empty_placeholder", "sample_text", "typo",
     "chart_sample_data", "missing_alt_text", "vague_link",
     "missing_title", "duplicate_titles", "unchecked_language",
     "inconsistent_titles",
@@ -293,6 +293,16 @@ def _turned(shape) -> bool:
     """
     rotation = (shape.get("rotation") or 0.0) % 180.0
     return min(rotation, 180.0 - rotation) > 0.5
+
+
+def _square_turn(shape) -> bool:
+    """Whether a turned shape lies along the axes again, at 90 or 270 degrees.
+
+    Its box then swaps width and height and covers what it draws, as an
+    unturned one does: the pale triangle pointing right between two steps.
+    """
+    rotation = (shape.get("rotation") or 0.0) % 90.0
+    return min(rotation, 90.0 - rotation) <= 0.5
 
 
 def shape_box(shape):
@@ -1219,7 +1229,11 @@ def _overlap(slide_index, shapes, layout):
             continue
         for b in shapes:
             # Text spilling out of its own box is the overflow check's.
-            if b is a or _turned(b) or b.get("moves") or not _together(a, b):
+            # Something turned a right angle covers its swapped box, so text
+            # can run into it; at a slant the box is too large to say.
+            if b is a or b.get("moves") or not _together(a, b):
+                continue
+            if _turned(b) and not (_square_turn(b) and paints_box(b)):
                 continue
             b_ink = ink_box(b)
             if b_ink is None:
@@ -1367,7 +1381,9 @@ def _collision_finding(slide_index, a, a_text, group, shapes, layout):
     size = "height" if vertical else "width"
     # A picture keeps its proportions, so it would narrow as well; a table's
     # rows do not give.
+    # A turned shape's own height is not the one on the slide.
     if fix is None and len(others) == 1 and not carried and others[0][size] > 2 * clear \
+            and not _turned(others[0]) \
             and others[0]["type"] not in (msoTable, msoPicture, msoLinkedPicture):
         # Trimmed on the side the text is on, it keeps the rest of its place.
         b = others[0]
@@ -2044,6 +2060,19 @@ def _as_designed(shape, source, follows_background) -> bool:
     return bool(runs) and all(run.get("theme") for run in runs)
 
 
+
+# Pure black text reads harsh on a slide; this grey is what designers use, and
+# it is offered first wherever it is dark enough (round 5, 2026-12-05).
+_SOFT_BLACK = "#262626"
+
+
+def _soft_black(backdrop, needed):
+    """#262626 when it reads on the backdrop, black when only black will."""
+    from ppt_com.themes import _contrast_ratio
+
+    return _SOFT_BLACK if _contrast_ratio(_SOFT_BLACK, backdrop) >= needed else "#000000"
+
+
 def _low_contrast(slide_index, shapes, background_hex, template=(), follows_background=None,
                   layout=None, trust_template=True, background_gradient=None, theme_colors=None):
     from ppt_com.themes import _contrast_ratio
@@ -2098,13 +2127,13 @@ def _low_contrast(slide_index, shapes, background_hex, template=(), follows_back
         if ours:
             suggestion, source = ours[0], ", the colour of the other text on the slide"
         elif themed:
-            suggestion, source = themed[0], ", the theme's text colour"
+            suggestion, source = themed[0], _theme_source(themed[0])
         else:
             dark, light = _contrast_ratio("#000000", backdrop), _contrast_ratio("#FFFFFF", backdrop)
-            suggestion, source = ("#000000" if dark >= light else "#FFFFFF"), ""
+            suggestion, source = (_soft_black(backdrop, needed) if dark >= light else "#FFFFFF"), ""
         recolour = (f"make the text {suggestion}{source} (contrast "
                     f"{_contrast_ratio(suggestion, backdrop):.1f}:1): ppt_format_text "
-                    f"color='{suggestion}'")
+                    f"color='{_colour_argument(suggestion, theme_colors)}'")
         on = ""
         fix = f"{recolour[0].upper()}{recolour[1:]}. Or change what is behind it."
         runs = text.get("runs") or []
@@ -2230,6 +2259,17 @@ def _luminance(colour):
     return 0.2126 * red + 0.7152 * green + 0.0722 * blue
 
 
+def _colour_argument(colour, theme_colors):
+    """The ``color`` to pass for a suggested colour: the theme's name for it
+    when the theme has it, so the fix keeps the text following the theme, and
+    the hex value otherwise."""
+    for key in ("dark1", "dark2", "light1", "light2",
+                "accent1", "accent2", "accent3", "accent4", "accent5", "accent6"):
+        if ((theme_colors or {}).get(key) or "").upper() == colour.upper():
+            return key
+    return colour
+
+
 def _theme_text_colours(theme_colors, ratio, needed):
     """The theme's text colours that read on a backdrop, best first.
 
@@ -2239,7 +2279,22 @@ def _theme_text_colours(theme_colors, ratio, needed):
     """
     found = [colour for key in ("dark1", "light1", "dark2", "light2")
              if (colour := (theme_colors or {}).get(key)) and ratio(colour) >= needed]
-    return sorted(dict.fromkeys(found), key=ratio, reverse=True)
+    # A theme whose text colour is pure black (Office's own) gives the dark
+    # grey in its place wherever that grey reads: black is what to avoid.
+    if ratio(_SOFT_BLACK) >= needed:
+        found = [_SOFT_BLACK if c.upper() == "#000000" else c for c in found]
+    found = sorted(dict.fromkeys(found), key=ratio, reverse=True)
+    if _SOFT_BLACK in found:
+        found.remove(_SOFT_BLACK)
+        found.insert(0, _SOFT_BLACK)
+    return found
+
+
+def _theme_source(colour):
+    """How a fix names where a theme text colour came from."""
+    if colour == _SOFT_BLACK:
+        return ", a dark grey in place of the theme's black"
+    return ", the theme's text colour"
 
 
 def _text_colours(shapes, exclude, size=None):
@@ -2333,15 +2388,16 @@ def _gradient_contrast(slide_index, shape, shapes, paint, painted_by, painter, t
     themed = _theme_text_colours(theme_colors, lambda c: min(_contrast_ratio(c, b) for b in everywhere),
                                  needed)
     choices = ([(c, ", the colour of the other text on the slide") for c in ours[:1]]
-               + [(c, ", the theme's text colour") for c in themed[:1]] + [
-        (c, "") for c in ("#000000", "#FFFFFF")
+               + [(c, _theme_source(c)) for c in themed[:1]] + [
+        (c, "") for c in (_SOFT_BLACK, "#000000", "#FFFFFF")
         if min(_contrast_ratio(c, b) for b in everywhere) >= needed])
     if choices:
         suggestion, source = choices[0]
         least = min(_contrast_ratio(suggestion, b) for b in everywhere)
         there = "there" if span else "anywhere on it"
         fix = (f"Make the text {suggestion}{source} (contrast {least:.1f}:1 or more {there}): "
-               f"ppt_format_text color='{suggestion}'. Or put it on a card of its own colour.")
+               f"ppt_format_text color='{_colour_argument(suggestion, theme_colors)}'. "
+               "Or put it on a card of its own colour.")
     else:
         fix = (f"No one colour reads on all of the gradient behind '{name}': put it on a card "
                "of its own colour, or move it where the gradient is all dark or all light.")
@@ -4224,9 +4280,9 @@ def _missing_alt_text(slide_index, shapes):
             continue
         name = shape["name"]
         if IS_MACOS:
-            fix = (f"Describe what it shows in PowerPoint: right-click '{name}', View Alt "
-                   "Text. PowerPoint for Mac does not let a tool set it; on Windows, "
-                   f"ppt_update_shape shape_name='{name}' alt_text='...' does.")
+            fix = (f"Describe what it shows, in a sentence: ppt_update_shape "
+                   f"shape_name='{name}' alt_text='...', which needs the VBA add-in "
+                   f"here; or in PowerPoint: right-click '{name}', View Alt Text.")
         else:
             fix = (f"Describe what it shows, in a sentence: ppt_update_shape "
                    f"shape_name='{name}' alt_text='...'.")
@@ -4240,6 +4296,116 @@ def _missing_alt_text(slide_index, shapes):
 
 # Chart parts sharing less than this, either way, only touch.
 _CHART_TOUCH = 2.0
+
+
+# How far an arrowhead reaches back along its line, and how wide it is, in
+# multiples of the line's weight, for PowerPoint's short, medium and long
+# (narrow, medium and wide) heads; no head is drawn smaller than _HEAD_MIN.
+_HEAD_SCALE = {1: 2.0, 2: 3.0, 3: 5.0}
+_HEAD_MIN = 6.0
+# The clear space a fix leaves between a head and what it ran into.
+_HEAD_CLEARANCE = 8.0
+# Nearer than this, a head reads as joined to the shape: a head 1 pt under a
+# dot looked like one shape (2026-12-05).
+_HEAD_AIR = 4.0
+
+
+def _line_ends(shape):
+    """The begin and end points of a straight line, from its box and flips."""
+    left, top = shape["left"], shape["top"]
+    right, bottom = left + shape["width"], top + shape["height"]
+    arrows = shape.get("arrows") or {}
+    x0, x1 = (right, left) if arrows.get("hflip") else (left, right)
+    y0, y1 = (bottom, top) if arrows.get("vflip") else (top, bottom)
+    return (x0, y0), (x1, y1)
+
+
+def _head_box(tip, back, length, width):
+    """The box an arrowhead at ``tip`` covers, pointing away from ``back``."""
+    dx, dy = back[0] - tip[0], back[1] - tip[1]
+    span = math.hypot(dx, dy)
+    if span == 0:
+        return None
+    ux, uy = dx / span, dy / span
+    length = min(length, span)
+    nx, ny = -uy * width / 2, ux * width / 2
+    corners = [(tip[0] + nx, tip[1] + ny), (tip[0] - nx, tip[1] - ny),
+               (tip[0] + ux * length + nx, tip[1] + uy * length + ny),
+               (tip[0] + ux * length - nx, tip[1] + uy * length - ny)]
+    xs, ys = [c[0] for c in corners], [c[1] for c in corners]
+    return (min(xs), min(ys), max(xs), max(ys)), (ux, uy), length
+
+
+def _arrowheads(slide_index, shapes, layout):
+    """An arrowhead drawn over a dot, a card or text, or touching it.
+
+    A line ended just past the last dot of a schedule put its head against
+    the dot, and nothing reported it (2026-12-05): the line itself is skipped
+    by the overlap check, as lines join things. Its head is not: it points at
+    something and must stand clear of it. A head wholly on a card drawn
+    behind it is an arrow on the card, and is fine.
+    """
+    slide_w, slide_h = layout.get("slide_width"), layout.get("slide_height")
+    findings = []
+    for line in shapes:
+        arrows = line.get("arrows")
+        if not arrows or not line.get("visible", True) or not _is_line(line) or _turned(line):
+            continue
+        begin, end = _line_ends(line)
+        weight = arrows.get("weight") or 1.0
+        for which, tip, back in (("end", end, begin), ("begin", begin, end)):
+            head = arrows.get(which)
+            if not head:
+                continue
+            length = max(_HEAD_MIN, weight * _HEAD_SCALE.get(head[0], 3.0))
+            width = max(_HEAD_MIN, weight * _HEAD_SCALE.get(head[1], 3.0))
+            placed = _head_box(tip, back, length, width)
+            if placed is None:
+                continue
+            box, (ux, uy), length = placed
+            near = (box[0] - _HEAD_AIR, box[1] - _HEAD_AIR,
+                    box[2] + _HEAD_AIR, box[3] + _HEAD_AIR)
+            for other in shapes:
+                if other is line or not other.get("visible", True) or _is_line(other):
+                    continue
+                if slide_w and slide_h and _is_backdrop(other, slide_w, slide_h):
+                    continue
+                ink = ink_box(other)
+                if ink is None:
+                    continue
+                shared_w, shared_h = _shared(near, ink)
+                if shared_w <= 0 or shared_h <= 0:
+                    continue
+                if _inside(box, ink) and other.get("z", 0) < line.get("z", 0):
+                    continue
+                findings.append(_head_finding(
+                    slide_index, line, which, tip, (ux, uy), length, other, ink))
+                break
+    return findings
+
+
+def _head_finding(slide_index, line, which, tip, toward_back, length, other, ink):
+    """The finding for a head on ``other``, with both ways to clear it."""
+    # Distances along the line, measured outward from the line's body.
+    out = (-toward_back[0], -toward_back[1])
+    corners = [(ink[0], ink[1]), (ink[2], ink[1]), (ink[0], ink[3]), (ink[2], ink[3])]
+    along = [(x - tip[0]) * out[0] + (y - tip[1]) * out[1] for x, y in corners]
+    near, far = min(along), max(along)
+    longer = far + length + _HEAD_CLEARANCE
+    shorter = -near + _HEAD_CLEARANCE
+    name, other_name = line["name"], other["name"]
+    vertical = abs(out[1]) >= abs(out[0])
+    size = "height" if vertical else "width"
+    now = line["height"] if vertical else line["width"]
+    message = (f"The arrowhead at the {which} of '{name}' is drawn on '{other_name}', "
+               f"or less than {_pt(_HEAD_AIR)} from it, so the two read as one shape.")
+    fix = (f"Lengthen '{name}' by {_pt(longer)} so its head ends past '{other_name}' "
+           f"(ppt_update_shape {size}={round(now + longer, 1):g}), or shorten it by "
+           f"{_pt(shorter)} so the head stops before it (ppt_update_shape "
+           f"{size}={round(max(0.0, now - shorter), 1):g}); a line that begins at its "
+           f"head moves its {'top' if vertical else 'left'} instead.")
+    return _finding(slide_index, "overlap", [name, other_name], message, fix,
+                    arrowhead=which)
 
 
 def _chart_overlaps(slide_index, shapes):
@@ -4417,6 +4583,49 @@ def _fonts(slide_index, shapes, theme_fonts=None):
     return findings
 
 
+def _chart_fonts(slide_index, shapes, text_font):
+    """A chart whose Japanese is drawn in another font than the slide's text.
+
+    A chart names no font of its own unless one is set on it, and draws
+    Japanese in the theme's own font for Japanese. A deck whose text is set in
+    Hiragino Sans by name, or whose theme's East Asian font is, can still
+    have that font at 游ゴシック, which is thin when projected: round 10's
+    charts were in it on a deck otherwise all Hiragino Sans. Judged from the
+    saved file (``utils.package``), so only when it can be read.
+    """
+    findings = []
+    if not text_font:
+        return findings
+    for shape in shapes:
+        font = (shape.get("chart") or {}).get("japanese_font")
+        if not font or not shape.get("visible", True):
+            continue
+        drawn = font.get("font")
+        if not drawn or drawn.casefold() == text_font.casefold():
+            continue
+        name = shape["name"]
+        if font.get("by_name"):
+            fix = (f"Set the chart's font to '{text_font}' in PowerPoint: select "
+                   f"'{name}' and choose the font on the Home tab. No ppt tool sets "
+                   "a chart's font.")
+        else:
+            fix = (f"Set the theme's font for Japanese to '{text_font}' "
+                   f"(ppt_set_default_fonts east_asian='{text_font}' "
+                   "apply_to_existing=false): the chart follows it, and text set "
+                   "by name is left as it is.")
+        findings.append(_finding(
+            slide_index, "chart_font", [name],
+            f"The Japanese in the chart '{name}' is drawn in '{drawn}', not in "
+            f"'{text_font}' like the rest of the slide's text"
+            + ("." if font.get("by_name") else
+               f": the chart names no font, so it takes the theme's font for "
+               f"Japanese, which is '{drawn}'."),
+            fix,
+            severity="warning", fonts=[drawn],
+        ))
+    return findings
+
+
 def _empty_placeholders(slide_index, shapes):
     findings = []
     for shape in shapes:
@@ -4453,6 +4662,7 @@ def slide_findings(slide, slide_w, slide_h, only=None, trust_template=True):
         _off_slide(index, shapes, slide_w, slide_h, layout)
         + _overflow(index, shapes, layout)
         + _overlap(index, shapes, layout)
+        + _arrowheads(index, shapes, layout)
         + _template_collisions(index, shapes, template, layout, slide.get("template_area"))
         + _template_rules(index, shapes, template, layout)
         + _low_contrast(index, shapes, slide.get("background_hex"), template,
@@ -4469,6 +4679,7 @@ def slide_findings(slide, slide_w, slide_h, only=None, trust_template=True):
         + _typos(index, shapes)
         + _chart_sample_data(index, shapes)
         + _fonts(index, shapes, slide.get("theme_fonts"))
+        + _chart_fonts(index, shapes, slide.get("japanese_font"))
         + _stretched(index, shapes, slide_w * slide_h)
         + _blurry(index, shapes)
         + _small_text(index, shapes)
@@ -5588,6 +5799,8 @@ def _read_appearance(facts, shape, full):
             facts["line_visible"] = shape.Line.Visible == msoTrue
         except Exception:
             pass
+    if _is_line(facts):
+        facts["arrows"] = _arrow_facts(shape)
     try:
         has_frame = shape.HasTextFrame == msoTrue
     except Exception:
@@ -5598,6 +5811,32 @@ def _read_appearance(facts, shape, full):
         except Exception:
             logger.debug("Cannot read the text of '%s'", facts["name"], exc_info=True)
     return facts
+
+
+def _arrow_facts(shape):
+    """A line's arrowheads, weight and flips, for the arrowhead check.
+
+    Each head is (length, width) as PowerPoint's 1 to 3 scale, or None.
+    """
+    try:
+        line = shape.Line
+
+        def head(style, length, width):
+            return None if style in (None, msoArrowheadNone) else (
+                length if length in (1, 2, 3) else 2, width if width in (1, 2, 3) else 2)
+
+        return {
+            "begin": head(line.BeginArrowheadStyle, line.BeginArrowheadLength,
+                          line.BeginArrowheadWidth),
+            "end": head(line.EndArrowheadStyle, line.EndArrowheadLength,
+                        line.EndArrowheadWidth),
+            "weight": float(line.Weight or 1.0),
+            "hflip": shape.HorizontalFlip == msoTrue,
+            "vflip": shape.VerticalFlip == msoTrue,
+        }
+    except Exception:
+        logger.debug("Cannot read the arrowheads of '%s'", shape.Name, exc_info=True)
+        return None
 
 
 def _shape_facts(shape, z, detail):
@@ -6306,6 +6545,9 @@ def _with_package(slides, facts):
         aspects, pixels, charts = entries("pictures"), entries("pixels"), entries("charts")
         described, scales, links = entries("described"), entries("text_scale"), entries("links")
         languages = entries("languages")
+        japanese = (facts.get("japanese_text") or {}).get(index)
+        if japanese:
+            slide["japanese_font"] = japanese
         stack = (facts.get("order") or {}).get(index) or []
         # PowerPoint for Mac gives no id, so a shape's place in the stack
         # stands in for it: Apple Events count shapes in the file's order.
@@ -6674,6 +6916,8 @@ def register_tools(mcp):
         - blurry_picture: a picture drawn larger than its image's pixels
         - chart_overlap: data labels on each other, or a legend or title on
           the plot (Windows only)
+        - chart_font: a chart's Japanese drawn in another font than the
+          slide's text, often the theme's 游ゴシック (read from the saved file)
         - missing_alt_text: a picture, chart or SmartArt with no alt text
         - vague_link: a link whose words say nothing on their own ("click
           here", "read more"), which is all a screen reader's list of links

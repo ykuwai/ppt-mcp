@@ -34,6 +34,17 @@ Public Function CallG(o As Object, kind As String, m As String, f() As String, n
                     Case Else: CallG = False
                 End Select
             End If
+        Case "Glow"
+            If kind = "l" Then
+                o.Glow = ArgOf(f(3))
+            ElseIf kind = "s" Then
+                Set o.Glow = ArgOf(f(3))
+            Else
+                Select Case n
+                    Case 0: Assign r, o.Glow
+                    Case Else: CallG = False
+                End Select
+            End If
         Case "GotoSlide"
             If kind = "l" Then
                 o.GotoSlide = ArgOf(f(3))
