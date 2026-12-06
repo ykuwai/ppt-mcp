@@ -450,9 +450,9 @@ border, a shadow, a bigger box or an extra colour.
   full sentence ending in 「。」 that says what the page proves.
 - Write concrete scenes and numbers: 「月末の請求処理に3日かかっています。」,
   not 「業務効率に課題があります。」.
-- Finish every sentence. No fragments, no 体言止め teasers. Japanese text
-  follows the [japanese](references/japanese.md) reference: て before 「、」,
-  subject and predicate that match, 「・」 for parallel words.
+- Finish every sentence: no fragments, no teasers ending on a noun (体言止め).
+  Japanese follows the [japanese](references/japanese.md) reference: て
+  before 「、」, subject and predicate that match, 「・」 for parallel words.
 - Parallel words: 「・」. Ranges: 「〜」. Asides: （ ）. Notes: 「※」. No 「｜」
   between two parts (「02 ｜ 対策」, 「〇〇 御中 ｜ 2026年12月」): each part
   gets its own text box set apart from the other, or its own line.

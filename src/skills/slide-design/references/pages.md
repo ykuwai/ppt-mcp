@@ -560,7 +560,7 @@ A question the audience answers for themselves, from their own experience
 (「シフト作成に、毎週何時間かけていますか？」「今年の冬、コンビニのおでんを
 食べましたか？」). Not a riddle the next pages solve (「このだしは、誰が
 作っていますか？」), and no pointing word (この・これ) standing in for the
-subject (japanese.md, 言い切る).
+subject (japanese.md, State the point).
 
 - The photo on the left half: `ppt_add_picture` at 0, 0, 480, 540, then
   `ppt_crop_picture` `crop_fit` "shape". Keep the picture in colour
