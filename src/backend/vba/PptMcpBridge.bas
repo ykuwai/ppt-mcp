@@ -6,7 +6,7 @@ Attribute VB_Name = "PptMcpBridge"
 ' one place both sides can reach. Every entry point traps its errors, because
 ' an untrapped one would stop PowerPoint on a dialog.
 Option Explicit
-Public Const BRIDGE_VERSION As String = "8"
+Public Const BRIDGE_VERSION As String = "9"
 Private Function GoodId(id As String) As Boolean
     ' The id names the answer file, so it is twelve hex digits and nothing
     ' else: no wildcard or path can reach Kill, Open or Name.
