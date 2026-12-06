@@ -189,6 +189,32 @@ Make one:
   it on a white page or generate again.
 - Never cut a person out this way.
 
+**Framed pictures.** A photo cut to a circle and framed reads as designed
+where a rectangle reads as dropped in. Cut it with `ppt_crop_picture`
+`crop_fit` "square" and `crop_shape` "oval" (the box stays where it was,
+made square). Then one of:
+
+- a dotted ring: an "oval" 12 larger on each side, concentric, no fill
+  (`ppt_set_fill` `fill_type` "none"), line 2 pt `accent1`, `dash_style`
+  "round_dot";
+- a pale disc: an "oval" about 0.8 times the photo, in the accent at 10 %,
+  behind it (`zorder` "back") and set off down and to the right by a third
+  of its size, so it shows like a shadow of colour;
+- a double circle: a thin ring (1.5 pt `accent1`, no fill) round a pale disc
+  12 smaller, as a frame for a photo, an icon or a big number;
+- a band: a rectangle of the accent at 10 % across the page behind the lower
+  half of the photo (a rectangular one too), so the photo stands on it.
+
+`ppt_check_layout` reports the ring and the photo as a row of shapes that
+are not one size: intended.
+
+**Text on a photo.** Over a full or half page photo, a band carries the
+words: a rectangle of `dark1` or black at 30 to 40 % transparency
+(`fill_transparency` 0.3 to 0.4) across the photo's lower third or one
+side, the text on it white; a small label in `accent1`, opaque, on the
+band's top edge names what it is (「導入事例」). Never put text straight on
+a busy photo.
+
 **Several pictures.** Two or three pictures side by side say more than one
 big one when the page lists places, products or scenes: the same size,
 gaps of 8 to 16, as one block (a column of three landscape pictures on the
@@ -227,6 +253,10 @@ Never on content pages.
 - At least 24 pt between a decoration and any text.
 - A decoration run off the edge is reported as `off_slide`. That finding is
   intended: leave the shape where it is. Every other finding is acted on.
+- Shapes that frame a picture or a quote (a ring round a circle photo, a
+  pale disc behind it, a double circle, a colour band under half a photo)
+  belong to the picture, not to these rules: they go wherever the picture
+  does, content pages included. See Pictures, "Framed pictures".
 - Fill the title before adding a layer with `zorder` "behind_text": it goes
   behind the shapes that have text at that moment, and an empty title
   placeholder has none. If a layer ends up over the title, bring the title
@@ -253,6 +283,10 @@ Choose by the content:
 | A talk or webinar with 3 or 4 sections | Circles |
 | A session with times, a break or an exercise | Times |
 | Fewer than 3 sections | No agenda |
+
+Read the table from the top and take the first row that fits. Count the
+pages the agenda would list, not the deck's: fifteen pages in five sections
+is a band flow of the section names alone, or numbered rows.
 
 **Grouped.** Rows of pitch 60 (48 tall, 12 apart), at most six, the block
 180 → 780; top = 96 + (404 − (60·rows − 12)) / 2.
@@ -360,6 +394,12 @@ The page asks for what the audience should do. Never only
   six steps, the table when each step needs who, when and what.
 - Contact details, if the user wants them, go on the cover's sender line or a
   page of their own, not squeezed under the schedule.
+- A talk, a launch or a study session has nothing to approve: the ask is
+  what to do next. Title 「次の一歩」 or 「さっそく使ってみてください」; the
+  lead says what to do and from when (「12月1日から、すべてのお客様が使え
+  ます。」); under it two or three ways in, as a row of cards with an icon
+  each: where to try it (the URL in 20 bold `accent1`), where the guide is,
+  whom to ask.
 
 ## Company profile
 
@@ -405,8 +445,8 @@ service, what happens after the contract. Rows centred on c = 192 + i·56
 | Date | 36, c − 14, 168, 28 | text box, margins 0, 18 bold `accent1`, right-aligned, middle (「12月18日」「1〜2週目」) |
 | Line | `ppt_add_line` 228, first c → 228, last c + 24 | `ppt_set_line` `accent1`, weight 2.25; `ppt_format_connector` `end_arrow` "stealth", `end_arrow_length` "long", `end_arrow_width` "wide" |
 | Dot | 222, c − 6, 12, 12 | "oval", `accent1`, no line |
-| Who (optional) | 252, c − 14, 72, 28 | "rounded_rectangle", `corner_radius` 1, no line, 16 bold white, margins 0: `accent1` for the audience's steps (「御社」), #8C8C8C for yours (「当社」) |
-| Step | 252, c − 16, 520, 32, or 340, c − 16, 584, 32 after a "who" | text box, margins 0, `auto_size` "none", middle, 18 bold `dark1`; an aside in （ ） after it at 14 `dark2` with `ppt_format_text_range` |
+| Who (optional) | 252, c − 14, 104, 28 | "rounded_rectangle", `corner_radius` 1, no line, 16 bold white, margins 0: `accent1` for the audience's steps (「御社」), #8C8C8C for yours (「当社」) |
+| Step | 252, c − 16, 520, 32, or 372, c − 16, 552, 32 after a "who" | text box, margins 0, `auto_size` "none", middle, 18 bold `dark1`; an aside in （ ） after it at 14 `dark2` with `ppt_format_text_range` |
 
 A period that covers several steps (「2〜3週間」) can replace their dates: a
 "rounded_rectangle" with `corner_radius` 1 in `accent1` at x 172, width 32,
@@ -536,17 +576,29 @@ left and the page's content on the right. On the 「写真と見出し」 layout
 
 The words of a real person that carry the point: a customer, an expert, a
 participant. Only words someone said or wrote, with the source; never a
-quote made up, and never one put in the mouth of a real person.
+quote made up (unless the user allows it, below), and never one put in the
+mouth of a real person.
 
 - No lead: the quote is the point.
 - The person: a photo 36, 120, 280, 260, cropped to the face and shoulders,
   in colour; name 16 bold `dark1` at 36, 392, 280, 24, centred; role and
-  source 12 `dark2` at 36, 420, 280, 40, centred. Without a photo, an icon
-  96 (`dark2`) at 128, 168.
+  source 12 `dark2` at 36, 420, 280, 40, centred. Without a photo, a
+  double circle 160 at 96, 176 (Pictures, "Framed pictures") with an icon
+  80 (`accent1`) centred in it, the name at 36, 352 and the role at 36, 380.
 - The quote: text box 352, 112, 572, 360, `auto_size` "none", middle, 24 bold
   `dark1`, `line_spacing_pt` 38, the key phrase in `accent1`
   (`ppt_format_text_range`). No quotation marks and no 「」 round the
   whole: the layout says it is a quote.
+- The page is sparse on purpose, but a plain photo beside plain text looks
+  bare. Frame the person: the photo cut to a circle 240 at 56, 120 with a
+  dotted ring or a pale disc (Pictures, "Framed pictures"), or, without a
+  photo, the icon inside a double circle. Or tint the quote's side: a
+  rectangle of the accent at 10 % from x 336 to the page's right edge, full
+  height. One of these, not several.
+- When the user allows invented customers (a sample deck, a training case),
+  a quote may be written, marked under the source at 12 `dark2`:
+  「※お客様の声はイメージです」. Still never put words in the mouth of a
+  real, named person.
 
 ## Exercise page
 

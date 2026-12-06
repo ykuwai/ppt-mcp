@@ -75,9 +75,17 @@ business with its strengths and results, contact.
 **White paper**: cover, what the reader gains, 10 to 20 pages of problem,
 solution and cases, 3 to 5 pages on the service, the next step.
 
-Add an agenda when the deck has more than ten pages, and repeat it at each
-section with the current section highlighted (slide-design, pages
-reference). The last page asks for the next step; it is never only
+**Product or feature launch** (発表会; the goal is that the audience wants
+to try it): cover with the event's name and date; what users struggled with
+(a voice, a number); the answer in one sentence (a message page); one page
+or a short section per new feature, three to five of them: what it does, a
+screen, the effect in a number; how it works (a flow, a cycle); the words
+of a customer or a beta user; the price and when it is available; what to
+do next (where to try it, from when). More features go on one list page.
+
+Add an agenda when the deck has more than ten pages. It may come back before
+a later section with that section highlighted, at most twice in a deck
+(slide-design, pages reference, "The agenda again"). The last page asks for the next step; it is never only
 「ご清聴ありがとうございました」.
 
 ## 3. One message per page

@@ -47,6 +47,10 @@ Choose by the content, not by looks.
 | Two procedures, one with steps the other leaves out | Two flows compared |
 | Two things that together give a result | Sum |
 | Levels that build on each other, or a funnel | Layers |
+| Steps that come round again (a PDCA, a yearly round) | Cycle |
+| Six steps in order | Folded flow |
+| Three to five steps that build up to a goal | Parallelogram steps |
+| A command, a setting or code to type | Command page |
 | A person's words that carry the point | Quote page (pages.md) |
 | A person, a place or a case with a picture | Half-bleed picture page (pages.md) |
 | A task the audience does in the session | Exercise page (pages.md) |
@@ -98,7 +102,7 @@ For three parallel points with little text: features, uses, target users.
 |---|---|---|
 | Circle | c−116, 176, 232, 232 | "oval", `accent1`, no line |
 | Icon | c−44, 204, 88, 88 | white, filled |
-| Text in the circle | the circle's own text | 16 bold white, centred, `vertical_anchor` "bottom", `margin_bottom` 40, two lines of at most 10 characters |
+| Text in the circle | the circle's own text | 16 bold white, centred, `vertical_anchor` "bottom", `margin_bottom` 12, two lines of at most 10 characters (an oval's text frame is the square inside it, so the margin counts from 34 above the circle's edge) |
 | Pointer | c−10, 420, 20, 12 | "triangle", white, no line |
 | Tag | c−116, 432, 232, 56 | rectangle, white, no line; 22 bold `dark1`, centred, middle |
 
@@ -239,6 +243,9 @@ page. The forms:
 | Dots on a line, vertical | dated steps, a schedule | pages.md, Schedule |
 | Years on a line, vertical | a history: years right-aligned against the line | pages.md, Schedule, with the dates as years |
 | Phase columns | phases that each need several lines | section 7 |
+| Folded flow | six steps, each with a line | section 22 |
+| Parallelogram steps | 3 to 5 steps rising to a goal | section 23 |
+| Cycle | steps that start over | section 21 |
 
 **Band flow.** A pale band runs the full width with the steps on it, like a
 road. For n steps (3 to 5), column width w = 888 / n, centre
@@ -407,13 +414,13 @@ How to work a screen: the screen on the left, the steps on the right.
 
 | Element | Box | Style |
 |---|---|---|
-| Screen | 36, 168, 584, 332 | `ppt_add_picture`, `ppt_crop_picture` `crop_fit` "shape" to the part that matters; a 0.75 pt #D9D9D9 line round it when the screen is white |
-| Mark on the screen | round the control, 4 pt larger than it on each side | rectangle, no fill, 3 pt `accent1` line |
+| Screen | 36, 168, 584, 332, or 531 × 332 for a whole 16:10 laptop screen | `ppt_add_picture`, `ppt_crop_picture` `crop_fit` "shape" to the part that matters; a 0.75 pt #D9D9D9 line round it when the screen is white |
+| Mark on the screen | round the control, 4 pt larger than it on each side | rectangle, no fill, 3 pt `accent1` line; on a dark screen, white |
 | Number on the mark | "oval" 28, centred on the mark's top-left corner | `accent1`, white digit 16 bold |
 | Step i (from 0, up to four) | circle 644, 176 + i·72, 28, 28; text 684, 176 + i·72, 240, 64 | the circle as above; text margins 0, 16 `dark1`, top: one short sentence with the control's name in bold (「**保存**を押します。」) |
 
 Measure each control on the preview (`pixels_per_point`) before drawing its
-mark. More than four steps: split them over two pages, each with its own
+mark. The check reports each number as overlapping its mark: intended. More than four steps: split them over two pages, each with its own
 crop of the screen.
 
 ## 17. Voices round a figure
@@ -424,7 +431,7 @@ next page's.
 
 | Element | Box | Style |
 |---|---|---|
-| Figure | icon 144, at 408, 320 | `ppt_add_svg_icon` (a person, a group), `dark2` |
+| Figure | icon 144, at 408, 316 | `ppt_add_svg_icon` (a person, a group), `dark2` |
 | Voice 1, 2 | 196, 184, 248, 64 and 516, 184, 248, 64 | "rounded_rectangle" (`corner_radius_pt` 12) or "rectangle" in the card colour, no line; 16 bold `dark1`, two lines, centred |
 | Tail 1, 2 | "triangle" 370, 247, 20, 12 and 570, 247, 20, 12, `rotation` 180 | the bubble's colour, no line: under the bubble, 64 in from the end nearer the figure, pointing down |
 | Voice 3, 4 | 36, 316, 248, 64 and 676, 316, 248, 64 | as voice 1 |
@@ -433,6 +440,9 @@ next page's.
 Every tail is the same 20 × 12, overlapping its bubble by 1 pt, so no seam
 shows and none looks blunter or sharper than the others. On the grey page
 tone the bubbles are white; on white, the card colour.
+
+These boxes are for a page with a lead. Without one, move every shape up
+24, which centres the group in 96 → 500.
 
 Each voice is a finished sentence in the speaker's words (「資料を作るたびに
 グラフで迷う。」), never a keyword. Three voices drop the fourth box; five or
@@ -462,7 +472,7 @@ and the question.
 | Element | Box | Style |
 |---|---|---|
 | Panel 1 | 36, 168, 396, 200 | the card colour; heading 20 bold `dark1` at 60, 192, 348, 32; text 16 `dark1` at 60, 236, 348, 108 |
-| Plus | text box 432, 236, 96, 64 | 「＋」 48 bold #BFBFBF, centred |
+| Plus | text box 432, 236, 96, 64 | 「＋」 48 bold #8C8C8C (paler fails the contrast check), centred |
 | Panel 2 | 528, 168, 396, 200 | as panel 1 |
 | Down chevron | "chevron" rotated 90, centred at x 480, 376 → 404 | #D9D9D9 |
 | Result | text box 36, 420, 888, 56 | 28 bold `accent1`, centred: one sentence |
@@ -480,3 +490,79 @@ explained to its right.
 | Line per level | 468, level's middle + 2, 456, 28 | 16 `dark1` |
 
 Labels go beside, never inside the narrow levels.
+
+## 21. Cycle
+
+Steps that come round again: improve, measure, review, improve. Four steps
+on a ring, the arcs between them pale arrows, a label in the middle.
+
+For four steps round the centre 480, 334 (radius 126 to the middle of the
+band):
+
+| Element | Box | Style |
+|---|---|---|
+| Arc i | "block_arc" 340, 194, 280, 280; `ppt_update_shape` `adjustments` {"1": a + 22, "2": a + 60, "3": 0.1} with a = −90, 0, 90, 180 | #D9D9D9 or the accent at 25 %, no line |
+| Arrowhead i | "triangle" 32 × 24 at 576.3, 264.8 (`rotation` 153); 521.2, 434.3 (243); 351.7, 379.2 (333); 406.8, 209.7 (63) | the arc's colour, no line; it covers the arc's end |
+| Step circle | "oval" 64 at 448, 176; 574, 302; 448, 428; 322, 302 | `accent1`, a white icon 36 or the digit (SKILL.md, numbered circles) |
+| Step label | beside its circle, outside the ring: right of the top, right and bottom circles (left at 528, 654 and 528), left of the left one (36, right-aligned), 270 × 56 | heading 18 bold `dark1`, one line 16 `dark1` under it |
+| Centre | text box 400, 310, 160, 48 | 24 bold `accent1`, centred: what goes round (「改善の輪」) |
+
+The angles are in degrees, clockwise from three o'clock, and come back
+between −180 and 180. For n steps, a = −90 + 360·i / n, the arc from a + 22
+to a + 360/n − 30, the arrowhead's centre at angle a + 360/n − 27 on the
+band (x = 480 + 126 cos θ − 16, y = 334 + 126 sin θ − 12), `rotation`
+θ + 180. `ppt_check_layout` measures an arc by its square, so it reports
+the centre label on the arcs: intended. A step in focus gets its circle in
+`accent1` and the others in `dark2`.
+
+## 22. Folded flow
+
+Six steps in two rows of three, the second running back, so each step keeps
+room for a line of text.
+
+| Element | Box | Style |
+|---|---|---|
+| Steps 1 to 3 | 36, 176 / 348, 176 / 660, 176, each 264 × 120 | white tile, no line |
+| Steps 4 to 6 | 660, 352 / 348, 352 / 36, 352 | the same, running right to left |
+| Number | "oval" 40 at the tile's left + 20, top + 40 | SKILL.md, numbered circles |
+| Text | text box left + 76, top + 20, 172, 80, middle | step name 18 bold `dark1`, a line 16 `dark1` under it |
+| Arrows, row 1 | "triangle" 24 × 16 at 312, 228 and 624, 228, `rotation` 90 | #D9D9D9, no line |
+| Turn | "triangle" 24 × 16 at 780, 316, `rotation` 180 | the same |
+| Arrows, row 2 | 312, 404 and 624, 404, `rotation` 270 | the same |
+
+The turn under step 3 and the arrows pointing left are what make the order
+read; never number the second row left to right.
+
+## 23. Parallelogram steps
+
+Three to five steps rising to a goal: the levels of a programme, the stages
+of adoption. The steps are slanted bands set as a staircase.
+
+For n steps, width w = (888 + 8·(n − 1)) / n, step i (from 0) at
+left 36 + i·(w − 8), top 432 − i·(192 / (n − 1)), height 56: each step higher and
+to the right of the one before.
+
+| Element | Box | Style |
+|---|---|---|
+| Step | "parallelogram" as above | the first the accent at 10 % (#E8F4FD) with `accent1` text, rising to `accent1` with white text for the last (the goal); 18 bold, centred |
+| Text above | text box left + 16, step top − 72, w − 32, 64, `vertical_anchor` "bottom" | 16 `dark1`, one or two lines |
+
+The steps are short names (「知る」「試す」「使いこなす」「広める」); what each
+means goes in the text above it.
+
+## 24. Command page
+
+What to type: a command, a setting, a few lines of code. The text must be
+copied exactly, so it is set as it is, never retyped as a sentence.
+
+| Element | Box | Style |
+|---|---|---|
+| Panel | 36, 168, 888, up to 280 | rectangle #262626, no line |
+| Code | text box 60, 188, 840, panel height − 40, `auto_size` "none" | 18 to 20 white, margins 0, line spacing 1.2; Menlo (macOS) or Consolas (Windows) for the Latin and the Japanese font of the deck for comments; `ppt_format_text_range` puts what the reader replaces in the accent mixed with white 50 % (light enough for the dark panel) |
+| Note under it | text box 36, panel bottom + 16, 888, 48 | 16 `dark1`: what it does or what to see after it |
+
+At most eight lines on a page, none wrapped: a line too long to fit is cut
+at a natural break with a continuation (`\` in a shell). The prompt sign
+(`$`) is left out unless the page explains the prompt. Set `ppt_check_typography`
+aside for the code: its line-break rules are for prose.
+
