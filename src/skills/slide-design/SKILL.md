@@ -349,15 +349,17 @@ the grey page both keep 3:1; never Office's own accents, which look dull),
   false. No `corner_radius`, no shadow.
 - Pills: "rounded_rectangle" with `corner_radius` 1, `accent1` fill, white
   bold text, no line. Height 28 to 36.
-- Callouts: a rectangle and a "triangle" 20 × 12 in the card colour, touching its edge
-  and pointing at what it explains, both without a line. The callout explains
-  one shape; it is never a full-width box with a wide wedge.
-- Arrows are thick and pale, never thin and dark: a thin dark arrow is visual
-  noise. Between two shapes, put a filled arrow in the gap: `ppt_add_shape`
-  "chevron" (rotation 90 to point down), `fill_color` "#D9D9D9", no line,
-  about 20 wide and 28 tall in a 48 gap, centred on the shapes' middle. Its
-  notched back makes it read as an arrowhead; a plain "triangle" reads as a
-  play button and is what generated slides use. A line or connector ends in
+- Callouts and speech bubbles: a rectangle (a bubble may be a
+  "rounded_rectangle", `corner_radius_pt` 12) and a "triangle" 20 × 12 in its
+  colour, overlapping its edge by 1 pt and pointing at what it explains or
+  who speaks, no lines; never a "…_callout" shape, whose tails come out
+  blunt or needle-sharp. One tail size per page. A callout explains one shape.
+- Arrows are thick and pale, never thin and dark. Between two shapes, a
+  filled arrow in the gap, on the shapes' middle, "#D9D9D9", no line: a
+  "triangle" 24 × 16 (`rotation` 90 points right, 180 down, about its centre:
+  box at centre x − 12, centre y − 8), or a "chevron" 20 × 28 in a 48 gap.
+  Pale and small, the triangle reads as an arrow; dark or large, as a play
+  button. A line or connector ends in
   `end_arrow` "stealth" (`ppt_format_connector`, with `end_arrow_length`
   "long" and `end_arrow_width` "wide" on a thick line), never "triangle":
   `ppt_add_connector` "straight", `color` "#D9D9D9", `weight` 4 to 6. The
@@ -409,13 +411,11 @@ border, a shadow, a bigger box or an extra colour.
   The smallest circle is 28 (a 24 circle with a 14 digit looks crowded). As
   a rule, not the characters ①②③.
 - `ppt_set_textframe` margins 0 on all four sides, so two digits fit.
-- PowerPoint sets a digit on its baseline, so it rarely sits in the exact
-  middle, and which way it misses depends on the font: often a little low,
-  about 1 pt high in Hiragino Sans. Look at the preview, zoomed in. When the
-  digit looks low, raise it with a bottom margin larger than the top one
-  (`ppt_set_textframe` `margin_bottom` 2 to 4, `margin_top` 0); when it looks
-  high, the other way round; left or right the same way. Leave a miss of
-  1 pt or less. Every circle of the row gets the same margins.
+- PowerPoint sets a digit on its baseline, so it misses the middle, and the
+  font decides which way. Hiragino Sans sits it 1 to 2 pt high: give
+  `margin_top` 2 (4 in a circle of 72 or more), `margin_bottom` 0. Fonts
+  that sit it low get `margin_bottom` 2 to 4 instead. Check the preview zoomed in: the digit at the centre or up to
+  half a point low, never high. The same margins on every circle of a row.
 
 ### Numbers
 

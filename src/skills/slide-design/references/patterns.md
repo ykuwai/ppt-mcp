@@ -215,7 +215,7 @@ x = 36, 223.2, 410.4, 597.6, 784.8 and no icons.
 | Tile | x, 184, w, 150 | rectangle, white, no line |
 | Icon | x + w/2 − 28, 212, 56, 56 | `accent1`, filled |
 | Label | the tile's own text | 18 bold `dark1`, centred, `vertical_anchor` "bottom", `margin_bottom` 28 |
-| Arrow in each gap | gap centre − 10, 245, 20, 28 | "chevron", #D9D9D9, no line |
+| Arrow in each gap | "triangle" gap centre − 12, 251, 24, 16, `rotation` 90; or a "chevron" gap centre − 10, 245, 20, 28 | #D9D9D9, no line |
 | Step in focus | its tile | fill #E8F4FD (the accent at 10 %), label `accent1` |
 | Callout | under the step in focus: width 432, centred on that tile and kept inside 36 to 924, top 358, height 88 | rectangle, white, no line; 16 bold `dark1`, centred, two lines |
 | Callout pointer | tile centre − 10, 346, 20, 12 | "triangle", white, no line |
@@ -425,8 +425,14 @@ next page's.
 | Element | Box | Style |
 |---|---|---|
 | Figure | icon 144, at 408, 320 | `ppt_add_svg_icon` (a person, a group), `dark2` |
-| Voice 1, 2 | 196, 184, 248, 64 and 516, 184, 248, 64 | "rectangular_callout" in the card colour, no line, its pointer turned to the figure (`ppt_update_shape` `adjustments`); 16 bold `dark1`, two lines, centred |
-| Voice 3, 4 | 36, 316, 248, 64 and 676, 316, 248, 64 | the same |
+| Voice 1, 2 | 196, 184, 248, 64 and 516, 184, 248, 64 | "rounded_rectangle" (`corner_radius_pt` 12) or "rectangle" in the card colour, no line; 16 bold `dark1`, two lines, centred |
+| Tail 1, 2 | "triangle" 370, 247, 20, 12 and 570, 247, 20, 12, `rotation` 180 | the bubble's colour, no line: under the bubble, 64 in from the end nearer the figure, pointing down |
+| Voice 3, 4 | 36, 316, 248, 64 and 676, 316, 248, 64 | as voice 1 |
+| Tail 3, 4 | "triangle" 279, 342, 20, 12 `rotation` 90 and 661, 342, 20, 12 `rotation` 270 | on the side facing the figure, pointing at it |
+
+Every tail is the same 20 × 12, overlapping its bubble by 1 pt, so no seam
+shows and none looks blunter or sharper than the others. On the grey page
+tone the bubbles are white; on white, the card colour.
 
 Each voice is a finished sentence in the speaker's words (「資料を作るたびに
 グラフで迷う。」), never a keyword. Three voices drop the fourth box; five or
