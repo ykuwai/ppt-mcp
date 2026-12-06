@@ -228,3 +228,77 @@ class TestTheExtension:
         error = run(body)
         assert error.error.code == -32602
         assert "skill://nope/SKILL.md" in str(error)
+
+
+# ---------------------------------------------------------------------------
+# PPT_SKILLS=off: a server that serves no skills
+# ---------------------------------------------------------------------------
+_OFF_PROBE = r"""
+import asyncio, json, sys
+sys.path.insert(0, "src")
+import server
+from utils import skills
+
+async def main():
+    tools = [t.name for t in await server.mcp.list_tools()]
+    resources = [str(r.uri) for r in await server.mcp.list_resources()]
+    catalog = str(await server.mcp.call_tool("ppt_describe", {})) if "ppt_describe" in tools else ""
+    print(json.dumps({
+        "instructions": server.mcp.instructions, "tools": tools,
+        "resources": resources, "catalog_names_it": "ppt_read_skill" in catalog,
+        "extensions": len(skills.extensions()),
+    }))
+
+asyncio.run(main())
+"""
+
+
+def _server_with(**env):
+    import json
+    import os
+    import subprocess
+
+    out = subprocess.run(
+        [sys.executable, "-c", _OFF_PROBE], capture_output=True, text=True,
+        encoding="utf-8", timeout=120, env={**os.environ, **env},
+        cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    assert out.returncode == 0, out.stderr[-2000:]
+    return json.loads(out.stdout.strip().splitlines()[-1])
+
+
+class TestTurnedOff:
+    def test_no_skill_reaches_a_client_and_the_advice_goes_with_them(self):
+        got = _server_with(PPT_SKILLS="off", PPT_TOOL_MODE="full")
+        assert "ppt_read_skill" not in got["tools"]
+        assert "ppt_add_slide" in got["tools"]
+        assert not [r for r in got["resources"] if r.startswith(skills.SCHEME)]
+        assert got["extensions"] == 0
+        instructions = got["instructions"]
+        assert "## Skills" not in instructions and "slide-design" not in instructions
+        assert "One message per slide" not in instructions
+        # What the tools need is still said.
+        assert "Standard 16:9 slide = 960 × 540 pt" in instructions
+        assert "**Placeholders.**" in instructions
+
+    def test_the_catalog_does_not_name_the_skill_tool(self):
+        got = _server_with(PPT_SKILLS="off", PPT_TOOL_MODE="catalog")
+        assert got["catalog_names_it"] is False
+
+    def test_on_by_default_the_advice_is_there(self):
+        got = _server_with(PPT_SKILLS="on", PPT_TOOL_MODE="full")
+        assert "ppt_read_skill" in got["tools"]
+        assert "One message per slide" in got["instructions"]
+
+
+@pytest.mark.parametrize("value, expected", [
+    ("off", False), ("OFF", False), ("0", False), ("no", False),
+    ("on", True), ("", True), ("yes", True),
+])
+def test_the_setting_reads_on_and_off(value, expected):
+    assert skills._enabled(value) is expected
+
+
+def test_a_typo_keeps_the_skills_and_says_so(caplog):
+    with caplog.at_level("WARNING"):
+        assert skills._enabled("of") is True
+    assert "PPT_SKILLS='of' is not a setting" in caplog.text

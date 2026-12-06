@@ -317,6 +317,12 @@ ppt_add_textbox(params={...}, presentation="report.pptx")
 - **作为资源**，即 `skill://<name>/SKILL.md` 及其链接的文件，供能读取 MCP 资源的客户端使用。
 - **通过工具 `ppt_read_skill`**，供其他任何客户端使用，包括 Claude Desktop 的聊天：不带参数时列出所有技能，带 `name` 时返回该技能，带 `name` 和 `file` 时返回它的某个参考文件。服务器的指令会引导模型使用它。
 
+如果不想提供这些技能，在服务器的 `env` 中设置 `PPT_SKILLS=off`。这样客户端不会获得任何技能、`skill://` 资源或 `ppt_read_skill`，服务器的指令也会去掉随技能而来的设计建议，模型将按你自己的方式制作演示文稿。可接受的值为 `on`（默认）和 `off`；其他值会被忽略并给出警告，技能保持开启。
+
+```json
+"env": { "PPT_SKILLS": "off" }
+```
+
 ## ⚙️ 高级配置
 
 ### 处理 PowerPoint 的模态对话框

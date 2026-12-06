@@ -321,6 +321,12 @@ Llegan a cada cliente por la vía que este sepa leer:
 - **Como recursos**, `skill://<name>/SKILL.md` y los archivos que enlaza, para un cliente que lee recursos MCP.
 - **Mediante la herramienta `ppt_read_skill`**, para cualquier otro cliente, entre ellos el chat de Claude Desktop: sin argumentos lista las skills, con `name` devuelve una, y con `name` y `file`, una de sus referencias. Las instrucciones del servidor le señalan la herramienta al modelo.
 
+Para no servir ninguna, define `PPT_SKILLS=off` en el `env` del servidor. El cliente no recibe entonces ninguna skill, ningún recurso `skill://` ni `ppt_read_skill`, y las instrucciones del servidor omiten los consejos de diseño que acompañan a las skills, de modo que el modelo crea las presentaciones a tu manera. Los valores aceptados son `on` (el predeterminado) y `off`; cualquier otro se ignora con un aviso y las skills siguen activas.
+
+```json
+"env": { "PPT_SKILLS": "off" }
+```
+
 ## ⚙️ Configuración avanzada
 
 ### Cuadros de diálogo modales de PowerPoint
