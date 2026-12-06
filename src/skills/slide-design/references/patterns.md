@@ -79,6 +79,11 @@ column for every page and read it down:
   as a band, as two flows compared; parts as a pie, a stacked bar, a sum).
   Choose by the amount of text and by what to put in focus, and do not reuse
   last page's form when another fits as well.
+- Rows set off by hairlines are for looking things up: each row holds two
+  or more values the reader compares (a name, a price, a date). Parallel
+  items with a sentence each are not a table: draw them as circles, tiles
+  or cards with icons, a band flow, a picture with items beside it. Two
+  hairline-row pages in a deck are plenty.
 - Cards are one form among many. A deck where most pages are white boxes on
   grey reads as a template; draw some pages on the page itself (lines,
   circles, a picture, big type) with no box at all.

@@ -384,8 +384,13 @@ border, a shadow, a bigger box or an extra colour.
 
 ### Icons
 
-- Only where an icon says what a word would say less well. Most pages have
-  none. One style for the deck (`style` "rounded", `filled` true), one colour
+- Parallel items (features, uses, steps, what to prepare) get an icon each
+  when one fits every item: the eye reads the icon first and tells the items
+  apart before the words. A deck of text and lines alone reads flat; most
+  decks have icons on several pages. Leave them out when an item has no
+  fitting icon (「信頼」「品質」) rather than force one, and on a page that
+  already holds a chart, a picture or a big number.
+- One style for the deck (`style` "rounded", `filled` true), one colour
   (`accent1`, or white on an accent circle).
 - Centred in its card or circle and large: 30 to 40 % of the container's
   width (72 to 104 pt in a 280-wide card), or left of a row, centred on the
