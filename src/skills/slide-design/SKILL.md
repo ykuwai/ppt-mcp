@@ -389,7 +389,8 @@ border, a shadow, a bigger box or an extra colour.
   apart before the words. A deck of text and lines alone reads flat; most
   decks have icons on several pages. Leave them out when an item has no
   fitting icon (「信頼」「品質」) rather than force one, and on a page that
-  already holds a chart, a picture or a big number.
+  already holds a chart or a big number. A picture beside the items (the
+  product, a screen) is no reason to leave them out.
 - One style for the deck (`style` "rounded", `filled` true), one colour
   (`accent1`, or white on an accent circle).
 - Centred in its card or circle and large: 30 to 40 % of the container's
