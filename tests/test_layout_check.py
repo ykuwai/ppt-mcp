@@ -4517,6 +4517,7 @@ class TestMissingAltText:
         monkeypatch.setattr(layout_check, "IS_MACOS", True)
         [finding] = check(shape("Photo", 100, 100, 200, 150, type=msoPicture, described=False))
         assert "View Alt Text" in finding["fix"]
+        assert "ppt_update_shape shape_name='Photo' alt_text=" in finding["fix"]
 
     def test_one_the_file_says_nothing_about_is_left_alone(self):
         assert check(shape("Photo", 100, 100, 200, 150, type=msoPicture)) == []

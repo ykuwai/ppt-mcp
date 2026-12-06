@@ -737,6 +737,7 @@ def _add_textbox_impl(
     slide_index, left, top, width, height, text,
     font_name, font_size, bold, italic, font_color, align,
     vertical_anchor, zorder="front", auto_size=None,
+    margin_left=None, margin_right=None, margin_top=None, margin_bottom=None,
     layout_name=None, design_index=None,
 ):
     if layout_name is not None:
@@ -769,6 +770,12 @@ def _add_textbox_impl(
         textbox, width, height,
         expected_type=k.shape_type_text_box, what="text box",
     )
+    # Before the text, so a box that grows to its text grows with these.
+    frame = textbox.text_frame
+    for value, member in ((margin_left, frame.margin_left), (margin_right, frame.margin_right),
+                          (margin_top, frame.margin_top), (margin_bottom, frame.margin_bottom)):
+        if value is not None:
+            member.set(value)
     if text:
         text = text.replace("\n", "\r")  # \n -> paragraph break (Enter)
         # \v (vertical tab) -> line break (Shift+Enter), passed through as it is
@@ -1421,9 +1428,10 @@ def _update_shape_impl(slide_index, shape_name, shape_index, left, top, width, h
         # Refused before anything is written, so the rest of the call is not
         # half applied.
         raise ValueError(
-            "PowerPoint for Mac does not let a script set alt text: its scripting "
-            "dictionary has no such property. Set it in PowerPoint (right-click the "
-            "shape, View Alt Text), or on Windows with this tool."
+            "PowerPoint for Mac's Apple Events have no alt text: it is set "
+            "through the VBA add-in, which did not load. Load the add-in "
+            "(README, macOS) and call again, or set it in PowerPoint "
+            "(right-click the shape, View Alt Text)."
         )
     app = ppt._get_app_impl()
     goto_slide(app, slide_index)

@@ -53,6 +53,7 @@ import urllib.request
 from appscript import k
 from appscript.reference import CommandError
 
+from backend import vba
 from backend.mac_ae import (
     EXPORT_STAGING_DIR,
     staging_dir,
@@ -1257,8 +1258,31 @@ def _sips_to_png(svg_path: str, png_path: str, pixels: int) -> bool:
     return os.path.exists(png_path) and os.path.getsize(png_path) > 0
 
 
+def _set_alt_text_com(slide_index, shape_name, alt_text):
+    """Run on PowerPoint's VBA: Apple Events have no alt text to set."""
+    shape = ppt._get_pres_impl().Slides(slide_index).Shapes(shape_name)
+    shape.AlternativeText = alt_text
+    return shape.AlternativeText
+
+
 def _add_svg_icon_impl(slide_index, icon_name, left, top, width, height, color, style, filled,
-                       zorder="front"):
+                       zorder="front", alt_text=None):
+    if alt_text is not None:
+        # Asked before the icon is placed, so a call that cannot be finished
+        # changes nothing.
+        reason = vba.unavailable_reason()
+        if reason is not None:
+            return _refusal(
+                "ppt_add_svg_icon",
+                "PowerPoint for Mac's Apple Events have no alt text; it is set "
+                f"through the VBA add-in, which cannot be used now ({reason}).",
+                error="ppt_add_svg_icon cannot take alt_text on macOS without the VBA add-in",
+                alternatives=[
+                    "Load the ppt-mcp VBA add-in (README, macOS) and call again",
+                    "Leave out alt_text, and set it in PowerPoint (right-click the "
+                    "icon, View Alt Text)",
+                ],
+            )
     if not _sips_renders_svg():
         return _refusal(
             "ppt_add_svg_icon",
@@ -1325,7 +1349,7 @@ def _add_svg_icon_impl(slide_index, icon_name, left, top, width, height, color, 
         name = pic.name()
         size = (round(pic.width(), 2), round(pic.height(), 2))
         placed = place_in_zorder(slide, pic, zorder)
-        return {
+        result = {
             "success": True,
             "shape_name": name,
             "shape_index": placed.get("z_position", pic.z_order_position()),
@@ -1335,6 +1359,9 @@ def _add_svg_icon_impl(slide_index, icon_name, left, top, width, height, color, 
             **placed,
             "source_url": svg_url,
         }
+        if alt_text is not None:
+            result["alt_text"] = vba.run(_set_alt_text_com, slide_index, name, alt_text)
+        return result
     finally:
         shutil.rmtree(svg_dir, ignore_errors=True)
         if os.path.exists(png_path):

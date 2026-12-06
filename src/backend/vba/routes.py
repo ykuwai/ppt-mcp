@@ -241,7 +241,8 @@ ROUTES = {
     ("ppt_com.shapes", "_list_shapes_impl"): given("layout_name"),
     ("ppt_com.shapes", "_get_shape_info_impl"): given("layout_name"),
     ("ppt_com.shapes", "_update_many_impl"): given("layout_name"),
-    ("ppt_com.shapes", "_update_shape_impl"): given("layout_name"),
+    # Alt text: Apple Events have none; VBA's AlternativeText is saved.
+    ("ppt_com.shapes", "_update_shape_impl"): given("layout_name", "alt_text"),
     ("ppt_com.shapes", "_delete_shape_impl"): given("layout_name"),
     ("ppt_com.shapes", "_duplicate_shape_impl"): given("layout_name"),
     ("ppt_com.shapes", "_set_zorder_impl"): given("layout_name"),

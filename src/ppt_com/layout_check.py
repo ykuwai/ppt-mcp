@@ -4264,9 +4264,9 @@ def _missing_alt_text(slide_index, shapes):
             continue
         name = shape["name"]
         if IS_MACOS:
-            fix = (f"Describe what it shows in PowerPoint: right-click '{name}', View Alt "
-                   "Text. PowerPoint for Mac does not let a tool set it; on Windows, "
-                   f"ppt_update_shape shape_name='{name}' alt_text='...' does.")
+            fix = (f"Describe what it shows, in a sentence: ppt_update_shape "
+                   f"shape_name='{name}' alt_text='...', which needs the VBA add-in "
+                   f"here; or in PowerPoint: right-click '{name}', View Alt Text.")
         else:
             fix = (f"Describe what it shows, in a sentence: ppt_update_shape "
                    f"shape_name='{name}' alt_text='...'.")

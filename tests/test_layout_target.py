@@ -308,3 +308,24 @@ def test_own_name_counts_past_the_names_taken():
 def test_the_mac_lists_layouts_through_vba(impl):
     """Apple Events name no layout and miss the ones ppt_add_layout made."""
     assert routes.ROUTES[("ppt_com.placeholders", impl)] is routes.ALWAYS
+
+
+def test_the_mac_sets_alt_text_through_vba():
+    """Apple Events have no alt text; VBA's AlternativeText is saved."""
+    condition = routes.ROUTES[("ppt_com.shapes", "_update_shape_impl")]
+    assert condition({"slide_index": 2, "alt_text": "Our team"})
+    assert not condition({"slide_index": 2, "left": 10})
+
+
+def test_an_icon_with_alt_text_is_refused_without_the_add_in(monkeypatch):
+    pytest.importorskip("appscript")
+    from backend import vba
+    from ppt_mac import advanced_ops
+
+    monkeypatch.setattr(vba, "unavailable_reason", lambda: "no add-in here")
+    monkeypatch.setattr(advanced_ops.ppt, "_get_app_impl",
+                        lambda: pytest.fail("touched PowerPoint"))
+    result = advanced_ops._add_svg_icon_impl(1, "receipt_long", 0, 0, 64, 64, "accent1",
+                                             "rounded", True, "front", "レシート")
+    assert "alt_text" in result["error"]
+    assert "no add-in here" in result["reason"]

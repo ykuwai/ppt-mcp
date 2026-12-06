@@ -592,6 +592,10 @@ class AddSvgIconInput(BaseModel):
     zorder: Literal["front", "back", "behind_text"] = Field(
         default="front", description=ZORDER_FIELD_DESCRIPTION
     )
+    alt_text: Optional[str] = Field(default=None, min_length=1, description=(
+        "What the icon stands for, for a screen reader (「経費の申請」), so "
+        "ppt_check_layout does not report it as missing_alt_text. On macOS it "
+        "needs the VBA add-in."))
 
 
 # --- Lock Aspect Ratio ---
@@ -1441,7 +1445,7 @@ def _set_default_shape_style_impl(
 
 
 def _add_svg_icon_impl(slide_index, icon_name, left, top, width, height, color, style, filled,
-                       zorder="front"):
+                       zorder="front", alt_text=None):
     app = ppt._get_app_impl()
     goto_slide(app, slide_index)
     pres = ppt._get_pres_impl()
@@ -1495,9 +1499,11 @@ def _add_svg_icon_impl(slide_index, icon_name, left, top, width, height, color, 
         pic.Width = new_w
         pic.Left = left + (width - new_w) / 2
         pic.Top = top + (height - new_h) / 2
+        if alt_text is not None:
+            pic.AlternativeText = alt_text
 
         placed = place_in_zorder(slide, pic, zorder)
-        return {
+        result = {
             "success": True,
             "shape_name": pic.Name,
             "shape_index": pic.ZOrderPosition,
@@ -1507,6 +1513,9 @@ def _add_svg_icon_impl(slide_index, icon_name, left, top, width, height, color, 
             **placed,
             "source_url": svg_url,
         }
+        if alt_text is not None:
+            result["alt_text"] = pic.AlternativeText
+        return result
     finally:
         if os.path.exists(tmp_path):
             os.remove(tmp_path)
@@ -1912,6 +1921,7 @@ def add_svg_icon(params: AddSvgIconInput) -> str:
             params.slide_index, params.icon_name,
             params.left, params.top, params.width, params.height,
             params.color, params.style, params.filled, params.zorder,
+            params.alt_text,
         )
         report_layout(result, params.slide_index, touched_names(result))
         return json.dumps(result)

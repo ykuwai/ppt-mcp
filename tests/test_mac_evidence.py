@@ -425,6 +425,20 @@ class TestTextAtCreation:
         assert box.text_frame.auto_size() == k.ppAutoSizeNone
         assert box.height() == 120
 
+    def test_a_text_box_takes_its_margins(self):
+        from ppt_mac.shapes import _add_textbox_impl
+
+        with _fake_deck([]) as deck:
+            deck.make_is_a_text_box = True
+            _add_textbox_impl(
+                1, 10, 10, 300, 120, "Hello",
+                None, None, None, None, None, None, None, "front", None,
+                0, 0, 2, None,
+            )
+            frame = deck.slide_shapes[-1].text_frame
+        assert (frame.margin_left(), frame.margin_right(), frame.margin_top()) == (0, 0, 2)
+        assert frame.margin_bottom.writes == []
+
     def test_a_text_box_at_the_top_still_fits_its_text(self):
         from ppt_mac.shapes import _add_textbox_impl
 

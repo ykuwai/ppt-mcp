@@ -626,6 +626,24 @@ def _same_deck(app, name, full_name):
     return matches[0]
 
 
+def unavailable_reason() -> Optional[str]:
+    """None when the add-in can be used now, or why it cannot.
+
+    For an Apple Event implementation that needs the add-in for one part of
+    its work (alt text on a picture it placed), asked before anything is
+    written so that part can be refused rather than left undone.
+    """
+    if not ENABLED:
+        return OFF_NOTE
+    from backend import ppt
+
+    try:
+        _SESSION.bridge(ppt._get_app_impl())
+    except VbaUnavailable as exc:
+        return str(exc)
+    return None
+
+
 def run(com_impl: Callable, *args, **kwargs) -> Any:
     """Run a Windows implementation on PowerPoint for Mac through the add-in.
 

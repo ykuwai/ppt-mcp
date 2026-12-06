@@ -403,6 +403,13 @@ class AddTextboxInput(BaseModel):
             "use ppt_set_textframe."
         ),
     )
+    margin_left: Optional[float] = Field(default=None, ge=0, description=(
+        "Inner margin on the left in points. PowerPoint's default is 7.2 "
+        "(3.6 top and bottom); 0 puts the words on the box's edge, so the "
+        "box can be sized and placed by the words."))
+    margin_right: Optional[float] = Field(default=None, ge=0, description="Inner margin on the right in points.")
+    margin_top: Optional[float] = Field(default=None, ge=0, description="Inner margin at the top in points.")
+    margin_bottom: Optional[float] = Field(default=None, ge=0, description="Inner margin at the bottom in points.")
 
     @field_validator("font_color")
     @classmethod
@@ -933,6 +940,7 @@ def _add_textbox_impl(
     slide_index, left, top, width, height, text,
     font_name, font_size, bold, italic, font_color, align,
     vertical_anchor, zorder="front", auto_size=None,
+    margin_left=None, margin_right=None, margin_top=None, margin_bottom=None,
     layout_name=None, design_index=None,
 ):
     app = ppt._get_app_impl()
@@ -944,6 +952,12 @@ def _add_textbox_impl(
         Orientation=msoTextOrientationHorizontal,
         Left=left, Top=top, Width=width, Height=height,
     )
+    # Before the text, so a box that grows to its text grows with these.
+    frame = textbox.TextFrame
+    for value, member in ((margin_left, "MarginLeft"), (margin_right, "MarginRight"),
+                          (margin_top, "MarginTop"), (margin_bottom, "MarginBottom")):
+        if value is not None:
+            setattr(frame, member, value)
     if text:
         text = text.replace('\n', '\r')  # \n -> paragraph break (Enter)
         # \v (vertical tab) -> line break (Shift+Enter) — passed through as-is
@@ -1736,6 +1750,8 @@ def add_textbox(params: AddTextboxInput) -> str:
             params.font_name, params.font_size, params.bold,
             params.italic, params.font_color, params.align,
             params.vertical_anchor, params.zorder, params.auto_size,
+            params.margin_left, params.margin_right,
+            params.margin_top, params.margin_bottom,
             params.layout_name, params.design_index,
         )
         warn = font_size_warning(params.font_size)

@@ -396,6 +396,8 @@ border, a shadow, a bigger box or an extra colour.
   width (72 to 104 pt in a 280-wide card), or left of a row, centred on the
   row's height, at about half that height (48 to 64 pt).
 - Never small in a corner. Never a different colour per icon.
+- `alt_text` on `ppt_add_svg_icon` says what the icon stands for; a picture
+  gets its own with `ppt_update_shape` `alt_text`.
 
 ### Numbered circles
 
