@@ -2913,7 +2913,14 @@ def get_all_text(params: GetAllTextInput) -> str:
 # ---------------------------------------------------------------------------
 
 def _is_latin(text: str) -> bool:
-    """Return True if text is primarily Latin characters."""
+    """Return True if text is primarily Latin characters.
+
+    A line with any Japanese or Chinese in it is not: 「Node.jsを導入」 and
+    「Slackで聞く」 are mostly Latin letters, yet counted as one or two words
+    they were reported as too short after a line break.
+    """
+    if any(ord(c) >= 0x3000 for c in text):
+        return False
     latin = sum(1 for c in text if c.isascii() and c.isalpha())
     return latin > len(text) * 0.5
 

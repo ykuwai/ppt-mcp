@@ -3166,6 +3166,11 @@ class TestIsLatin:
         # 1 latin + 3 kanji => <50%
         assert _is_latin("A\u64cd\u4f5c\u7d50") is False
 
+    @pytest.mark.parametrize("text", ["Node.js\u3092\u5c0e\u5165", "Slack\u3067\u805e\u304f"])
+    def test_mostly_latin_with_japanese_is_not_latin(self, text):
+        # 「Node.jsを導入」「Slackで聞く」 are measured in characters, not words.
+        assert _is_latin(text) is False
+
 
 # ============================================================================
 # text.py — _char_type helper

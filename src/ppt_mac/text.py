@@ -340,6 +340,19 @@ def _apply_font_props(font, font_name, font_name_fareast, font_size, bold,
                 "one it is given has no East Asian glyphs, and says nothing. "
                 "Check the spelling, and that the font is installed."
             )
+    if font_name is not None and font_name_fareast is not None:
+        # PowerPoint for Mac writes the East Asian name over the Latin
+        # characters of the range too: "make up # 起動する" given Menlo and
+        # Hiragino Sans came back with "make up # " in Hiragino Sans. Writing
+        # the Latin name again afterwards leaves the East Asian one in place.
+        font.font_name.set(font_name)
+        if not _east_asian_took(font, font_name_fareast):
+            warnings.append(
+                f"'{font_name}' replaced the East Asian font when it was set "
+                f"after '{font_name_fareast}', so Japanese and Chinese text is "
+                f"in '{font_name}'. Choose a Latin font without East Asian "
+                "glyphs, or set the East Asian font alone."
+            )
     if font_size is not None:
         font.font_size.set(font_size)
     if bold is not None:

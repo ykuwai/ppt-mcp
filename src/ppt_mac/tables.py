@@ -110,6 +110,10 @@ def _apply_cell_font(cell, font_name, font_name_fareast, font_size, bold, italic
         font.east_asian_name.set(font_name)  # default: match Latin unless overridden
     if font_name_fareast is not None:
         font.east_asian_name.set(font_name_fareast)
+        if font_name is not None:
+            # The East Asian name also lands on the Latin characters on the
+            # Mac; the Latin name written again puts them back.
+            font.font_name.set(font_name)
     if font_size is not None:
         font.font_size.set(font_size)
     if bold is not None:
