@@ -454,6 +454,18 @@ def _readable_validation_error(name, tool, exc):
 
 from utils import skills as _skills  # noqa: E402
 
+# The design advice of the skills, in short. PPT_SKILLS=off leaves it out with
+# the skills, for a user who builds decks their own way.
+_DESIGN_GUIDE = """
+How slides should look is in the `slide-design` skill and how to plan a deck in `deck-storytelling` (see below): read them before building a deck. In short:
+
+- One message per slide. The title is a short topic; the message is a sentence under it; the rest of the slide is the evidence.
+- Colours by theme name (`"accent1"`, `"dark1"`) where a tool takes them, so shapes follow the theme. One accent colour, greys for the rest.
+- Flat shapes: no shadows, gradients or borders on cards. Lines run the full width or join two things.
+- An icon only where it says more than a word would; most slides need none. Never emoji.
+- Font sizes: titles 24–32 pt, the message sentence 20 pt, body text 16 pt or more, notes 12–14 pt, sources 12 pt.
+""" if _skills.served() else ""
+
 mcp = _PowerPointServer(
     "powerpoint_mcp",
     lifespan=app_lifespan,
@@ -486,15 +498,7 @@ On Windows, a presentation opened from a server (SharePoint, OneDrive) can be ed
 - `ppt_set_slide_background` and `ppt_set_slide_transition`: Accept `slide_indices` to change several slides in one call.
 
 ## Design
-
-How slides should look is in the `slide-design` skill and how to plan a deck in `deck-storytelling` (see below): read them before building a deck. In short:
-
-- One message per slide. The title is a short topic; the message is a sentence under it; the rest of the slide is the evidence.
-- Colours by theme name (`"accent1"`, `"dark1"`) where a tool takes them, so shapes follow the theme. One accent colour, greys for the rest.
-- Flat shapes: no shadows, gradients or borders on cards. Lines run the full width or join two things.
-- An icon only where it says more than a word would; most slides need none. Never emoji.
-- Font sizes: titles 24–32 pt, the message sentence 20 pt, body text 16 pt or more, notes 12–14 pt, sources 12 pt.
-
+""" + _DESIGN_GUIDE + """
 Standard 16:9 slide = 960 × 540 pt. Always ensure sufficient contrast between text and background.
 
 **Placeholders.** Titles go in the title placeholder, so `ppt_get_all_text`, the outline and the title checks see them. On a "Title and Content" layout the body is an Object placeholder: `placeholder_type: "body"` does not find it; use `"object"` or the `placeholder_index` from `ppt_list_placeholders`.
@@ -821,7 +825,8 @@ except ImportError:
 # Skills: the guides shipped with the server, as resources and a tool
 from ppt_com.skills import register_tools as register_skill_tools  # noqa: E402
 
-register_skill_tools(mcp)
+if _skills.served():  # PPT_SKILLS=off serves none, the tool included
+    register_skill_tools(mcp)
 _skills.register_resources(mcp)
 
 

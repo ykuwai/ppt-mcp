@@ -17,6 +17,11 @@ They reach a client three ways, because clients differ in what they read:
 3. ``ppt_read_skill``, an ordinary tool, returns the same text, for a client
    with neither, Claude Desktop's chat among them.
 
+``PPT_SKILLS=off`` in the server's ``env`` serves none of them, for a user
+who builds decks their own way: no extension, no resources, no
+``ppt_read_skill``, and the server instructions neither name the skills nor
+give their design advice.
+
 The bytes a client is told the digest and size of are the bytes it is served:
 each file is decoded once and the digest is taken over that text re-encoded,
 so a checkout that turned LF into CRLF still answers with matching digests.
@@ -24,6 +29,7 @@ so a checkout that turned LF into CRLF still answers with matching digests.
 
 import hashlib
 import logging
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
@@ -31,6 +37,23 @@ from typing import Optional
 logger = logging.getLogger(__name__)
 
 SKILLS_DIR = Path(__file__).resolve().parent.parent / "skills"
+
+
+def _enabled(value: str) -> bool:
+    """Whether the skills are served, from PPT_SKILLS."""
+    value = value.strip().lower()
+    if value in ("on", "true", "1", "yes", ""):
+        return True
+    if value in ("off", "false", "0", "no"):
+        return False
+    # Read at import, so a typo must not stop the server from starting.
+    logger.warning(
+        "PPT_SKILLS=%r is not a setting; use 'on' (the default), or 'off' to "
+        "serve no skills. Using 'on'.", value)
+    return True
+
+
+ENABLED = _enabled(os.getenv("PPT_SKILLS", "on"))
 EXTENSION_ID = "io.modelcontextprotocol/skills"
 SCHEME = "skill://"
 # How long a client may keep a listing before asking again. The skills only
@@ -175,6 +198,11 @@ def skills() -> tuple:
     return _SKILLS
 
 
+def served() -> tuple:
+    """The skills a client is offered: every one, or none with PPT_SKILLS=off."""
+    return skills() if ENABLED else ()
+
+
 def find(name: str) -> Optional[Skill]:
     return next((s for s in skills() if s.name == name), None)
 
@@ -185,7 +213,7 @@ def by_uri(uri: str) -> Optional[Skill]:
 
 def instructions_note() -> str:
     """What the server instructions say about the skills: names and where."""
-    if not skills():
+    if not served():
         return ""
     lines = [
         "",
@@ -210,7 +238,7 @@ def register_resources(mcp) -> int:
     except ModuleNotFoundError:
         from mcp.server.fastmcp.resources import TextResource  # mcp 1.x
     count = 0
-    for s in skills():
+    for s in served():
         for f in s.files:
             is_main = f.path == "SKILL.md"
             mcp.add_resource(TextResource(
@@ -231,7 +259,7 @@ def extensions() -> list:
     them, so there the list is empty and the resources and the tool are the
     way in.
     """
-    if not skills():
+    if not served():
         return []
     try:
         from mcp.server.extension import Extension, MethodBinding
