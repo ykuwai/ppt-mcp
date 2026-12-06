@@ -110,6 +110,10 @@ def _apply_cell_font(cell, font_name, font_name_fareast, font_size, bold, italic
         font.east_asian_name.set(font_name)  # default: match Latin unless overridden
     if font_name_fareast is not None:
         font.east_asian_name.set(font_name_fareast)
+        if font_name is not None:
+            # The East Asian name also lands on the Latin characters on the
+            # Mac; the Latin name written again puts them back.
+            font.font_name.set(font_name)
     if font_size is not None:
         font.font_size.set(font_size)
     if bold is not None:
@@ -287,6 +291,7 @@ def _set_table_cell_impl(
     row, col, text,
     font_name, font_name_fareast, font_size, bold, italic, color,
     fill_color, alignment, vertical_alignment,
+    margin_left=None, margin_right=None, margin_top=None, margin_bottom=None,
 ):
     # Imported lazily. ppt_com/tables.py imports this module at the bottom of
     # its own file, so importing it back at module scope would let an
@@ -342,13 +347,26 @@ def _set_table_cell_impl(
             to_keyword(MsoVerticalAnchor, VERTICAL_ALIGNMENT_MAP[va_key], "vertical anchor")
         )
 
-    return {
+    from ppt_com.tables import _margin_warnings
+
+    frame = cell.shape.text_frame
+    margins = {"left": margin_left, "right": margin_right,
+               "top": margin_top, "bottom": margin_bottom}
+    for side, points in margins.items():
+        if points is not None:
+            getattr(frame, "margin_" + side).set(points)
+    warnings = _margin_warnings(margins, lambda side: getattr(frame, "margin_" + side)())
+
+    result = {
         "success": True,
         "row": row,
         "col": col,
         # Read back rather than echoed, so a write that did not land shows up.
         "text": _cell_text(cell),
     }
+    if warnings:
+        result["warnings"] = warnings
+    return result
 
 
 def _set_table_data_impl(

@@ -25,8 +25,9 @@ Two things differ from Windows besides the spelling. ``line format`` has no
 ``visible`` here, so ``line_visible`` stays None and the shared code decides
 from the shape's kind, as ``ppt_get_shape_info`` already declines to guess. And
 there is no run element, so the colour, size and weight of every character are
-read as columns and folded into the distinct styles the checks need, as
-``ppt_get_text`` rebuilds runs.
+read one character at a time and folded into the distinct styles the checks
+need, as ``ppt_get_text`` rebuilds runs. That costs about a millisecond a
+character, and it is the only read that tells mixed formatting apart.
 """
 
 import logging
@@ -161,48 +162,29 @@ def _theme_flag(index):
 def _run_styles(text_range) -> list:
     """The distinct colour, size and weight the visible characters use.
 
-    Most text is set in one style, and the range's own font record answers
-    that in one event: a property the characters disagree on reads back as
-    ``missing value``, so a record with all three is the whole answer. Mixed
-    text is read as columns, six events however long it is, and when
-    PowerPoint will not answer per character either, nothing is guessed.
+    Read character by character (``ppt_mac.text.character_fonts``). The
+    range's own font record is not enough even for text that looks uniform:
+    PowerPoint for Mac answers a colour that differs within the range as
+    black and a size that differs as the first character's, so one pale word
+    in a dark lead, or enlarged digits, were never checked. When PowerPoint
+    will not answer per character, nothing is guessed.
     """
-    font = _record(text_range.font)
-    colour = _value(font.get(k.font_color))
-    size = _value(font.get(k.font_size))
-    bold = _value(font.get(k.bold))
-    name = _value(font.get(k.font_name))
-    if isinstance(colour, list) and isinstance(size, (int, float)) and bold is not None:
-        return [{"color_hex": rgb_list_to_hex(colour), "size": round(size, 1),
-                 "bold": bold is True, "font": name if isinstance(name, str) else None,
-                 "theme": _theme_flag(font.get(k.font_color_theme_index))}]
+    from ppt_mac.text import character_fonts
 
-    try:
-        chars = text_range.characters
-        texts = chars.content.get()
-        font = chars.font
-        columns = [font.font_color.get(), font.font_size.get(), font.bold.get(),
-                   font.font_color_theme_index.get(), font.font_name.get()]
-        if not isinstance(texts, list) or any(
-            not isinstance(column, list) or len(column) != len(texts)
-            for column in columns
-        ):
-            raise ValueError("not one value per character")
-        rows = zip(texts, *columns, strict=True)
-    except Exception:
-        logger.debug("Bulk character read refused", exc_info=True)
+    characters = character_fonts(text_range)
+    if not characters:
         return []
 
     styles = set()
-    for char, colour, size, bold, index, name in rows:
+    for char, font in characters:
         if not isinstance(char, str) or not char.strip():
             continue
-        colour, size, name = _value(colour), _value(size), _value(name)
+        colour, size, name = font["font_color"], font["font_size"], font["font_name"]
         styles.add((
             rgb_list_to_hex(colour) if isinstance(colour, list) else None,
             round(size, 1) if isinstance(size, (int, float)) else None,
-            _value(bold) is True,
-            _theme_flag(index),
+            font["bold"] is True,
+            _theme_flag(font["font_color_theme_index"]),
             name if isinstance(name, str) else None,
         ))
     return [
@@ -337,7 +319,46 @@ def _read_appearance(facts, shape, full):
             facts["text"] = _text_facts(shape, full)
         except Exception:
             logger.debug("Cannot read the text of '%s'", facts["name"], exc_info=True)
+    from ppt_com.layout_check import _is_line
+    if _is_line(facts):
+        facts["arrows"] = _arrow_facts(shape)
     return facts
+
+
+_HEAD_LENGTHS = {"short_arrowhead": 1, "medium_arrowhead": 2, "long_arrowhead": 3}
+_HEAD_WIDTHS = {"narrow_width_arrowhead": 1, "medium_width_arrowhead": 2, "wide_arrowhead": 3}
+_NO_HEAD = ("no_arrowhead", "arrowhead_style_unset")
+
+
+def _arrow_facts(shape):
+    """The macOS half of ppt_com.layout_check._arrow_facts.
+
+    The heads are on ``line format``; the dictionary spells the begin length
+    ``begin arrow head length``. The flips are on the shape.
+    """
+    def name(value):
+        return getattr(value, "name", None) or str(value)
+
+    try:
+        line = shape.line_format
+
+        def head(style, length, width):
+            if name(style) in _NO_HEAD:
+                return None
+            return (_HEAD_LENGTHS.get(name(length), 2), _HEAD_WIDTHS.get(name(width), 2))
+
+        return {
+            "begin": head(line.begin_arrowhead_style(), line.begin_arrow_head_length(),
+                          line.begin_arrowhead_width()),
+            "end": head(line.end_arrowhead_style(), line.end_arrowhead_length(),
+                        line.end_arrowhead_width()),
+            "weight": float(line.line_weight() or 1.0),
+            "hflip": bool(shape.horizontal_flip()),
+            "vflip": bool(shape.vertical_flip()),
+        }
+    except Exception:
+        logger.debug("Cannot read the arrowheads of a line", exc_info=True)
+        return None
 
 
 def _background(slide, follows_master):

@@ -14,6 +14,7 @@ from appscript import k
 from appscript.reference import CommandError
 
 from backend.mac_ae import is_missing, ppt, raw
+from ppt_mac.layouts import layout_target_refusal
 from backend.mac_enums import MsoGradientStyle, to_keyword, set_mac_color
 from ppt_com.constants import dash_style_value, msoGradientHorizontal
 from ppt_mac.shapes import (
@@ -110,7 +111,9 @@ def _fill_verdict(asked: str, measured, visible):
 # ---------------------------------------------------------------------------
 def _set_fill_impl(slide_index, shape_name_or_index, fill_type,
                     color, gradient_color1, gradient_color2, gradient_style,
-                    transparency) -> dict:
+                    transparency, layout_name=None, design_index=None) -> dict:
+    if layout_name is not None:
+        return layout_target_refusal("ppt_set_fill")
     from ppt_com.formatting import GRADIENT_STYLE_MAP
 
     # Before the first Apple Event. Checked at the point of use, a misspelling
@@ -195,7 +198,10 @@ def _set_fill_impl(slide_index, shape_name_or_index, fill_type,
 
 
 def _set_line_impl(slide_index, shape_name_or_index,
-                    color, weight, dash_style, visible, transparency) -> dict:
+                    color, weight, dash_style, visible, transparency,
+                    layout_name=None, design_index=None) -> dict:
+    if layout_name is not None:
+        return layout_target_refusal("ppt_set_line")
     # Before the first write and before the view moves. This used to be checked
     # after the visibility, the colour and the weight had already been applied,
     # so a misspelled dash style handed the caller an error and a changed shape.
@@ -237,11 +243,14 @@ def _set_line_impl(slide_index, shape_name_or_index,
     if visibility_failed:
         warnings.append(visibility_failed)
 
-    if color is not None:
-        set_mac_color(line, "fore_color", color)
-
     if weight is not None:
         line.line_weight.set(weight)
+
+    # After the weight: a picture has no border until one is given a weight,
+    # and the border that weight brings is black, over a colour set before it
+    # (2026-12-06, a picture's #D9D9D9 frame read back as black).
+    if color is not None:
+        set_mac_color(line, "fore_color", color)
 
     if dash_keyword is not None:
         # `dash style` is a name AppleScript's own vocabulary already owns, so
@@ -275,6 +284,11 @@ def _set_line_impl(slide_index, shape_name_or_index,
             measured_color = rgb_list_to_hex(line.fore_color())
             if measured_color is not None:
                 result["color_hex"] = measured_color
+                if color.startswith("#") and measured_color.upper() != color.upper():
+                    warnings.append(
+                        f"The border colour reads back as {measured_color}, not "
+                        f"{color}: PowerPoint did not take it. Call ppt_set_line "
+                        "again with color alone.")
         except (CommandError, AttributeError, TypeError, ValueError):
             pass
 

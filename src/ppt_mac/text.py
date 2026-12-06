@@ -13,9 +13,10 @@ any other way answers -10006, so every font write here goes through
 
 **There is no ``run``.** ``text range`` has characters, words, sentences, lines
 and paragraphs, and nothing between a character and a paragraph. Runs are
-rebuilt by reading each character's formatting in one bulk event and grouping
-the neighbours that match. When PowerPoint refuses the bulk read the range is
-reported as uniformly formatted rather than having runs invented for it.
+rebuilt by reading each character's formatting (``character_fonts``) and
+grouping the neighbours that match. When PowerPoint answers for no character
+the range is reported as uniformly formatted rather than having runs invented
+for it.
 
 **There is no Find or Replace.** Both are done in Python over the text that
 comes back, and a replacement is written into just its own character range so
@@ -44,6 +45,7 @@ from backend.mac_ae import (
     shapes_of,
     windows_constant as _windows_constant,
 )
+from ppt_mac.layouts import layout_target_refusal
 from backend.mac_enums import (
     set_mac_color,
     MsoShapeType,
@@ -148,58 +150,99 @@ def _target_range(text_range, paragraph_index):
 # ---------------------------------------------------------------------------
 # Runs, rebuilt from characters
 # ---------------------------------------------------------------------------
+# The font properties read for each character, in the order the bulk read
+# asks for them and under the names the callers use.
+_CHARACTER_FONT = (
+    ("bold", k.bold),
+    ("italic", k.italic),
+    ("underline", k.underline),
+    ("font_name", k.font_name),
+    ("east_asian_name", k.east_asian_name),
+    ("font_size", k.font_size),
+    ("font_color", k.font_color),
+    ("font_color_theme_index", k.font_color_theme_index),
+)
+
+# How many characters are read one at a time before a range is described as a
+# whole instead. A character costs about a millisecond (16.114), so a slide's
+# worth of text is read in well under a second.
+CHARACTER_READ_LIMIT = 2000
+
+
+def character_fonts(text_range):
+    """Each character of a range with its font, as ``(char, {name: value})``.
+
+    Returns None when PowerPoint will not answer, never a guess.
+
+    The bulk read, ``font color of every character``, is tried first: where
+    PowerPoint answers it, it is one event per property for the whole range.
+    PowerPoint for Mac 16.114 does not. It answers ``content of every
+    character`` with the range's whole text as one string and each font
+    property with one value, and the value is not the range's: a colour that
+    differs reads back black, and a size that differs reads back as the first
+    character's. Taken as the answer, a lead with one pale word in it was
+    checked as all black and passed (2026-12-05). So each character is then
+    read by index, its whole font record in one event, which follows the
+    formatting exactly.
+    """
+    chars = text_range.characters
+    try:
+        texts = chars.content.get()
+        if isinstance(texts, list) and texts:
+            font = chars.font
+            columns = [getattr(font, name).get() for name, _code in _CHARACTER_FONT]
+            if all(isinstance(c, list) and len(c) == len(texts) for c in columns):
+                return [
+                    (char, {name: _clean(column[i])
+                            for (name, _code), column in zip(_CHARACTER_FONT, columns)})
+                    for i, char in enumerate(texts)
+                ]
+    except Exception:
+        logger.debug("Bulk character read refused", exc_info=True)
+
+    try:
+        total = count_of(text_range, k.character)
+        if not isinstance(total, int) or not 0 < total <= CHARACTER_READ_LIMIT:
+            return None
+        content = _text_of(text_range)
+        same_count = len(content) == total
+        result = []
+        for i in range(1, total + 1):
+            record = chars[i].font.properties()
+            if not isinstance(record, dict):
+                return None
+            char = content[i - 1] if same_count else _clean(chars[i].content()) or ""
+            result.append((char, {name: _clean(record.get(code))
+                                  for name, code in _CHARACTER_FONT}))
+        return result
+    except Exception:
+        logger.debug("Character by character read refused", exc_info=True)
+        return None
+
+
 def _character_runs(text_range):
     """Group a range's characters into runs of identical formatting.
 
-    Returns a list of run dicts, or None when PowerPoint will not answer the
-    bulk read. None means "no run detail available", not "one plain run", so
-    the caller decides how to degrade rather than having a guess handed to it.
-
-    Eight events cover the whole range no matter how long it is. The
-    alternative, one event per character per property, is what makes this worth
-    doing, because a 200 character shape would otherwise cost 1,600 round
-    trips.
+    Returns a list of run dicts, or None when PowerPoint will not answer for
+    its characters (``character_fonts``). None means "no run detail
+    available", not "one plain run", so the caller decides how to degrade
+    rather than having a guess handed to it.
     """
-    try:
-        chars = text_range.characters
-        texts = chars.content.get()
-        if not isinstance(texts, list) or not texts:
-            return None
-        font = chars.font
-        columns = [
-            font.bold.get(),
-            font.italic.get(),
-            font.underline.get(),
-            font.font_name.get(),
-            font.east_asian_name.get(),
-            font.font_size.get(),
-            font.font_color.get(),
-        ]
-    except Exception:
-        logger.debug("Bulk character read refused; runs unavailable",
-                     exc_info=True)
+    characters = character_fonts(text_range)
+    if not characters:
         return None
-
-    # A scalar instead of a list, or a short list, means PowerPoint answered
-    # something other than one value per character. Zipping that would quietly
-    # truncate the shape's text, so it is treated as no answer at all.
-    for column in columns:
-        if not isinstance(column, list) or len(column) != len(texts):
-            return None
-
-    bolds, italics, underlines, names, fareast, sizes, colors = columns
 
     runs = []
     position = 1
-    for i, char in enumerate(texts):
-        colour = colors[i]
+    for char, font in characters:
+        colour = font["font_color"]
         key = (
-            _clean(bolds[i]) is True,
-            _clean(italics[i]) is True,
-            _clean(underlines[i]) is True,
-            _clean(names[i]),
-            _clean(fareast[i]),
-            _clean(sizes[i]),
+            font["bold"] is True,
+            font["italic"] is True,
+            font["underline"] is True,
+            font["font_name"],
+            font["east_asian_name"],
+            font["font_size"],
             tuple(colour) if isinstance(colour, list) else None,
         )
         if runs and runs[-1]["_key"] == key:
@@ -229,9 +272,11 @@ def _character_runs(text_range):
 def _uniform_run(text_range):
     """Describe a range as one run, reading its formatting as a whole.
 
-    The honest fallback when per character detail is unavailable. A property
-    that differs across the range reads back as `missing value`, which arrives
-    here as None rather than as a value that was never true of the whole range.
+    The fallback when per character detail is unavailable. A property that
+    differs across the range does not always read back as `missing value`:
+    16.114 answers a mixed colour as black and a mixed size as the first
+    character's, so this is a description of the range, not proof that it is
+    uniform.
     """
     text = _text_of(text_range)
     font = text_range.font
@@ -294,6 +339,19 @@ def _apply_font_props(font, font_name, font_name_fareast, font_size, bold,
                 "PowerPoint for Mac keeps the East Asian font it had when the "
                 "one it is given has no East Asian glyphs, and says nothing. "
                 "Check the spelling, and that the font is installed."
+            )
+    if font_name is not None and font_name_fareast is not None:
+        # PowerPoint for Mac writes the East Asian name over the Latin
+        # characters of the range too: "make up # 起動する" given Menlo and
+        # Hiragino Sans came back with "make up # " in Hiragino Sans. Writing
+        # the Latin name again afterwards leaves the East Asian one in place.
+        font.font_name.set(font_name)
+        if not _east_asian_took(font, font_name_fareast):
+            warnings.append(
+                f"'{font_name}' replaced the East Asian font when it was set "
+                f"after '{font_name_fareast}', so Japanese and Chinese text is "
+                f"in '{font_name}'. Choose a Latin font without East Asian "
+                "glyphs, or set the East Asian font alone."
             )
     if font_size is not None:
         font.font_size.set(font_size)
@@ -1032,9 +1090,12 @@ def _get_text_impl(slide_index: int, shape_name_or_index, measure=False) -> dict
     if runs is None:
         runs = _uniform_run(tr)
         result["runs_note"] = (
-            "PowerPoint has no run element on macOS, and it refused the bulk "
-            "character read this shape's runs are rebuilt from, so the text is "
-            "reported as one run using the formatting of the range as a whole."
+            "PowerPoint has no run element on macOS, and it did not answer for "
+            "this shape's characters, which its runs are rebuilt from (or the "
+            f"text is longer than {CHARACTER_READ_LIMIT} characters), so the text "
+            "is reported as one run using the formatting of the range as a "
+            "whole. Where the formatting differs within it, PowerPoint for Mac "
+            "reads a colour as black and a size as the first character's."
         )
     result["runs"] = [dict(run, index=i) for i, run in enumerate(runs, start=1)]
 
@@ -1044,9 +1105,26 @@ def _get_text_impl(slide_index: int, shape_name_or_index, measure=False) -> dict
     return result
 
 
+def _apply_char_spacing(text_range, spacing, start=None, length=None):
+    """Set the space between characters, on the whole range or one span.
+
+    ``spacing`` of ``font`` is in points, as COM's TextFrame2 Font.Spacing,
+    and a ``thru`` range takes it in one write and reads it back (16.114).
+    """
+    from ppt_com.text import _char_spacing_warning
+
+    target = text_range if start is None else _character_range(text_range, start, length)
+    target.font.spacing.set(spacing)
+    got = _clean(target.font.spacing())
+    return _char_spacing_warning(spacing, got if isinstance(got, (int, float)) else None)
+
+
 def _format_text_impl(slide_index, shape_name_or_index,
                       font_name, font_name_fareast, font_size, bold, italic, underline,
-                      color, font_color_theme, highlight_color) -> dict:
+                      color, font_color_theme, highlight_color, char_spacing=None,
+                      layout_name=None, design_index=None) -> dict:
+    if layout_name is not None:
+        return layout_target_refusal("ppt_format_text")
     app = ppt._get_app_impl()
     goto_slide(app, slide_index)
     pres = ppt._get_pres_impl()
@@ -1058,11 +1136,13 @@ def _format_text_impl(slide_index, shape_name_or_index,
         # reaches one (#220). A highlight is not a run property there.
         if (isinstance(shape_name_or_index, str)
                 and shape_name_or_index not in _top_level_names(slide_index)):
-            if highlight_color is not None:
+            if highlight_color is not None or char_spacing is not None:
+                what = "a highlight" if highlight_color is not None else "char_spacing"
                 raise ValueError(
                     f"'{shape_name_or_index}' is not on slide {slide_index} at the "
-                    "top level. If it is inside a group, a highlight cannot be "
-                    "written there; everything else ppt_format_text takes can be."
+                    f"top level. If it is inside a group, {what} cannot be "
+                    "written there; everything else ppt_format_text takes can be. "
+                    "Ungroup it (ppt_ungroup_shapes), format it, and group it again."
                 ) from None
             from ppt_mac.groups import format_member_text
 
@@ -1080,6 +1160,11 @@ def _format_text_impl(slide_index, shape_name_or_index,
         tr.font, font_name, font_name_fareast, font_size, bold, italic,
         underline, color, font_color_theme,
     )
+
+    if char_spacing is not None:
+        spaced = _apply_char_spacing(tr, char_spacing)
+        if spaced:
+            warnings.append(spaced)
 
     warning = None
     if highlight_color is not None:
@@ -1132,6 +1217,16 @@ def _format_span(shape, tr, full_text, start, length, spec) -> tuple:
         "font_color_theme": spec.get("font_color_theme"),
     })
 
+    if spec.get("char_spacing") is not None and length >= 1:
+        spaced = _apply_char_spacing(tr, spec["char_spacing"], start, length)
+        if spaced:
+            warnings.append(spaced)
+
+    if spec.get("font_size") is not None:
+        aligned = _align_baselines(tr)
+        if aligned:
+            warnings.append(aligned)
+
     unsupported = []
     if spec.get("highlight_color") is not None:
         warning = _apply_highlight(tr, spec["highlight_color"], start, length)
@@ -1148,6 +1243,24 @@ def _format_span(shape, tr, full_text, start, length, spec) -> tuple:
         "length": length,
     }
     return entry, warnings, unsupported
+
+
+def _align_baselines(tr):
+    """Stand characters of every size on one baseline (ppt_com.text's twin).
+
+    Japanese text's default alignment centres an enlarged span on its line,
+    so the span's foot sits above the text around it; checked on 16.114.
+    """
+    pf = tr.paragraph_format
+    try:
+        pf.baseline_alignment.set(k.text_baseline_align_baseline)
+        got = pf.baseline_alignment()
+    except CommandError as exc:
+        got = f"an error ({exc})"
+    from ppt_com.text import _baseline_warning, ppBaselineAlignBaseline
+
+    return _baseline_warning(
+        ppBaselineAlignBaseline if got == k.text_baseline_align_baseline else got)
 
 
 def _format_text_ranges_impl(slide_index, shape_name_or_index, base, ranges) -> dict:
@@ -1205,7 +1318,8 @@ def _format_text_ranges_impl(slide_index, shape_name_or_index, base, ranges) -> 
 def _format_text_range_impl(slide_index, shape_name_or_index, start, length,
                             search_text, occurrence,
                             font_name, font_name_fareast, font_size, bold, italic, underline,
-                            color, font_color_theme, highlight_color) -> dict:
+                            color, font_color_theme, highlight_color,
+                            char_spacing=None) -> dict:
     from ppt_com.text import _resolve_span
 
     shape, tr = _text_frame_of(slide_index, shape_name_or_index)
@@ -1220,6 +1334,7 @@ def _format_text_range_impl(slide_index, shape_name_or_index, start, length,
             "underline": underline, "color": color,
             "font_color_theme": font_color_theme,
             "highlight_color": highlight_color,
+            "char_spacing": char_spacing,
         })
 
     result = {"status": "success", "shape_name": shape.name(), **entry}
@@ -1233,7 +1348,8 @@ def _format_text_range_impl(slide_index, shape_name_or_index, start, length,
 
 def _set_paragraph_format_impl(slide_index, shape_name_or_index, paragraph_index,
                                alignment, line_spacing, space_before, space_after,
-                               indent_level, first_line_indent, direction=None) -> dict:
+                               indent_level, first_line_indent, direction=None,
+                               line_spacing_pt=None) -> dict:
     from ppt_com.text import ALIGNMENT_MAP
 
     # Translated before goto_slide, so a misspelled alignment costs neither an
@@ -1284,9 +1400,20 @@ def _set_paragraph_format_impl(slide_index, shape_name_or_index, paragraph_index
         pf.alignment.set(align_word)
         applied += 1
 
-    if line_spacing is not None:
-        pf.line_rule_within.set(True)
-        pf.space_within.set(line_spacing)
+    warnings = []
+    for asked, exact in ((line_spacing, False), (line_spacing_pt, True)):
+        if asked is None:
+            continue
+        from ppt_com.text import _line_spacing_warning
+
+        # `line rule within` false makes `space within` a height in points,
+        # the same switch as COM's LineRuleWithin.
+        pf.line_rule_within.set(not exact)
+        pf.space_within.set(asked)
+        warning = _line_spacing_warning(asked, exact, _clean(pf.line_rule_within()) is True,
+                                        _clean(pf.space_within()))
+        if warning:
+            warnings.append(warning)
         applied += 1
 
     if space_before is not None:
@@ -1307,11 +1434,14 @@ def _set_paragraph_format_impl(slide_index, shape_name_or_index, paragraph_index
 
 
     if first_line_indent is None:
-        return {
+        result = {
             "status": "success",
             "shape_name": shape.name(),
             "paragraph_index": paragraph_index or "all",
         }
+        if warnings:
+            result["warnings"] = warnings
+        return result
 
     reason = (
         "PowerPoint for Mac's paragraph format has no first line indent, and "
@@ -1329,15 +1459,16 @@ def _set_paragraph_format_impl(slide_index, shape_name_or_index, paragraph_index
         "paragraph_index": paragraph_index or "all",
         "partial": True,
         "unsupported": ["first_line_indent"],
-        "warnings": [reason],
+        "warnings": warnings + [reason],
     }
 
 
 def _set_bullet_impl(slide_index, shape_name_or_index, paragraph_index,
                      bullet_type, bullet_char, bullet_start_value,
                      indent_level, color, size, font_name,
-                     numbered_style, use_text_color, use_text_font) -> dict:
-    from ppt_com.text import BULLET_TYPE_MAP, NUMBERED_STYLE_MAP
+                     numbered_style, use_text_color, use_text_font,
+                     text_gap=None) -> dict:
+    from ppt_com.text import BULLET_TYPE_MAP, NUMBERED_STYLE_MAP, bullet_look
 
     app = ppt._get_app_impl()
     goto_slide(app, slide_index)
@@ -1350,6 +1481,14 @@ def _set_bullet_impl(slide_index, shape_name_or_index, paragraph_index,
     tr = shape.text_frame.text_range
 
     target = _target_range(tr, paragraph_index)
+
+    font_name, size, gap_follows_text = bullet_look(
+        bullet_type, bullet_char, font_name, size, use_text_font)
+    if text_gap is None and gap_follows_text:
+        try:
+            text_gap = round(float(target.paragraphs[1].font.font_size() or 0)) or None
+        except (CommandError, TypeError, ValueError):
+            text_gap = None
 
     # bullet_type has already been coerced to "numbered" at the Pydantic
     # layer when numbered_style is set, so we can trust it here.
@@ -1431,9 +1570,21 @@ def _set_bullet_impl(slide_index, shape_name_or_index, paragraph_index,
         "font_name": font_name,
         "use_text_color": effective_use_text_color,
         "use_text_font": effective_use_text_font,
+        "text_gap": text_gap,
     }
 
     warnings = []
+    if text_gap is not None and bullet_type_val != ppBulletNone:
+        warning = _set_text_gap(shape, indent_level or 1, text_gap)
+        if warning:
+            warnings.append(warning)
+    measured = _measured_bullet_look(target)
+    if measured.get("size") is not None and size is not None \
+            and abs(measured["size"] - size) < 0.01:
+        size_read = True
+    else:
+        size_read = False
+    font_read = font_name is not None and measured.get("font_name") == font_name
     if measured_type is not None and measured_type != bullet_type:
         warnings.append(
             f"A {bullet_type} bullet was asked for and the paragraph reads "
@@ -1442,7 +1593,8 @@ def _set_bullet_impl(slide_index, shape_name_or_index, paragraph_index,
     unmeasured = [
         name for name, value in (
             ("numbered_style", numbered_style), ("color_hex", color),
-            ("size", size), ("font_name", font_name),
+            ("size", None if size_read else size),
+            ("font_name", None if font_read else font_name),
             ("use_text_color", use_text_color), ("use_text_font", use_text_font),
         )
         if value is not None
@@ -1457,6 +1609,37 @@ def _set_bullet_impl(slide_index, shape_name_or_index, paragraph_index,
     if warnings:
         result["warnings"] = warnings
     return result
+
+
+def _set_text_gap(shape, level, gap):
+    """Hang the text ``gap`` points after the bullet, on the shape's ruler.
+
+    The Mac's paragraph format has no indents; the text frame's ruler has a
+    first and a left margin per indent level (2026-12-05, 16.114).
+    """
+    from ppt_com.text import gap_warning
+
+    ruler_level = shape.text_frame.ruler.ruler_levels[level]
+    ruler_level.left_margin.set(ruler_level.first_margin() + gap)
+    try:
+        got = ruler_level.left_margin() - ruler_level.first_margin()
+    except (CommandError, TypeError):
+        got = None
+    return gap_warning(gap, got)
+
+
+def _measured_bullet_look(target):
+    """The first paragraph's bullet font and size, where the Mac answers them.
+
+    The whole range's bullet format answers nothing for these; one
+    paragraph's does.
+    """
+    try:
+        bullet = target.paragraphs[1].paragraph_format.bullet_format
+        return {"font_name": bullet.bullet_font.font_name(),
+                "size": float(bullet.relative_size())}
+    except (CommandError, TypeError, ValueError, AttributeError):
+        return {}
 
 
 def _measured_bullet_type(bullet):
@@ -1781,30 +1964,56 @@ def _set_textframe_impl(slide_index, shape_name_or_index,
 # ---------------------------------------------------------------------------
 # Typography check (widow line detection)
 # ---------------------------------------------------------------------------
-def _line_texts(text_range) -> list:
-    """Return the text of every line in a range, in order.
+class _Lines(list):
+    """The lines of a text range; ``unread`` when where PowerPoint wrapped
+    them could not be found out, so a wrapped paragraph reads as one line."""
 
-    One bulk read where PowerPoint allows it. The widow fix re-measures a shape
-    after every one point of extra width, so this runs up to twenty times per
-    shape and the difference between one event and one per line is the
-    difference between a check that finishes and one that hits the timeout.
+    unread = False
+
+
+def _line_texts(text_range) -> list:
+    """Return the text of every line in a range, in order, as drawn.
+
+    A soft return comes back as "\n", as it does on Windows, so the checks
+    that tell typed breaks from wrapping read both platforms alike.
+
+    The bulk read (``lines.content``) answers the whole text as one string on
+    PowerPoint for Mac 16.114, wherever it wraps, so it is used only when it
+    answers a list or the range has one line. Otherwise each line is read by
+    index, which does follow the wrapping. The count comes first and is one
+    event, so a one-line box, the common case, still costs two.
     """
+    def clean(text):
+        return ("" if is_missing(text) else text).replace("\x0b", "\n")
+
     try:
         values = text_range.lines.content.get()
     except CommandError:
         values = None
     if isinstance(values, list):
-        return ["" if is_missing(v) else v for v in values]
-    if values is not None and not is_missing(values):
-        return [values]
-    return [_text_of(line) for line in _parts(text_range, k.line)]
+        return _Lines(clean(v) for v in values)
+    try:
+        total = count_of(text_range, k.line)
+    except CommandError:
+        total = None
+    if values is not None and not is_missing(values) and total is not None and total <= 1:
+        return _Lines([clean(values)])
+    if total is None:
+        # Neither read says where the text wraps: answer what there is, and
+        # say so, rather than report a wrapped paragraph as one clean line.
+        lines = _Lines([] if values is None or is_missing(values) else [clean(values)])
+        lines.unread = True
+        return lines
+    lines = text_range.lines
+    return _Lines(clean(_text_of(lines[i])) for i in range(1, total + 1))
 
 
-def _get_widows(shape, max_chars, max_words):
+def _get_widows(shape, max_chars, max_words, lines=None):
     """Return list of widow issues for a single shape."""
     from ppt_com.text import _is_latin
 
-    lines = _line_texts(shape.text_frame.text_range)
+    if lines is None:
+        lines = _line_texts(shape.text_frame.text_range)
     if len(lines) < 2:
         return []
 
@@ -1837,11 +2046,12 @@ def _get_widows(shape, max_chars, max_words):
     return widows
 
 
-def _get_short_vbreaks(shape, max_chars, max_words):
+def _get_short_vbreaks(shape, max_chars, max_words, lines=None):
     """Return list of lines after an explicit \\v that are too short."""
     from ppt_com.text import _is_latin
 
-    lines = _line_texts(shape.text_frame.text_range)
+    if lines is None:
+        lines = _line_texts(shape.text_frame.text_range)
     if len(lines) < 2:
         return []
 
@@ -1948,6 +2158,7 @@ def _check_typography_impl(slide_indices, max_chars, max_words,
     slide_h = pres.slide_master.height()
     issues = []
     groups_passed = []
+    unread = []
     fixed = []
 
     shrink_to_fit = to_keyword(_AUTO_SIZE, ppAutoSizeTextToFitShape, "auto size")
@@ -2029,18 +2240,30 @@ def _check_typography_impl(slide_indices, max_chars, max_words,
                 logger.debug("Cannot measure text height for shape '%s'",
                              shape.name(), exc_info=True)
 
-            widows = _get_widows(shape, max_chars, max_words)
+            lines = _line_texts(tr)
+            if getattr(lines, "unread", False):
+                unread.append(shape.name())
+            widows = _get_widows(shape, max_chars, max_words, lines)
 
             # Detect short lines after explicit \v breaks
             # (when fix=True, we re-check after fix and report then)
             if not fix:
-                vbreak_shorts = _get_short_vbreaks(shape, max_chars, max_words)
+                vbreak_shorts = _get_short_vbreaks(shape, max_chars, max_words, lines)
                 for vb in vbreak_shorts:
                     issues.append({
                         "slide_index": si,
                         "shape_name": shape.name(),
                         "shape_width": round(shape.width(), 2),
                         **vb,
+                    })
+                from ppt_com.text import split_phrases
+
+                for sp in split_phrases(list(lines)):
+                    issues.append({
+                        "slide_index": si,
+                        "shape_name": shape.name(),
+                        "shape_width": round(shape.width(), 2),
+                        **sp,
                     })
 
             if not widows:
@@ -2111,14 +2334,21 @@ def _check_typography_impl(slide_indices, max_chars, max_words,
                                 **w,
                             })
                             continue
-                        # 1-based character position for the break point. COM
-                        # inserts into a zero length range; a `thru` range
-                        # cannot be empty here, so this inserts before the
-                        # character at that position, which is the same edit.
+                        # 1-based character position for the break point.
+                        # PowerPoint for Mac refuses `insert text` on a
+                        # character (-50 on 16.114), so the break goes in as
+                        # a rewrite of the character in front of it, which
+                        # keeps that character's formatting.
                         char_pos = idx + brk_pos + 1
-                        tr.characters[char_pos].insert_text_text_range(
-                            insert_where=k.insert_before, new_text="\v",
-                        )
+                        if not _insert_or_replace(tr, full_text, char_pos, 0, "\v"):
+                            issues.append({
+                                "slide_index": si,
+                                "shape_name": shape.name(),
+                                "shape_width": round(original_width, 2),
+                                "fix_status": "insert_refused",
+                                **w,
+                            })
+                            continue
                         vbreak_applied = True
                         fixed.append({
                             "slide_index": si,
@@ -2164,16 +2394,27 @@ def _check_typography_impl(slide_indices, max_chars, max_words,
                     })
 
     result = {"issues": issues, "total": len(issues)}
+    warnings = []
+    if unread:
+        named = ", ".join(sorted(set(unread))[:5])
+        more = "" if len(set(unread)) <= 5 else ", and others"
+        warnings.append(
+            f"Where PowerPoint wrapped the lines of {len(set(unread))} shape(s) "
+            f"({named}{more}) could not be read, so a word wrapped alone onto "
+            "a last line there would not appear above. Look at them with "
+            "ppt_get_slide_preview.")
     if groups_passed:
         named = ", ".join(sorted(set(groups_passed))[:5])
         more = "" if len(set(groups_passed)) <= 5 else ", and others"
-        result["warnings"] = [
+        warnings += [
             f"{len(set(groups_passed))} grouped shape(s) were not looked "
             f"inside ({named}{more}). PowerPoint for Mac reports no members "
             "for a group over Apple Events, so their text was not checked and "
             "a problem in one would not appear above. Ungroup with "
             "ppt_ungroup_shapes to include it."
         ]
+    if warnings:
+        result["warnings"] = warnings
     if fix:
         result["fixed"] = fixed
         result["fixed_count"] = len(fixed)

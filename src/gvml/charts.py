@@ -961,6 +961,7 @@ def format_chart(
     has_legend: Optional[bool] = None,
     legend_position: Optional[str] = None,
     legend_font_size: Optional[float] = None,
+    has_title: Optional[bool] = None,
 ) -> bytes:
     """Title and legend, the way ``Chart.HasTitle``, ``HasLegend``,
     ``Legend.Position`` and ``Legend.Font.Size`` set them. Raises
@@ -974,6 +975,12 @@ def format_chart(
     if title is not None:
         _set_title(chart, title, _CHART_ORDER)
         _insert_ordered(chart, _val("autoTitleDeleted", 0), _CHART_ORDER)
+
+    if has_title is False:
+        # As HasTitle = False writes it: no title, and none drawn from a lone
+        # series' name either.
+        _remove(chart, "title")
+        _insert_ordered(chart, _val("autoTitleDeleted", 1), _CHART_ORDER)
 
     if has_legend is not None:
         if has_legend:
@@ -1016,11 +1023,23 @@ def format_chart(
 
 def _set_text_size(parent: ET.Element, size_pt: float, order: List[str]) -> None:
     """Set the default run size of an element's ``c:txPr`` (a legend's, an
-    axis's tick labels'), as ``Font.Size`` does on Windows: every paragraph's
-    ``a:defRPr`` gets ``sz``, and a missing ``c:txPr`` is made the way
-    PowerPoint writes one."""
+    axis's tick labels'), as ``Font.Size`` does on Windows."""
+    _set_text_run(parent, order, size_pt=size_pt)
+
+
+# CT_TextCharacterProperties' children, for a colour put inside a defRPr.
+_RPR_ORDER = ["ln", "noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill",
+              "effectLst", "effectDag", "highlight", "uLnTx", "uLn", "uFillTx", "uFill",
+              "latin", "ea", "cs", "sym", "hlinkClick", "hlinkMouseOver", "rtl", "extLst"]
+
+
+def _set_text_run(parent: ET.Element, order: List[str], size_pt: Optional[float] = None,
+                  bold: Optional[bool] = None, color_hex: Optional[str] = None) -> None:
+    """Set the default run of an element's ``c:txPr`` as ``Font`` does on
+    Windows: every paragraph's ``a:defRPr`` gets the size (``sz``), weight
+    (``b``) and colour (a ``solidFill``) asked for, and a missing ``c:txPr``
+    is made the way PowerPoint writes one."""
     a = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
-    sz = str(int(round(size_pt * 100)))
     txpr = parent.find(f"{_C}txPr")
     if txpr is None:
         txpr = _el("txPr")
@@ -1039,7 +1058,12 @@ def _set_text_size(parent: ET.Element, size_pt: float, order: List[str]) -> None
         defrpr = ppr.find(f"{a}defRPr")
         if defrpr is None:
             defrpr = ET.SubElement(ppr, f"{a}defRPr")
-        defrpr.set("sz", sz)
+        if size_pt is not None:
+            defrpr.set("sz", str(int(round(size_pt * 100))))
+        if bold is not None:
+            defrpr.set("b", "1" if bold else "0")
+        if color_hex is not None:
+            _insert_a(defrpr, _solid_fill(color_hex), _RPR_ORDER)
 
 
 def _text_size(parent: Optional[ET.Element]) -> Optional[float]:
@@ -1053,6 +1077,21 @@ def _text_size(parent: Optional[ET.Element]) -> Optional[float]:
     return int(defrpr.get("sz")) / 100
 
 
+def _text_run(parent: Optional[ET.Element]) -> dict:
+    """The weight and colour ``_set_text_run`` wrote: ``bold`` True, False
+    or None when unset, ``color`` '#RRGGBB' or None."""
+    a = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+    defrpr = None if parent is None else parent.find(f"{_C}txPr/{a}p/{a}pPr/{a}defRPr")
+    if defrpr is None:
+        return {"bold": None, "color": None}
+    b = defrpr.get("b")
+    clr = defrpr.find(f"{a}solidFill/{a}srgbClr")
+    return {
+        "bold": None if b is None else b in ("1", "true"),
+        "color": None if clr is None else "#" + clr.get("val", "").upper(),
+    }
+
+
 def chart_summary(chart_xml_bytes: bytes) -> dict:
     """What ``ppt_format_chart`` reports: has_title, has_legend, and the
     title text and legend position for a read-back check."""
@@ -1063,8 +1102,13 @@ def chart_summary(chart_xml_bytes: bytes) -> dict:
     title = chart.find(f"{_C}title")
     legend = chart.find(f"{_C}legend")
     pos = legend.find(f"{_C}legendPos") if legend is not None else None
+    deleted = chart.find(f"{_C}autoTitleDeleted")
+    # A chart of one series with no title of its own shows that series' name
+    # above it unless the automatic title is deleted.
+    automatic = (title is None and (deleted is None or deleted.get("val") not in ("1", "true"))
+                 and len(root.findall(f".//{_C}plotArea/*/{_C}ser")) == 1)
     return {
-        "has_title": title is not None,
+        "has_title": title is not None or automatic,
         "title": _title_text(title),
         "has_legend": legend is not None,
         "legend_position": pos.get("val") if pos is not None else None,
@@ -1236,6 +1280,90 @@ def read_axis(chart_xml_bytes: bytes, axis_key: str) -> Optional[dict]:
     }
 
 
+# What a series' labels and points can take, by plot. One table for both
+# platforms: Windows looks its chart type up through ``plot_of_type``.
+LABEL_POSITIONS = {"center": "ctr", "inside_end": "inEnd", "inside_base": "inBase",
+                   "outside_end": "outEnd", "best_fit": "bestFit"}
+_PIE_KINDS = {"pieChart", "pie3DChart", "ofPieChart"}
+_PERCENT_KINDS = _PIE_KINDS | {"doughnutChart"}
+# A slice, bar or bubble is filled on its own; a line, an area or a radar
+# series is one stroke or one shape and has no point to fill.
+_POINT_KINDS = _PERCENT_KINDS | {"barChart", "bar3DChart", "bubbleChart"}
+_KIND_WORDS = {
+    "pieChart": "pie", "pie3DChart": "3-D pie", "ofPieChart": "pie of pie",
+    "doughnutChart": "doughnut", "barChart": "column or bar", "bar3DChart": "3-D column",
+    "lineChart": "line", "line3DChart": "3-D line", "scatterChart": "scatter",
+    "bubbleChart": "bubble", "areaChart": "area", "area3DChart": "3-D area",
+    "radarChart": "radar", "stockChart": "stock", "surfaceChart": "surface",
+    "surface3DChart": "3-D surface",
+}
+# XlChartType integers SPECS has no template for, but whose plot is known.
+_EXTRA_PLOTS = {70: ("pie3DChart", None), 68: ("ofPieChart", None), 71: ("ofPieChart", None),
+                -4100: ("bar3DChart", None), 55: ("bar3DChart", None), 56: ("bar3DChart", None),
+                60: ("bar3DChart", None), 61: ("bar3DChart", None), 62: ("bar3DChart", None),
+                -4098: ("area3DChart", None), 78: ("area3DChart", None), 79: ("area3DChart", None)}
+
+
+def plot_of_type(type_int) -> Optional[tuple]:
+    """``(plot element name, grouping)`` of an ``XlChartType``, or None."""
+    try:
+        type_int = int(type_int)
+    except (TypeError, ValueError):
+        return None
+    spec = SPECS.get(type_int)
+    if spec is not None:
+        return spec.kind + "Chart", spec.grouping if spec.kind == "bar" else None
+    return _EXTRA_PLOTS.get(type_int)
+
+
+def label_positions(kind: str, grouping: Optional[str] = None) -> Optional[List[str]]:
+    """The ``data_label_position`` values a series of this plot can take,
+    as PowerPoint offers them, or None when the plot is not known here."""
+    if kind in _PIE_KINDS:
+        return ["center", "inside_end", "outside_end", "best_fit"]
+    if kind == "barChart":
+        stacked = grouping in ("stacked", "percentStacked")
+        return ["center", "inside_end", "inside_base"] + ([] if stacked else ["outside_end"])
+    if kind in ("lineChart", "scatterChart", "bubbleChart", "stockChart"):
+        # Their others (left, right, above, below) are not arguments here.
+        return ["center"]
+    if kind in ("doughnutChart", "areaChart", "area3DChart", "radarChart", "bar3DChart",
+                "line3DChart", "surfaceChart", "surface3DChart"):
+        return []
+    return None
+
+
+def series_refusal(kind: str, grouping: Optional[str] = None, *, point_colors=None,
+                   point_line_color=None, data_label_position=None,
+                   data_label_contents=None) -> Optional[str]:
+    """Why a series of this plot cannot take these arguments, or None.
+
+    A plot not known here is not refused; the caller reads back instead.
+    """
+    words = _KIND_WORDS.get(kind, kind)
+    if grouping in ("stacked", "percentStacked") and kind == "barChart":
+        words = ("100% stacked " if grouping == "percentStacked" else "stacked ") + words
+    article = "an" if words[0] in "aeiou" else "a"
+    if kind in _KIND_WORDS and kind not in _POINT_KINDS:
+        for name, value in (("point_colors", point_colors), ("point_line_color", point_line_color)):
+            if value is not None:
+                return (f"{name} formats the slices, bars or bubbles of a series one by "
+                        f"one, and {article} {words} series has none to format. Pass color "
+                        "(and line_weight) for the whole series instead.")
+    if data_label_position is not None:
+        allowed = label_positions(kind, grouping)
+        if allowed is not None and data_label_position not in allowed:
+            takes = (f"takes {', '.join(allowed)}" if allowed
+                     else "has no positions to choose from; leave data_label_position out")
+            return (f"{article.capitalize()} {words} series cannot put its labels at "
+                    f"'{data_label_position}': it {takes}.")
+    if data_label_contents is not None and "percentage" in data_label_contents \
+            and kind in _KIND_WORDS and kind not in _PERCENT_KINDS:
+        return (f"'percentage' in data_label_contents shows only on a pie or doughnut; "
+                f"{article} {words} series shows 'value' or 'category_name'.")
+    return None
+
+
 # -- one series ------------------------------------------------------------------
 
 def _sp_pr(ser: ET.Element) -> ET.Element:
@@ -1247,7 +1375,7 @@ def _sp_pr(ser: ET.Element) -> ET.Element:
 
 def _solid_fill(color_hex: str) -> ET.Element:
     fill = ET.Element(f"{{{NS_A}}}solidFill")
-    ET.SubElement(fill, f"{{{NS_A}}}srgbClr").set("val", color_hex)
+    ET.SubElement(fill, f"{{{NS_A}}}srgbClr").set("val", color_hex.lstrip("#").upper())
     return fill
 
 
@@ -1258,6 +1386,9 @@ _SPPR_ORDER = ["xfrm", "custGeom", "prstGeom", "noFill", "solidFill", "gradFill"
 
 _LN_ORDER = ["noFill", "solidFill", "gradFill", "pattFill", "prstDash", "custDash",
              "round", "bevel", "miter", "headEnd", "tailEnd", "extLst"]
+
+_DPT_ORDER = ["idx", "invertIfNegative", "marker", "bubble3D", "explosion", "spPr",
+              "pictureOptions", "extLst"]
 
 
 def _insert_a(parent: ET.Element, child: ET.Element, order: List[str]) -> ET.Element:
@@ -1271,18 +1402,95 @@ def _insert_a(parent: ET.Element, child: ET.Element, order: List[str]) -> ET.Ele
     return _insert_ordered(parent, child, order)
 
 
+def _hex(color: str, name: str) -> str:
+    hex_part = color.lstrip("#").upper()
+    if len(hex_part) != 6 or any(c not in "0123456789ABCDEF" for c in hex_part):
+        raise ValueError(f"{name} must be '#RRGGBB', got '{color}'")
+    return hex_part
+
+
+def _point_count(ser: ET.Element) -> int:
+    """How many points a series has, from its values' cache."""
+    for holder in ("val", "yVal"):
+        count = ser.find(f"{_C}{holder}//{_C}ptCount")
+        if count is not None:
+            return int(count.get("val", "0"))
+    return 0
+
+
+def _dpt_index(dpt: ET.Element) -> int:
+    idx = dpt.find(f"{_C}idx")
+    return -1 if idx is None else int(idx.get("val", "-1"))
+
+
+def _data_point(ser: ET.Element, index: int, kind: str) -> ET.Element:
+    """The series' ``c:dPt`` for point ``index`` (0-based), made when there
+    is none, the way PowerPoint writes one, and kept in index order."""
+    points = ser.findall(f"{_C}dPt")
+    for dpt in points:
+        if _dpt_index(dpt) == index:
+            return dpt
+    dpt = _el("dPt")
+    dpt.append(_val("idx", index))
+    if kind in ("barChart", "bar3DChart", "bubbleChart"):
+        dpt.append(_val("invertIfNegative", 0))
+    if kind != "bubbleChart":
+        dpt.append(_val("bubble3D", 0))
+    after = [d for d in points if _dpt_index(d) > index]
+    if after:
+        ser.insert(list(ser).index(after[0]), dpt)
+    else:
+        _insert_ordered(ser, dpt, _SER_ORDER)
+    return dpt
+
+
+def _dpt_sp_pr(dpt: ET.Element) -> ET.Element:
+    sp = dpt.find(f"{_C}spPr")
+    if sp is None:
+        sp = _insert_ordered(dpt, _el("spPr"), _DPT_ORDER)
+    return sp
+
+
+def _line_colour(sp: ET.Element, hex_part: str, width: Optional[str] = None) -> None:
+    ln = sp.find(f"{{{NS_A}}}ln")
+    if ln is None:
+        ln = _insert_a(sp, ET.Element(f"{{{NS_A}}}ln"), _SPPR_ORDER)
+        if width is not None:
+            ln.set("w", width)
+    _insert_a(ln, _solid_fill(hex_part), _LN_ORDER)
+
+
+_LABEL_ARGS = ("data_label_font_size", "data_label_color", "data_label_bold",
+               "data_label_position", "data_label_contents")
+# data_label_contents to the c:dLbls flags, in the order read_series reports them.
+_CONTENT_FLAGS = (("value", "showVal"), ("percentage", "showPercent"),
+                  ("category_name", "showCatName"))
+
+
 def set_series(
     chart_xml_bytes: bytes,
     series_index: int,
     color: Optional[str] = None,
     show_data_labels: Optional[bool] = None,
     line_weight: Optional[float] = None,
+    data_label_font_size: Optional[float] = None,
+    point_colors: Optional[Sequence[Optional[str]]] = None,
+    point_line_color: Optional[str] = None,
+    data_label_color: Optional[str] = None,
+    data_label_position: Optional[str] = None,
+    data_label_bold: Optional[bool] = None,
+    data_label_contents: Optional[Sequence[str]] = None,
 ) -> bytes:
-    """Colour, data labels and line weight of one series, 1-based.
+    """Colour, points, data labels and line weight of one series, 1-based.
 
     ``color`` is ``#RRGGBB``. On a line, scatter or radar series the colour
     goes on the line, which is the part of such a series that shows; on
-    every other kind on the fill.
+    every other kind on the fill. ``point_colors`` fills points one by one
+    (a ``c:dPt`` each; None leaves a point as it is), and
+    ``point_line_color`` is the border of every point. The ``data_label_*``
+    arguments need labels shown, already or by ``show_data_labels``; a
+    series without them is refused rather than given labels it was not
+    asked for. Everything is checked before the first element is written.
     """
     root = load(chart_xml_bytes)
     sers = _all_series(_plot_area(root))
@@ -1291,15 +1499,48 @@ def set_series(
             f"series_index {series_index} out of range (chart has {len(sers)} series)."
         )
     ser = sers[series_index - 1]
-    kind = next(
-        _local(plot.tag) for plot in _plots(_plot_area(root)) if ser in list(plot)
-    )
+    plot = next(plot for plot in _plots(_plot_area(root)) if ser in list(plot))
+    kind = _local(plot.tag)
+    grouping_el = plot.find(f"{_C}grouping")
+    grouping = None if grouping_el is None else grouping_el.get("val")
     liney = kind in ("lineChart", "line3DChart", "scatterChart", "radarChart", "stockChart")
 
-    if color is not None:
-        hex_part = color.lstrip("#").upper()
-        if len(hex_part) != 6 or any(c not in "0123456789ABCDEF" for c in hex_part):
-            raise ValueError(f"color must be '#RRGGBB', got '{color}'")
+    # -- checks, all of them before the first write --------------------------
+    hex_part = None if color is None else _hex(color, "color")
+    line_hex = None if point_line_color is None else _hex(point_line_color, "point_line_color")
+    label_hex = None if data_label_color is None else _hex(data_label_color, "data_label_color")
+    point_hex = None if point_colors is None else [
+        None if c is None else _hex(c, f"point_colors[{i}]") for i, c in enumerate(point_colors)]
+    if data_label_position is not None and data_label_position not in LABEL_POSITIONS:
+        raise ValueError(f"data_label_position must be one of {', '.join(LABEL_POSITIONS)}, "
+                         f"got '{data_label_position}'")
+    if data_label_contents is not None:
+        unknown = [c for c in data_label_contents if c not in dict(_CONTENT_FLAGS)]
+        if unknown or not data_label_contents:
+            raise ValueError("data_label_contents takes one or more of value, percentage, "
+                             f"category_name, got {list(data_label_contents)!r}")
+    asked = [name for name, value in zip(_LABEL_ARGS, (
+        data_label_font_size, data_label_color, data_label_bold, data_label_position,
+        data_label_contents)) if value is not None]
+    if asked and not (show_data_labels or (show_data_labels is None and _labels_shown(ser, plot))):
+        raise ValueError(
+            f"Series {series_index} shows no data labels, so there is nothing for "
+            f"{', '.join(asked)} to change. Pass show_data_labels=true with "
+            f"{' and '.join(asked)}.")
+    problem = series_refusal(kind, grouping, point_colors=point_colors,
+                             point_line_color=point_line_color,
+                             data_label_position=data_label_position,
+                             data_label_contents=data_label_contents)
+    if problem:
+        raise ValueError(problem)
+    count = _point_count(ser)
+    if point_hex is not None and len(point_hex) > count:
+        raise ValueError(
+            f"point_colors has {len(point_hex)} entries, but series {series_index} has "
+            f"{count} points; pass one colour (or null) per point, in order.")
+
+    # -- writes ----------------------------------------------------------------
+    if hex_part is not None:
         sp = _sp_pr(ser)
         if liney:
             # PowerPoint keeps only the line's colour on a line series and
@@ -1317,34 +1558,124 @@ def set_series(
         if ln is None:
             ln = _insert_a(sp, ET.Element(f"{{{NS_A}}}ln"), _SPPR_ORDER)
         ln.set("w", str(int(round(float(line_weight) * 12700))))
-    if show_data_labels is not None:
+    if point_hex is not None:
+        for i, value in enumerate(point_hex):
+            if value is not None:
+                _insert_a(_dpt_sp_pr(_data_point(ser, i, kind)), _solid_fill(value), _SPPR_ORDER)
+    if line_hex is not None:
+        # The series' line is every point's, but a point's own line wins
+        # over it, so each point that has one is given the colour too.
+        series_sp = _sp_pr(ser)
+        _line_colour(series_sp, line_hex)
+        width = series_sp.find(f"{{{NS_A}}}ln").get("w")
+        for dpt in ser.findall(f"{_C}dPt"):
+            if dpt.find(f"{_C}spPr") is not None:
+                _line_colour(dpt.find(f"{_C}spPr"), line_hex, width)
+    # Labels already showing are left as they are: rebuilding them put the
+    # value back in place of a percentage (round 5, 2026-12-05).
+    if show_data_labels is not None and not (show_data_labels and _labels_shown(ser, plot)):
         d = _el("dLbls")
+        old = _effective_labels(ser, plot)
+        # What the labels already look like (their size, number format,
+        # fill, place) stays when they are switched on or off again.
+        for name in ("numFmt", "spPr", "txPr", "dLblPos"):
+            kept = old.find(f"{_C}{name}") if old is not None else None
+            if kept is not None:
+                d.append(kept)
         for name, on in (("showLegendKey", False), ("showVal", show_data_labels),
                          ("showCatName", False), ("showSerName", False),
                          ("showPercent", False), ("showBubbleSize", False)):
             d.append(_val(name, 1 if on else 0))
+        for name in ("separator", "showLeaderLines"):
+            kept = old.find(f"{_C}{name}") if old is not None else None
+            if kept is not None:
+                d.append(kept)
         _insert_ordered(ser, d, _SER_ORDER)
+    d = ser.find(f"{_C}dLbls")
+    if d is None and asked:
+        # The labels show through the plot's own c:dLbls. The series is
+        # given a copy of them, so the style asked for is its own and the
+        # labels keep showing what they showed.
+        d = _copy.deepcopy(plot.find(f"{_C}dLbls"))
+        _insert_ordered(ser, d, _SER_ORDER)
+    if data_label_contents is not None:
+        for key, flag in _CONTENT_FLAGS:
+            _insert_ordered(d, _val(flag, 1 if key in data_label_contents else 0), _DLBLS_ORDER)
+    if data_label_position is not None:
+        _insert_ordered(d, _val("dLblPos", LABEL_POSITIONS[data_label_position]), _DLBLS_ORDER)
+    if any(v is not None for v in (data_label_font_size, data_label_bold, label_hex)):
+        _set_text_run(d, _DLBLS_ORDER, size_pt=data_label_font_size, bold=data_label_bold,
+                      color_hex=label_hex)
     return dump(root)
 
 
+def _effective_labels(ser: ET.Element, plot: Optional[ET.Element]) -> Optional[ET.Element]:
+    """The c:dLbls a series' labels follow: its own, or else its plot's."""
+    d = ser.find(f"{_C}dLbls")
+    if d is None and plot is not None:
+        d = plot.find(f"{_C}dLbls")
+    return d
+
+
+def _labels_shown(ser: ET.Element, plot: Optional[ET.Element] = None) -> bool:
+    """Whether a series' labels show anything, its own or its plot's."""
+    d = _effective_labels(ser, plot)
+    if d is None or (d.find(f"{_C}delete") is not None and d.find(f"{_C}delete").get("val") in ("1", "true")):
+        return False
+    return any(
+        e is not None and e.get("val") in ("1", "true")
+        for e in (d.find(f"{_C}{name}") for name in (
+            "showVal", "showCatName", "showSerName", "showPercent", "showBubbleSize"))
+    )
+
+
+def _srgb(sp: Optional[ET.Element], path: str) -> Optional[str]:
+    clr = None if sp is None else sp.find(path)
+    return None if clr is None else "#" + clr.get("val", "").upper()
+
+
 def read_series(chart_xml_bytes: bytes, series_index: int) -> Optional[dict]:
-    """Colour, data labels and line weight of one series, for the read-back."""
+    """Colour, points, data labels and line weight of one series, for the
+    read-back. ``point_colors`` and ``point_line_colors`` hold one entry per
+    point, None where the point has no colour of its own written as RGB."""
     root = _parse(chart_xml_bytes)
     sers = _all_series(_plot_area(root))
     if series_index < 1 or series_index > len(sers):
         return None
     ser = sers[series_index - 1]
+    a = f"{{{NS_A}}}"
     sp = ser.find(f"{_C}spPr")
-    ln = sp.find(f"{{{NS_A}}}ln") if sp is not None else None
-    clr = sp.find(f"{{{NS_A}}}solidFill/{{{NS_A}}}srgbClr") if sp is not None else None
+    ln = sp.find(f"{a}ln") if sp is not None else None
+    clr = sp.find(f"{a}solidFill/{a}srgbClr") if sp is not None else None
     if clr is None and ln is not None:
         # A line series carries its colour on the line.
-        clr = ln.find(f"{{{NS_A}}}solidFill/{{{NS_A}}}srgbClr")
-    labels = ser.find(f"{_C}dLbls/{_C}showVal")
+        clr = ln.find(f"{a}solidFill/{a}srgbClr")
+    count = _point_count(ser)
+    by_index = {_dpt_index(d): d.find(f"{_C}spPr") for d in ser.findall(f"{_C}dPt")}
+    series_line = _srgb(sp, f"{a}ln/{a}solidFill/{a}srgbClr")
+    point_lines = []
+    for i in range(count):
+        own = by_index.get(i)
+        own_ln = None if own is None else own.find(f"{a}ln")
+        point_lines.append(_srgb(own, f"{a}ln/{a}solidFill/{a}srgbClr")
+                           if own_ln is not None else series_line)
+    d = ser.find(f"{_C}dLbls")
+    pos = None if d is None else d.find(f"{_C}dLblPos")
+    names = {v: k for k, v in LABEL_POSITIONS.items()}
+    run = _text_run(d)
     return {
         "color": None if clr is None else "#" + clr.get("val", ""),
         "line_weight": None if ln is None or ln.get("w") is None else round(int(ln.get("w")) / 12700, 2),
-        "show_data_labels": None if labels is None else labels.get("val") == "1",
+        "show_data_labels": None if d is None else _labels_shown(ser),
+        "data_label_font_size": _text_size(d),
+        "point_colors": [_srgb(by_index.get(i), f"{a}solidFill/{a}srgbClr") for i in range(count)],
+        "point_line_colors": point_lines,
+        "data_label_color": run["color"],
+        "data_label_bold": run["bold"],
+        "data_label_position": None if pos is None else names.get(pos.get("val"), pos.get("val")),
+        "data_label_contents": None if d is None else [
+            key for key, flag in _CONTENT_FLAGS
+            if d.find(f"{_C}{flag}") is not None and d.find(f"{_C}{flag}").get("val") in ("1", "true")],
     }
 
 

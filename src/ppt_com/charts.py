@@ -29,7 +29,7 @@ if sys.platform == "win32":
 else:
     pythoncom = None
 
-from pydantic import BaseModel, Field, ConfigDict, model_validator
+from pydantic import BaseModel, Field, ConfigDict, field_validator, model_validator
 
 from utils import clipboard
 from utils.clipboard import kept_clipboard
@@ -37,10 +37,10 @@ from utils.held_refs import held, window_process
 from utils.offload import run_offloaded
 from backend import ppt, vba
 from ppt_com.layout_check import report_layout, touched_names
-from utils.color import hex_to_int, int_to_hex
+from utils.color import check_hex, hex_to_int, int_to_hex
 from utils.navigation import goto_slide
 from ppt_com.shape_lookup import resolve_shape
-from ppt_com.constants import msoChart, msoGroup, msoPlaceholder
+from ppt_com.constants import msoChart, msoGroup, msoPlaceholder, msoTrue
 from ppt_com import animation_carry, chart_defaults
 from gvml import charts as gvml_charts
 from gvml import package as gvml_package
@@ -211,6 +211,27 @@ class FormatChartInput(BaseModel):
         default=None, ge=0,
         description="Chart title left position in points (relative to chart area). Overrides title_position."
     )
+    has_title: Optional[bool] = Field(
+        default=None,
+        description=(
+            "false removes the chart's title, including the one PowerPoint shows "
+            "by itself on a chart of one series (the series name above a pie). "
+            "To show a title, pass title instead."
+        ),
+    )
+
+    @model_validator(mode="after")
+    def _title_or_none(self):
+        if self.has_title is True:
+            raise ValueError("has_title takes only false; to show a title, pass title.")
+        if self.has_title is False:
+            asked = [n for n in ("title", "title_position", "title_top", "title_left")
+                     if getattr(self, n) is not None]
+            if asked:
+                raise ValueError(
+                    f"has_title false removes the title, so {', '.join(asked)} cannot be "
+                    "set in the same call: drop one or the other.")
+        return self
 
 
 class FormatChartAxisInput(BaseModel):
@@ -315,6 +336,95 @@ class SetChartSeriesInput(BaseModel):
     line_weight: Optional[float] = Field(
         default=None, description="Line weight in points (for line/scatter charts)"
     )
+    data_label_font_size: Optional[float] = Field(
+        default=None, gt=0, le=400,
+        description=(
+            "Font size of this series' data labels in points. The labels must "
+            "show: already, or by show_data_labels=true in the same call."
+        ),
+    )
+    point_colors: Optional[list[Optional[str]]] = Field(
+        default=None, min_length=1,
+        description=(
+            "Fill colour of each data point in order, as '#RRGGBB', or null to "
+            "leave that point as it is: the slices of a pie or doughnut, the "
+            "bars of a column or bar series, the bubbles of a bubble series. "
+            "E.g. the one slice that matters in the accent and the rest grey: "
+            "['#D9D9D9', '#D9D9D9', '#1A8FE8', '#D9D9D9']. No longer than the "
+            "series has points; a shorter list leaves the rest alone. Refused "
+            "on a line, area or radar series, which have no points to fill."
+        ),
+    )
+    point_line_color: Optional[str] = Field(
+        default=None,
+        description=(
+            "Border colour of every point of the series as '#RRGGBB': white "
+            "('#FFFFFF') separates the slices of a pie. Same kinds as point_colors."
+        ),
+    )
+    data_label_color: Optional[str] = Field(
+        default=None,
+        description=(
+            "Font colour of this series' data labels as '#RRGGBB', e.g. '#FFFFFF' "
+            "for labels inside dark slices. The labels must show, as for "
+            "data_label_font_size."
+        ),
+    )
+    data_label_position: Optional[Literal[
+        "center", "inside_end", "inside_base", "outside_end", "best_fit"]] = Field(
+        default=None,
+        description=(
+            "Where this series' data labels sit. A pie takes center, inside_end, "
+            "outside_end and best_fit; a clustered column or bar center, "
+            "inside_end, inside_base and outside_end; a stacked one the same "
+            "without outside_end; line, scatter and bubble only center; a "
+            "doughnut, area, radar or 3-D column none. A position the chart "
+            "cannot take is refused. The labels must show."
+        ),
+    )
+    data_label_bold: Optional[bool] = Field(
+        default=None,
+        description="Bold (true) or regular (false) data labels. The labels must show.",
+    )
+    data_label_contents: Optional[list[Literal["value", "percentage", "category_name"]]] = Field(
+        default=None, min_length=1,
+        description=(
+            "What each data label shows, any of 'value', 'percentage' and "
+            "'category_name'; those left out are hidden. 'percentage' only on a "
+            "pie or doughnut, e.g. ['category_name', 'percentage'] to name each "
+            "slice and its share inside it. The labels must show."
+        ),
+    )
+
+    @field_validator("point_line_color", "data_label_color")
+    @classmethod
+    def _a_hex_colour(cls, value):
+        return None if value is None else int_to_hex(hex_to_int(check_hex(value)))
+
+    @field_validator("point_colors")
+    @classmethod
+    def _hex_colours_or_nulls(cls, value):
+        if value is None:
+            return value
+        return [None if c is None else int_to_hex(hex_to_int(check_hex(c))) for c in value]
+
+    @field_validator("data_label_contents")
+    @classmethod
+    def _each_content_once(cls, value):
+        if value is not None and len(set(value)) != len(value):
+            raise ValueError(f"data_label_contents names an item twice: {value}")
+        return value
+
+    @model_validator(mode="after")
+    def _labels_asked_for_are_not_switched_off(self):
+        asked = [name for name in (
+            "data_label_font_size", "data_label_color", "data_label_bold",
+            "data_label_position", "data_label_contents") if getattr(self, name) is not None]
+        if self.show_data_labels is False and asked:
+            raise ValueError(
+                f"show_data_labels=false hides the labels that {', '.join(asked)} "
+                "would change. Pass show_data_labels=true, or leave those out.")
+        return self
 
 
 class ChangeChartTypeInput(BaseModel):
@@ -1246,7 +1356,7 @@ def _format_chart_impl(
     slide_index, shape_name_or_index,
     title, has_legend, legend_position, chart_style, legend_font_size,
     legend_top, legend_left,
-    title_position, title_top, title_left,
+    title_position, title_top, title_left, has_title=None,
 ):
     app = ppt._get_app_impl()
     goto_slide(app, slide_index)
@@ -1258,6 +1368,9 @@ def _format_chart_impl(
     if title is not None:
         chart.HasTitle = True
         chart.ChartTitle.Text = title
+
+    if has_title is False:
+        chart.HasTitle = False
 
     if has_legend is not None:
         chart.HasLegend = has_legend
@@ -1394,12 +1507,16 @@ def _format_chart_impl(
         if title_left is not None:
             ct.Left = title_left
 
-    return {
+    result = {
         "success": True,
         "shape_name": shape.Name,
         "has_title": bool(chart.HasTitle),
         "has_legend": bool(chart.HasLegend),
     }
+    if has_title is False and result["has_title"]:
+        result["warnings"] = ["The chart still has a title after has_title false: "
+                              "delete it in PowerPoint (Chart Elements > Chart Title)."]
+    return result
 
 
 def _format_chart_axis_impl(
@@ -1514,9 +1631,22 @@ def _format_chart_axis_impl(
     }
 
 
+# XlDataLabelPosition
+LABEL_POSITION_MAP: dict[str, int] = {
+    "center": -4108,      # xlLabelPositionCenter
+    "inside_end": 3,      # xlLabelPositionInsideEnd
+    "inside_base": 4,     # xlLabelPositionInsideBase
+    "outside_end": 2,     # xlLabelPositionOutsideEnd
+    "best_fit": 5,        # xlLabelPositionBestFit
+}
+
+
 def _set_chart_series_impl(
     slide_index, shape_name_or_index,
     series_index, color, show_data_labels, line_weight,
+    data_label_font_size=None, point_colors=None, point_line_color=None,
+    data_label_color=None, data_label_position=None, data_label_bold=None,
+    data_label_contents=None,
 ):
     app = ppt._get_app_impl()
     goto_slide(app, slide_index)
@@ -1527,20 +1657,111 @@ def _set_chart_series_impl(
 
     series = chart.SeriesCollection(series_index)
 
+    # Every check before the first write, so a refusal changes nothing.
+    label_args = {
+        "data_label_font_size": data_label_font_size, "data_label_color": data_label_color,
+        "data_label_bold": data_label_bold, "data_label_position": data_label_position,
+        "data_label_contents": data_label_contents,
+    }
+    asked = [name for name, value in label_args.items() if value is not None]
+    if asked and not (
+            show_data_labels or (show_data_labels is None and series.HasDataLabels)):
+        return {"error": (
+            f"Series {series_index} of '{shape.Name}' shows no data labels, so there "
+            f"is nothing for {', '.join(asked)} to change. Pass "
+            f"show_data_labels=true with {' and '.join(asked)}. Nothing was changed.")}
+    if any(v is not None for v in (point_colors, point_line_color, data_label_position,
+                                   data_label_contents)):
+        plot = gvml_charts.plot_of_type(series.ChartType)
+        problem = plot and gvml_charts.series_refusal(
+            *plot, point_colors=point_colors, point_line_color=point_line_color,
+            data_label_position=data_label_position, data_label_contents=data_label_contents)
+        if problem:
+            return {"error": f"Series {series_index} of '{shape.Name}': {problem} Nothing was changed."}
+    count = None
+    if point_colors is not None or point_line_color is not None:
+        count = series.Points().Count
+        if point_colors is not None and len(point_colors) > count:
+            return {"error": (
+                f"point_colors has {len(point_colors)} entries, but series {series_index} "
+                f"of '{shape.Name}' has {count} points; pass one colour (or null) per "
+                "point, in order. Nothing was changed.")}
+
+    warnings = []
+
+    def check(what, wanted, got, shown=None):
+        if got != wanted:
+            warnings.append(f"{what} did not take: it reads back as "
+                            f"{shown(got) if shown and got is not None else got!r}.")
+
     if color is not None:
         series.Format.Fill.ForeColor.RGB = hex_to_int(color)
 
-    if show_data_labels is not None:
+    # Switching on labels that already show rebuilds them, and the value
+    # comes back in place of a percentage: only a change is written.
+    if show_data_labels is not None and bool(series.HasDataLabels) != show_data_labels:
         series.HasDataLabels = show_data_labels
 
     if line_weight is not None:
         series.Format.Line.Weight = line_weight
 
-    return {
+    for i, value in enumerate(point_colors or [], start=1):
+        if value is None:
+            continue
+        fill = series.Points(i).Format.Fill
+        fill.Solid()
+        fill.ForeColor.RGB = hex_to_int(value)
+        check(f"point_colors[{i - 1}] {value}", hex_to_int(value), fill.ForeColor.RGB, int_to_hex)
+
+    if point_line_color is not None:
+        for i in range(1, count + 1):
+            line = series.Points(i).Format.Line
+            line.Visible = msoTrue
+            line.ForeColor.RGB = hex_to_int(point_line_color)
+            check(f"point_line_color {point_line_color} on point {i}",
+                  hex_to_int(point_line_color), line.ForeColor.RGB, int_to_hex)
+
+    if asked:
+        labels = series.DataLabels()
+        if data_label_contents is not None:
+            # Written out rather than by setattr, so the VBA bridge calls
+            # them directly and keeps PowerPoint's own error text.
+            labels.ShowValue = "value" in data_label_contents
+            labels.ShowPercentage = "percentage" in data_label_contents
+            labels.ShowCategoryName = "category_name" in data_label_contents
+            for key, got in (("value", labels.ShowValue), ("percentage", labels.ShowPercentage),
+                             ("category_name", labels.ShowCategoryName)):
+                check(f"data_label_contents {key!r}", key in data_label_contents, bool(got))
+        if data_label_position is not None:
+            labels.Position = LABEL_POSITION_MAP[data_label_position]
+            names = {v: k for k, v in LABEL_POSITION_MAP.items()}
+            check(f"data_label_position {data_label_position!r}",
+                  LABEL_POSITION_MAP[data_label_position], labels.Position,
+                  lambda got: names.get(got, got))
+        font = labels.Font
+        if data_label_color is not None:
+            font.Color = hex_to_int(data_label_color)
+            check(f"data_label_color {data_label_color}", hex_to_int(data_label_color),
+                  font.Color, int_to_hex)
+        if data_label_bold is not None:
+            font.Bold = data_label_bold
+            check(f"data_label_bold {data_label_bold}", data_label_bold, bool(font.Bold))
+        if data_label_font_size is not None:
+            font.Size = data_label_font_size
+            got = font.Size
+            if got is None or abs(float(got) - data_label_font_size) > 0.05:
+                warnings.append(
+                    f"data_label_font_size {data_label_font_size:g} did not take: the "
+                    f"labels read back at {got!r} pt.")
+
+    result = {
         "success": True,
         "shape_name": shape.Name,
         "series_index": series_index,
     }
+    if warnings:
+        result["warnings"] = warnings
+    return result
 
 
 def _change_chart_type_impl(slide_index, shape_name_or_index, chart_type):
@@ -1646,6 +1867,7 @@ def format_chart(params: FormatChartInput) -> str:
             params.legend_font_size,
             params.legend_top, params.legend_left,
             params.title_position, params.title_top, params.title_left,
+            params.has_title,
         )
         return json.dumps(result)
     except Exception as e:
@@ -1679,7 +1901,7 @@ def format_chart_axis(params: FormatChartAxisInput) -> str:
 
 
 def set_chart_series(params: SetChartSeriesInput) -> str:
-    """Format an individual chart series (color, data labels, line weight).
+    """Format an individual chart series (color, points, data labels, line weight).
 
     Args:
         params: Series index and optional formatting properties.
@@ -1693,6 +1915,9 @@ def set_chart_series(params: SetChartSeriesInput) -> str:
             params.slide_index, params.shape_name_or_index,
             params.series_index, params.color,
             params.show_data_labels, params.line_weight,
+            params.data_label_font_size, params.point_colors, params.point_line_color,
+            params.data_label_color, params.data_label_position, params.data_label_bold,
+            params.data_label_contents,
         )
         return json.dumps(result)
     except Exception as e:
@@ -1876,8 +2101,11 @@ def register_tools(mcp):
         """Format an individual chart series.
 
         Set the fill color (as '#RRGGBB'), toggle data labels, and set
-        line weight (in points, for line/scatter charts).
-        Series are 1-based indexed.
+        line weight (in points, for line/scatter charts). Colour points one
+        by one (point_colors: the slice that matters in the accent, the rest
+        grey) with a border between them (point_line_color), and style the
+        labels: size, colour, bold, position and what they show (value,
+        percentage, category name). Series are 1-based indexed.
         """
         return await run_offloaded(set_chart_series, params)
 

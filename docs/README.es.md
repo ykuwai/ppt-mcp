@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <strong>Control de PowerPoint en tiempo real en Windows y macOS:<br>un servidor MCP con <!--tools-->157<!--/tools--> herramientas para agentes de IA y desarrolladores.</strong>
+  <strong>Control de PowerPoint en tiempo real en Windows y macOS:<br>un servidor MCP con <!--tools-->160<!--/tools--> herramientas para agentes de IA y desarrolladores.</strong>
 </p>
 
 ---
@@ -292,7 +292,7 @@ Las correcciones automáticas incluyen ensanchar cuadros de texto e insertar sal
 - **Texto pequeño**: texto de menos de 10 pt, que se pierde en una diapositiva proyectada, medido al tamaño con que PowerPoint dibuja el texto que reduce para ajustar
 - **Imágenes borrosas**: una imagen dibujada más grande de lo que permiten sus píxeles
 - **Gráficos**: etiquetas de datos que chocan entre sí, o una leyenda o título sobre el área de trazado. Solo en Windows: PowerPoint para Mac no ofrece ningún objeto de gráfico que leer
-- **Texto alternativo**: una imagen, gráfico o elemento SmartArt que un lector de pantalla no puede describir. `ppt_update_shape alt_text` lo define en Windows; PowerPoint para Mac no permite que una herramienta lo defina, así que allí se escribe a mano
+- **Texto alternativo**: una imagen, gráfico o elemento SmartArt que un lector de pantalla no puede describir. `ppt_update_shape alt_text` lo define, y `ppt_add_svg_icon alt_text` se lo da a un icono al colocarlo; en Mac ambos necesitan el complemento VBA y, sin él, se escribe a mano
 - **Fuentes**: texto en una fuente que este equipo no tiene, por lo que PowerPoint lo dibuja con una sustituta, y hebreo o árabe dibujado en otra fuente distinta de la pedida
 - **Texto de derecha a izquierda**: en una diapositiva en hebreo o árabe, una línea solo de números, como "1948–1967", que PowerPoint dibuja de izquierda a derecha y un lector lee al revés, y un párrafo de izquierda a derecha en un archivo escrito por otro programa. `ppt_set_paragraph_format direction='rtl'` define la dirección de un párrafo y mantiene el lado al que está alineado
 - **Marcadores de posición vacíos** y, para toda la presentación, **títulos** que cambian de tamaño, posición, alineación, grosor, tipo de letra o color de una diapositiva a otra, o que están en mayúsculas entre títulos en caja normal, **texto del cuerpo** uno o dos puntos distinto del resto de la presentación, y diapositivas **sin título** o con **el mismo título** que otra, que un lector de pantalla y el esquema no pueden distinguir. Un título alineado a la derecha, como en una presentación en hebreo o árabe, se compara por su borde derecho, y un título en un diseño que no usa ninguna otra diapositiva se compara con la posición que le da su diseño
@@ -306,6 +306,20 @@ Cada problema nombra las formas y explica cómo corregirlo, con la llamada a la 
 Cada una de esas revisiones vuelve a leer la diapositiva, lo que añade un momento a cada escritura, más en el Mac. Para dejar la revisión solo en manos de `ppt_check_layout`, define `PPT_LAYOUT_CHECKS=off` en el `env` del servidor; las instrucciones del servidor indican entonces al modelo que la ejecute cada pocos cambios. Los valores aceptados son `on` (el predeterminado) y `off`; cualquier otro se ignora con un aviso y las revisiones siguen activas. Un cambio en toda la presentación (tema, colores del tema, fuente, fuentes predeterminadas, tamaño de diapositiva) lee todas las diapositivas antes y después. En una presentación de más de 300 formas no lee ninguna, porque tardaría más que el propio cambio, y lo indica bajo `layout_check_skipped`, dejando la presentación a `ppt_check_layout`. El formato de párrafo, las viñetas, los recortes y formatos de imagen, la agrupación, SmartArt, los datos de gráficos, las líneas, la eliminación de filas y columnas de tablas, la división de celdas y la copia de diapositivas se revisan de la misma forma. Una diapositiva copiada a otra presentación abierta no: la revisión lee la presentación en la que trabaja el servidor.
 
 En una presentación creada a partir de una plantilla, la plantilla forma parte de la revisión. Se leen los gráficos que dibujan su patrón de diapositivas y sus diseños, así que se informa de un gráfico que tapa el logotipo o de una nota al pie sobre la línea de confidencialidad, y lo que la plantilla diseñó se da por intencionado: un marcador de posición que sigue con los colores del tema, o el título más pequeño propio de un diseño de pie de foto, no se compara con el resto, y en una presentación con dos diseños los títulos de cada diseño solo se comparan entre sí. Los colores del tema definidos con `ppt_set_theme_colors` son decisión de quien llama, así que esa llamada también juzga los marcadores de posición que los usan, y lo mismo hace cada revisión posterior cuando el color de texto propio del tema ya no se lee sobre su fondo. PowerPoint para Mac expone los gráficos del patrón pero no los propios de un diseño, ni lo que hay dentro de un grupo, así que allí los gráficos del diseño, la posición de su título, las fuentes del tema y el texto dentro de grupos se leen del archivo guardado de la presentación, mientras este coincida con lo que hay en pantalla. En una presentación aún no guardada, o modificada desde entonces, el diseño de un layout se tiene en cuenta a través de sus marcadores de posición.
+
+### 📚 Skills: guías que vienen con el servidor
+
+El servidor incluye dos [Agent Skills](https://agentskills.io) que enseñan a un modelo a usarlo bien y a hacer diapositivas que valga la pena mirar:
+
+| Skill | Qué enseña |
+|---|---|
+| `slide-design` | Una estructura de página (un título corto, el mensaje en una frase de entrada, una zona de objetos que lo demuestra), un solo color de acento sobre un fondo gris claro, tarjetas planas, diagramas con etiquetas cortas, la redacción y la puntuación en japonés, y los hábitos que hacen que una diapositiva parezca hecha por una IA. Con catorce patrones de contenido, las páginas de estructura, y gráficos y tablas, todo en coordenadas |
+| `deck-storytelling` | Planificar la presentación antes de construirla: el encargo, el orden de las páginas para una presentación de ventas, una propuesta, un informe, un seminario, una presentación de empresa o un libro blanco, un mensaje por página, un esquema para acordar, las notas del orador |
+
+Llegan a cada cliente por la vía que este sepa leer:
+- **Como skills propias del cliente.** Un cliente compatible con la extensión MCP Skills (`io.modelcontextprotocol/skills`, en la revisión 2026-07-28 del protocolo) las lista como `powerpoint:slide-design`, etc., y carga una cuando una tarea la requiere. Claude Code 2.1.331 o posterior lo hace, en la terminal, los IDE y la pestaña Code de la app de escritorio. Para esto el servidor necesita mcp 2.x, que `uvx ppt-mcp` instala; con mcp 1.x siguen funcionando las dos vías de abajo.
+- **Como recursos**, `skill://<name>/SKILL.md` y los archivos que enlaza, para un cliente que lee recursos MCP.
+- **Mediante la herramienta `ppt_read_skill`**, para cualquier otro cliente, entre ellos el chat de Claude Desktop: sin argumentos lista las skills, con `name` devuelve una, y con `name` y `file`, una de sus referencias. Las instrucciones del servidor le señalan la herramienta al modelo.
 
 ## ⚙️ Configuración avanzada
 
@@ -377,7 +391,7 @@ Un cliente envía la descripción de cada herramienta que lista con cada petici�
 |---|---|
 | `ppt_describe` | Sin nombres, la lista de todas las herramientas, una línea por cada una. Con nombres, su descripción completa y sus argumentos. |
 | `ppt_run` | Ejecuta una herramienta: `{"tool": "ppt_add_textbox", "params": {...}}`. |
-| `ppt_run_steps` | Ejecuta varias en orden, en una sola llamada. Un paso puede usar lo que respondió uno anterior: `"$prev.shape_name"` es el `shape_name` del paso anterior, `"$2.shape_name"` el del segundo paso. El primer paso que falla termina la ejecución e indica por qué. |
+| `ppt_run_steps` | Ejecuta varias en orden, en una sola llamada. Un paso puede usar lo que respondió uno anterior: `"$prev.shape_name"` es el `shape_name` del paso anterior, `"$2.shape_name"` el del segundo paso. El primer paso que falla termina la ejecución e indica por qué, con `resume_from`: envía los mismos pasos otra vez, ese ya corregido, con `start_from` igual a ese número, y los pasos que ya se aplicaron no se repiten. |
 
 Las herramientas en sí son las mismas, con los mismos argumentos, comprobaciones y respuestas, y `presentation` se pasa de la misma manera. El modelo consulta `ppt_describe` antes de usar una herramienta por primera vez, lo que cuesta una llamada. Al crear la misma presentación de 12 diapositivas con Claude Code, el contexto llegó como máximo a 136k tokens en modo catálogo frente a 206k con todas las herramientas listadas, y la ejecución costó un tercio menos.
 
@@ -397,7 +411,7 @@ Lo que se pierde en modo catálogo es el control por herramienta en el cliente: 
 
 ## 🍎 Compatibilidad con macOS
 
-**Con el complemento VBA, activado por defecto, 3 herramientas se niegan a funcionar en macOS; sin él, <!--mac-refusals-->10<!--/mac-refusals-->. El resto funciona.** Las <!--mac-refusals-->10<!--/mac-refusals--> aparecen por nombre en
+**Con el complemento VBA, activado por defecto, 3 herramientas se niegan a funcionar en macOS; sin él, <!--mac-refusals-->11<!--/mac-refusals-->. El resto funciona.** Las <!--mac-refusals-->11<!--/mac-refusals--> aparecen por nombre en
 la sección 6.1 de [MACOS_PORT.md](../MACOS_PORT.md), y una prueba se encarga de que esa lista sea exacta.
 
 Las mismas herramientas, los mismos argumentos, las mismas respuestas. Lo que

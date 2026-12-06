@@ -72,6 +72,17 @@ Public Function CallL(o As Object, kind As String, m As String, f() As String, n
                     Case Else: CallL = False
                 End Select
             End If
+        Case "LeftMargin"
+            If kind = "l" Then
+                o.LeftMargin = ArgOf(f(3))
+            ElseIf kind = "s" Then
+                Set o.LeftMargin = ArgOf(f(3))
+            Else
+                Select Case n
+                    Case 0: Assign r, o.LeftMargin
+                    Case Else: CallL = False
+                End Select
+            End If
         Case "Legend"
             If kind = "l" Then
                 o.Legend = ArgOf(f(3))
@@ -91,6 +102,17 @@ Public Function CallL(o As Object, kind As String, m As String, f() As String, n
             Else
                 Select Case n
                     Case 0: Assign r, o.Length
+                    Case Else: CallL = False
+                End Select
+            End If
+        Case "Levels"
+            If kind = "l" Then
+                o.Levels = ArgOf(f(3))
+            ElseIf kind = "s" Then
+                Set o.Levels = ArgOf(f(3))
+            Else
+                Select Case n
+                    Case 0: Assign r, o.Levels
                     Case Else: CallL = False
                 End Select
             End If
@@ -148,6 +170,19 @@ Public Function CallL(o As Object, kind As String, m As String, f() As String, n
                     Case 0: Assign r, o.Lines
                     Case 1: Assign r, o.Lines(ArgOf(f(3)))
                     Case 2: Assign r, o.Lines(ArgOf(f(3)), ArgOf(f(4)))
+                    Case Else: CallL = False
+                End Select
+            End If
+        Case "Load"
+            If kind = "l" Then
+                o.Load = ArgOf(f(3))
+            ElseIf kind = "s" Then
+                Set o.Load = ArgOf(f(3))
+            Else
+                Select Case n
+                    Case 0: Assign r, o.Load
+                    Case 1: Assign r, o.Load(ArgOf(f(3)))
+                    Case 2: Assign r, o.Load(ArgOf(f(3)), ArgOf(f(4)))
                     Case Else: CallL = False
                 End Select
             End If

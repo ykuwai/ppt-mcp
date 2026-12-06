@@ -190,6 +190,38 @@ class TestSetLineReachesCom:
         goto.assert_not_called()
 
 
+class _PictureLine:
+    """A picture's border as PowerPoint for Windows keeps it: hidden until
+    shown, and a weight given while hidden brings a black border with it."""
+
+    def __init__(self):
+        self.__dict__["Visible"] = 0
+        self.__dict__["ForeColor"] = SimpleNamespace(RGB=0x808080)
+
+    def __setattr__(self, name, value):
+        if name == "Weight" and not self.Visible:
+            self.__dict__["Visible"] = -1
+            self.ForeColor.RGB = 0
+        self.__dict__[name] = value
+
+
+class TestAPicturesBorder:
+    @windows_only
+    @pytest.mark.parametrize("weight", [None, 1])
+    def test_it_is_shown_in_the_colour_asked_for(self, weight):
+        from ppt_com import formatting
+
+        shape = SimpleNamespace(Name="Picture 2", Line=_PictureLine())
+        with patch.object(formatting, "ppt", MagicMock()), \
+                patch.object(formatting, "goto_slide"), \
+                patch.object(formatting, "_get_shape", return_value=shape):
+            result = formatting._set_line_impl(
+                1, "Picture 2", "#D9D9D9", weight, None, None, None)
+        assert shape.Line.Visible == -1
+        assert result["color_hex"] == "#D9D9D9"
+        assert "warnings" not in result
+
+
 class TestFormatConnectorTransparency:
     @windows_only
     def test_transparency_reaches_line_transparency(self):

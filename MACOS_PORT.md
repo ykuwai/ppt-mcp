@@ -224,7 +224,7 @@ round trip.
 | read every property of every shape on a slide, one event | 0.011 s |
 | read names and geometry of every shape in bulk | 0.007 s |
 | placeholders, their type and their text | works |
-| custom layouts of the slide master | counted (11), but none names itself or can be given to a slide (-1708); `ppt_add_slide` finds a layout by name in the deck's saved file and pastes a slide on it from a one-slide copy of that file |
+| custom layouts of the slide master | counted (11), but none names itself or can be given to a slide (-1708), and one `ppt_add_layout` made is not counted; `ppt_add_slide` finds a layout by name in the deck's saved file and pastes a slide on it from a one-slide copy of that file, and `ppt_list_layouts` and `ppt_list_designs` take the VBA route when the add-in loads, which names them all |
 | create a table with `make new shape table`, addressed with `get cell from` | works |
 | slide dimensions | width from `page setup`, height from `slide master` |
 | sections count through `section properties` | works |
@@ -535,10 +535,10 @@ through a text style's `ruler`.
 The table above is by area. This is the list a user actually wants, and it is
 checked against the code by a test, so it cannot quietly go stale.
 
-**157 tools. 147 do the job. 10 always refuse.** These are the counts without
-the VBA bridge (6.3); with it, seven of the ten work (tags, selecting
+**160 tools. 149 do the job. 11 always refuse.** These are the counts without
+the VBA bridge (6.3); with it, eight of the eleven work (tags, selecting
 shapes, table styles, removing and copying one animation, a freeform node's
-editing type), and so do most refused arguments.
+editing type, adding a slide layout), and so do most refused arguments.
 
 | Why | Tools |
 |---|---|
@@ -547,11 +547,23 @@ editing type), and so do most refused arguments.
 | No tags anywhere in the dictionary | `ppt_set_tag`, `ppt_get_tags` |
 | Deleting one effect answers -50 and clearing its shape costs the slide | `ppt_remove_animation`, `ppt_copy_animation` |
 | No table style, only the text direction | `ppt_set_table_style` |
+| A custom layout cannot be copied, has no name and answers no shapes | `ppt_add_layout` |
 | No ExecuteMso and no StartNewUndoEntry | `ppt_execute_mso`, `ppt_start_undo_entry` |
 | No Boolean merge verbs (union, combine, intersect, subtract, fragment), and no shape range to merge | `ppt_merge_shapes` |
 
-A further **19 tools work and refuse one argument**, with `error` naming
+A further **33 tools work and refuse one argument**, with `error` naming
 the argument rather than the tool, so dropping it and calling again works.
+`ppt_set_slide_layout` cannot put a slide on a template's own layout (a
+`layout_name` that is not one of the built-in ones, `like_slide_index`, or
+`design_index`):
+setting a slide's `custom layout` answers -1708 on 16.114, and a slide's
+custom layout answers no shapes. The built-in layouts are set through
+`layout`; with the VBA bridge, every layout works.
+Thirteen shape tools (adding a shape, text box, picture or line; listing,
+reading, updating, deleting, duplicating and reordering shapes; fill, line
+and text format) cannot take `layout_name`, which draws on a custom layout
+of the slide master instead of a slide: a custom layout answers no shapes.
+With the VBA bridge they run their Windows implementation and work.
 `ppt_add_hyperlink` cannot take a `screen_tip`, `ppt_add_table_row` and
 `ppt_add_table_column` cannot insert at a `position`, `ppt_add_animation`
 cannot take a `trigger_shape`, `ppt_set_reflection` cannot take the four

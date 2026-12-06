@@ -103,6 +103,17 @@ Public Function CallF(o As Object, kind As String, m As String, f() As String, n
                     Case Else: CallF = False
                 End Select
             End If
+        Case "FirstMargin"
+            If kind = "l" Then
+                o.FirstMargin = ArgOf(f(3))
+            ElseIf kind = "s" Then
+                Set o.FirstMargin = ArgOf(f(3))
+            Else
+                Select Case n
+                    Case 0: Assign r, o.FirstMargin
+                    Case Else: CallF = False
+                End Select
+            End If
         Case "FirstRow"
             If kind = "l" Then
                 o.FirstRow = ArgOf(f(3))

@@ -4,7 +4,7 @@ PowerPoint has no working ``Application.ScreenUpdating`` (unlike Excel/Word),
 so to avoid visible flicker while building/styling shapes we suppress painting
 of the PowerPoint frame window at the Win32 level.
 
-We use ``LockWindowUpdate`` — the long-standing community technique for
+We use user32's ``LockWindowUpdate`` (through ctypes; pywin32 has none) — the long-standing community technique for
 PowerPoint automation. Unlike ``WM_SETREDRAW`` on a top-level application
 window (which causes a jarring full-window WHITE repaint of the whole frame,
 ribbon and panes included, when redraw is re-enabled), ``LockWindowUpdate``
@@ -31,6 +31,28 @@ try:
     _WIN32_AVAILABLE = True
 except ImportError:  # pragma: no cover - non-Windows / missing pywin32
     _WIN32_AVAILABLE = False
+
+
+def _user32_lock():
+    """user32's LockWindowUpdate, through ctypes.
+
+    pywin32 has no win32gui.LockWindowUpdate (checked on pywin32 311): the
+    call always raised AttributeError, so no lock was ever taken, and each
+    try logged a warning (2026-12-06).
+    """
+    import ctypes
+    from ctypes import wintypes
+
+    lock = ctypes.WinDLL("user32", use_last_error=True).LockWindowUpdate
+    lock.argtypes = [wintypes.HWND]
+    lock.restype = wintypes.BOOL
+    return lock
+
+
+try:
+    _LOCK_WINDOW_UPDATE = _user32_lock() if _WIN32_AVAILABLE else None
+except (AttributeError, OSError):  # pragma: no cover - no user32
+    _LOCK_WINDOW_UPDATE = None
 
 # PowerPoint 2010+ top-level frame window class.
 _PPT_FRAME_CLASS = "PPTFrameClass"
@@ -67,14 +89,14 @@ class FrozenRedraw:
         # launched between construction and use is still found.
         if _WIN32_AVAILABLE:
             self.hwnd = _find_ppt_hwnd()
-        if self.hwnd and _WIN32_AVAILABLE:
+        if self.hwnd and _WIN32_AVAILABLE and _LOCK_WINDOW_UPDATE is not None:
             try:
-                # Returns nonzero on success. Only one window can be locked
+                # Nonzero on success. Only one window can be locked
                 # system-wide; if another lock is active this fails and we
-                # simply proceed without suppression.
-                self._locked = bool(win32gui.LockWindowUpdate(self.hwnd))
-            except Exception:
-                logger.warning("Failed to lock PowerPoint window for redraw")
+                # proceed without suppression.
+                self._locked = bool(_LOCK_WINDOW_UPDATE(self.hwnd))
+            except Exception as exc:
+                logger.debug("Could not lock PowerPoint window for redraw: %s", exc)
                 self._locked = False
         return self
 
@@ -83,9 +105,9 @@ class FrozenRedraw:
             try:
                 # Passing 0 unlocks; the system repaints the accumulated
                 # invalid regions automatically.
-                win32gui.LockWindowUpdate(0)
-            except Exception:
-                logger.warning("Failed to unlock PowerPoint window for redraw")
+                _LOCK_WINDOW_UPDATE(0)
+            except Exception as exc:
+                logger.warning("Failed to unlock PowerPoint window for redraw: %s", exc)
             finally:
                 self._locked = False
         return False  # never suppress exceptions

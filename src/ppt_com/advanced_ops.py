@@ -317,7 +317,12 @@ class SetDefaultFontsInput(BaseModel):
     )
     east_asian: Optional[str] = Field(
         default=None,
-        description="East Asian (Japanese/Chinese/Korean) font name (e.g. 'Meiryo', 'Yu Gothic UI')",
+        description=(
+            "East Asian (Japanese/Chinese/Korean) font name (e.g. 'Meiryo', 'Hiragino Sans'). "
+            "It also becomes the theme's own font for Japanese, Chinese and Korean, which "
+            "PowerPoint draws that text and every chart in where no font is set by name "
+            "(on macOS through the VBA add-in; without it a warning says so)."
+        ),
     )
     apply_to_existing: bool = Field(
         default=True,
@@ -592,6 +597,10 @@ class AddSvgIconInput(BaseModel):
     zorder: Literal["front", "back", "behind_text"] = Field(
         default="front", description=ZORDER_FIELD_DESCRIPTION
     )
+    alt_text: Optional[str] = Field(default=None, min_length=1, description=(
+        "What the icon stands for, for a screen reader (「経費の申請」), so "
+        "ppt_check_layout does not report it as missing_alt_text. On macOS it "
+        "needs the VBA add-in."))
 
 
 # --- Lock Aspect Ratio ---
@@ -728,6 +737,95 @@ def _list_fonts_impl():
 # ---------------------------------------------------------------------------
 # Set Default Fonts
 # ---------------------------------------------------------------------------
+# The scripts a theme names a font of their own for, which an East Asian font
+# is given for. PowerPoint draws Japanese in the theme's "Jpan" font, not its
+# East Asian one, wherever no font is set by name: a theme whose East Asian
+# font is Hiragino Sans and whose Jpan font is still 游ゴシック shows titles,
+# text boxes and every chart in 游ゴシック (seen on Windows and on the Mac,
+# 2026-12-06). The object model reaches only the Latin, complex-script and
+# East Asian slots, so these are written through the scheme's own file.
+EAST_ASIAN_SCRIPTS = ("Jpan", "Hans", "Hant", "Hang")
+_DRAWINGML = "http://schemas.openxmlformats.org/drawingml/2006/main"
+
+
+def rewrite_script_fonts(scheme_xml: str, east_asian: str) -> tuple[str, list[str]]:
+    """A saved font scheme with its East Asian script fonts set to ``east_asian``.
+
+    Answers the new text and the scripts it rewrote, in the order of
+    ``EAST_ASIAN_SCRIPTS``. Every other script's font, and the rest of the
+    file, is kept character for character.
+    """
+    def attribute(value: str) -> str:
+        return (value.replace("&", "&amp;").replace('"', "&quot;")
+                .replace("<", "&lt;").replace(">", "&gt;"))
+
+    written: dict[str, int] = {}
+
+    def swap(match):
+        script = match.group(2)
+        written[script] = written.get(script, 0) + 1
+        return f"{match.group(1)}{attribute(east_asian)}{match.group(3)}"
+
+    pattern = re.compile(
+        r'(<a:font\s+script="(' + "|".join(EAST_ASIAN_SCRIPTS) + r')"\s+typeface=")[^"]*(")')
+    text = pattern.sub(swap, scheme_xml)
+    return text, [s for s in EAST_ASIAN_SCRIPTS if s in written]
+
+
+def read_script_fonts(scheme_xml: str) -> dict:
+    """``{script: [heading font, body font]}`` for the East Asian scripts."""
+    found: dict = {}
+    for script, face in re.findall(
+            r'<a:font\s+script="(' + "|".join(EAST_ASIAN_SCRIPTS) + r')"\s+typeface="([^"]*)"',
+            scheme_xml):
+        found.setdefault(script, []).append(face)
+    return found
+
+
+def set_script_fonts(scheme, east_asian: str, deck=None) -> Optional[str]:
+    """Give a theme font scheme's East Asian scripts ``east_asian``.
+
+    ``scheme`` is a ``ThemeFontScheme``: it is saved to a file, the scripts'
+    fonts rewritten there, and the file loaded back, then saved again to read
+    what took. ``deck``, its presentation, is marked as changed. Answers
+    None, or a warning saying what did not.
+    """
+    import shutil
+
+    folder = tempfile.mkdtemp(prefix="ppt-mcp-fonts-")
+    path = os.path.join(folder, "fonts.xml")
+    try:
+        scheme.Save(path)
+        with open(path, encoding="utf-8") as handle:
+            text, scripts = rewrite_script_fonts(handle.read(), east_asian)
+        if not scripts:
+            return None
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        scheme.Load(path)
+        if deck is not None:
+            # Loading a scheme leaves the deck marked as saved, and a save then
+            # writes nothing: the file kept the old fonts (seen on the Mac).
+            deck.Saved = 0
+        scheme.Save(path)
+        with open(path, encoding="utf-8") as handle:
+            now = read_script_fonts(handle.read())
+        left = [f"{s} ({', '.join(f for f in now.get(s, []) if f != east_asian)})"
+                for s in scripts if any(f != east_asian for f in now.get(s, []))]
+        if left:
+            return (f"The theme's own fonts for {', '.join(left)} still read back "
+                    f"as they were, not '{east_asian}'. PowerPoint draws text in those "
+                    "scripts in them wherever no font is set by name, charts included.")
+        return None
+    except Exception as exc:  # noqa: BLE001 - the East Asian slot is set; say what is not
+        logger.warning("Could not set the theme's script fonts: %s", exc)
+        return (f"The theme's own font for Japanese, Chinese and Korean could not be "
+                f"set to '{east_asian}' ({exc}). PowerPoint draws Japanese text in it "
+                "wherever no font is set by name, charts included.")
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
 def _set_default_fonts_impl(latin, east_asian, apply_to_existing):
     app = ppt._get_app_impl()
     pres = ppt._get_pres_impl()
@@ -736,6 +834,7 @@ def _set_default_fonts_impl(latin, east_asian, apply_to_existing):
         raise ValueError("At least one of 'latin' or 'east_asian' must be provided")
 
     theme_updated = False
+    warnings = []
     # Step 1: Update theme fonts for all designs/slide masters (affects new text).
     # pres.Designs is the correct collection for multiple slide masters in COM.
     # Fall back to pres.SlideMaster (singular) if Designs is unavailable.
@@ -759,6 +858,9 @@ def _set_default_fonts_impl(latin, east_asian, apply_to_existing):
                     if east_asian:
                         font_scheme.MajorFont(3).Name = east_asian
                         font_scheme.MinorFont(3).Name = east_asian
+                        script_warning = set_script_fonts(font_scheme, east_asian, pres)
+                        if script_warning and script_warning not in warnings:
+                            warnings.append(script_warning)
                     masters_updated += 1
                 except Exception as e:
                     logger.warning("Failed to update theme fonts for design %d: %s", m, e)
@@ -771,6 +873,9 @@ def _set_default_fonts_impl(latin, east_asian, apply_to_existing):
             if east_asian:
                 font_scheme.MajorFont(3).Name = east_asian
                 font_scheme.MinorFont(3).Name = east_asian
+                script_warning = set_script_fonts(font_scheme, east_asian, pres)
+                if script_warning:
+                    warnings.append(script_warning)
             masters_updated = 1
 
         theme_updated = masters_updated > 0
@@ -819,6 +924,8 @@ def _set_default_fonts_impl(latin, east_asian, apply_to_existing):
     if apply_to_existing:
         result["slides_processed"] = slides_processed
         result["shapes_updated"] = shapes_updated
+    if warnings:
+        result["warnings"] = warnings
 
     return result
 
@@ -1441,7 +1548,7 @@ def _set_default_shape_style_impl(
 
 
 def _add_svg_icon_impl(slide_index, icon_name, left, top, width, height, color, style, filled,
-                       zorder="front"):
+                       zorder="front", alt_text=None):
     app = ppt._get_app_impl()
     goto_slide(app, slide_index)
     pres = ppt._get_pres_impl()
@@ -1495,9 +1602,11 @@ def _add_svg_icon_impl(slide_index, icon_name, left, top, width, height, color, 
         pic.Width = new_w
         pic.Left = left + (width - new_w) / 2
         pic.Top = top + (height - new_h) / 2
+        if alt_text is not None:
+            pic.AlternativeText = alt_text
 
         placed = place_in_zorder(slide, pic, zorder)
-        return {
+        result = {
             "success": True,
             "shape_name": pic.Name,
             "shape_index": pic.ZOrderPosition,
@@ -1507,6 +1616,9 @@ def _add_svg_icon_impl(slide_index, icon_name, left, top, width, height, color, 
             **placed,
             "source_url": svg_url,
         }
+        if alt_text is not None:
+            result["alt_text"] = pic.AlternativeText
+        return result
     finally:
         if os.path.exists(tmp_path):
             os.remove(tmp_path)
@@ -1912,6 +2024,7 @@ def add_svg_icon(params: AddSvgIconInput) -> str:
             params.slide_index, params.icon_name,
             params.left, params.top, params.width, params.height,
             params.color, params.style, params.filled, params.zorder,
+            params.alt_text,
         )
         report_layout(result, params.slide_index, touched_names(result))
         return json.dumps(result)

@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <strong>Controle do PowerPoint em tempo real no Windows e no macOS:<br>um servidor MCP com <!--tools-->157<!--/tools--> ferramentas para agentes de IA e desenvolvedores.</strong>
+  <strong>Controle do PowerPoint em tempo real no Windows e no macOS:<br>um servidor MCP com <!--tools-->160<!--/tools--> ferramentas para agentes de IA e desenvolvedores.</strong>
 </p>
 
 ---
@@ -291,7 +291,7 @@ As estratégias de correção incluem alargar as caixas de texto e inserir quebr
 - **Texto pequeno**: texto abaixo de 10 pt, que se perde num slide projetado, medido no tamanho em que o PowerPoint desenha o texto que ele reduz para caber
 - **Imagens borradas**: uma imagem desenhada maior do que seus pixels permitem
 - **Gráficos**: rótulos de dados se sobrepondo, ou uma legenda ou título em cima da área de plotagem. Só no Windows: o PowerPoint para Mac não tem um objeto de gráfico para ler
-- **Texto alternativo**: uma imagem, gráfico ou elemento SmartArt que um leitor de tela não consegue descrever. `ppt_update_shape alt_text` define esse texto no Windows; o PowerPoint para Mac não deixa uma ferramenta defini-lo, então lá ele é definido à mão
+- **Texto alternativo**: uma imagem, gráfico ou elemento SmartArt que um leitor de tela não consegue descrever. `ppt_update_shape alt_text` define esse texto, e `ppt_add_svg_icon alt_text` o dá a um ícone ao colocá-lo; no Mac os dois precisam do suplemento VBA e, sem ele, o texto é definido à mão
 - **Fontes**: texto numa fonte que este computador não tem, de modo que o PowerPoint usa uma substituta, e hebraico ou árabe desenhado numa fonte diferente da pedida
 - **Texto da direita para a esquerda**: num slide em hebraico ou árabe, uma linha só de números, como "1948–1967", que o PowerPoint desenha da esquerda para a direita e o leitor lê de trás para a frente, e um parágrafo da esquerda para a direita num arquivo escrito por outro programa. `ppt_set_paragraph_format direction='rtl'` define a direção do parágrafo e mantém o lado em que ele está alinhado
 - **Espaços reservados vazios** e, na apresentação inteira, **títulos** que mudam de tamanho, posição, alinhamento, peso, fonte ou cor de um slide para outro, ou que estão em maiúsculas no meio de títulos em caixa normal, **texto do corpo** um ou dois tamanhos diferente do resto da apresentação, e slides **sem título** ou com **o mesmo título** de outro, que o leitor de tela e o modo de estrutura de tópicos não conseguem distinguir. Um título alinhado à direita, como numa apresentação em hebraico ou árabe, é comparado pela borda direita, e um título num layout que nenhum outro slide usa é cobrado pelo lugar que o layout dele define
@@ -305,6 +305,20 @@ Cada problema aponta as formas envolvidas e diz como corrigir, com a chamada de 
 Cada uma dessas verificações relê o slide, o que acrescenta um instante a cada escrita, mais no Mac. Para deixar a verificação só a cargo de `ppt_check_layout`, defina `PPT_LAYOUT_CHECKS=off` no `env` do servidor; as instruções do servidor passam então a pedir ao modelo que a rode a cada poucas mudanças. Os valores aceitos são `on` (o padrão) e `off`; qualquer outro é ignorado com um aviso e as verificações continuam ligadas. Uma mudança na apresentação inteira (tema, cores do tema, fonte, fontes padrão, tamanho do slide) lê todos os slides antes e depois. Numa apresentação com mais de 300 formas, ela não lê nem um nem outro, porque isso levaria mais tempo que a própria mudança, e informa isso em `layout_check_skipped`, deixando a apresentação para `ppt_check_layout`. Formatação de parágrafo, marcadores, recortes e formatos de imagem, agrupamento, SmartArt, dados de gráfico, linhas, exclusão de linhas e colunas de tabela, divisão de células e cópia de slides são verificados da mesma forma. Um slide copiado para outra apresentação aberta não é: a verificação lê a apresentação em que o servidor está trabalhando.
 
 Numa apresentação feita a partir de um modelo, o modelo entra na verificação. Os gráficos que o slide mestre e os layouts desenham são lidos, então um gráfico dimensionado por cima do logotipo ou uma nota de rodapé sobre a linha de confidencialidade são relatados, e o que o modelo projetou é tomado como intencional: um espaço reservado ainda nas cores do tema, ou o título menor próprio de um layout de legenda, não é cobrado como os demais, e numa apresentação com dois designs os títulos de cada design são comparados só entre si. Cores do tema definidas com `ppt_set_theme_colors` são escolha de quem chamou, então essa chamada avalia também os espaços reservados nessas cores, assim como toda verificação posterior, depois que a cor de texto do próprio tema deixa de ser legível sobre o fundo. O PowerPoint para Mac expõe os gráficos do mestre, mas não os de um layout, nem o que há dentro de um grupo; por isso lá os gráficos do layout, o lugar do título, as fontes do tema e o texto dentro dos grupos são lidos do arquivo salvo da apresentação, desde que ele corresponda ao que está na tela. Numa apresentação ainda não salva, ou alterada desde então, o design de um layout é levado em conta pelos espaços reservados dele.
+
+### 📚 Skills: guias que vêm com o servidor
+
+O servidor traz duas [Agent Skills](https://agentskills.io) que ensinam um modelo a usá-lo bem e a fazer slides que valham a pena ver:
+
+| Skill | O que ensina |
+|---|---|
+| `slide-design` | Uma estrutura de página (um título curto, a mensagem numa frase de abertura, uma área de objetos que a comprova), uma única cor de destaque sobre um fundo cinza-claro, cartões planos, diagramas com rótulos curtos, a redação e a pontuação em japonês, e os hábitos que fazem um slide parecer feito por IA. Com catorze padrões de conteúdo, as páginas estruturais, e gráficos e tabelas, tudo em coordenadas |
+| `deck-storytelling` | Planejar a apresentação antes de montá-la: o briefing, a ordem das páginas para uma apresentação de vendas, uma proposta, um relatório, um seminário, uma apresentação institucional ou um white paper, uma mensagem por página, um esboço para aprovar, as notas do apresentador |
+
+Elas chegam a cada cliente pelo caminho que ele souber ler:
+- **Como skills do próprio cliente.** Um cliente com suporte à extensão MCP Skills (`io.modelcontextprotocol/skills`, na revisão 2026-07-28 do protocolo) as lista como `powerpoint:slide-design` e assim por diante, e carrega uma quando a tarefa pede. O Claude Code 2.1.331 ou posterior faz isso, no terminal, nas IDEs e na aba Code do app desktop. Para isso o servidor precisa do mcp 2.x, que o `uvx ppt-mcp` instala; no mcp 1.x, os dois caminhos abaixo continuam funcionando.
+- **Como recursos**, `skill://<name>/SKILL.md` e os arquivos para os quais ele aponta, para um cliente que lê recursos MCP.
+- **Pela ferramenta `ppt_read_skill`**, para qualquer outro cliente, entre eles o chat do Claude Desktop: sem argumentos ela lista as skills, com `name` devolve uma, e com `name` e `file`, uma das referências dela. As instruções do servidor indicam a ferramenta ao modelo.
 
 ## ⚙️ Configuração avançada
 
@@ -376,7 +390,7 @@ Um cliente envia a descrição de cada ferramenta que lista em toda requisição
 |---|---|
 | `ppt_describe` | Sem nomes, a lista de todas as ferramentas, uma linha para cada. Com nomes, a descrição completa e os argumentos delas. |
 | `ppt_run` | Executa uma ferramenta: `{"tool": "ppt_add_textbox", "params": {...}}`. |
-| `ppt_run_steps` | Executa várias em ordem, numa única chamada. Um passo pode usar o que um passo anterior respondeu: `"$prev.shape_name"` é o `shape_name` do passo anterior, `"$2.shape_name"` o do segundo passo. O primeiro passo que falhar encerra a execução e diz o motivo. |
+| `ppt_run_steps` | Executa várias em ordem, numa única chamada. Um passo pode usar o que um passo anterior respondeu: `"$prev.shape_name"` é o `shape_name` do passo anterior, `"$2.shape_name"` o do segundo passo. O primeiro passo que falhar encerra a execução e diz o motivo, com `resume_from`: envie os mesmos passos de novo, esse já corrigido, com `start_from` igual a esse número, e os passos já aplicados não rodam duas vezes. |
 
 As ferramentas em si são as mesmas, com os mesmos argumentos, verificações e respostas, e `presentation` é passado do mesmo jeito. O modelo consulta `ppt_describe` antes de usar uma ferramenta pela primeira vez, o que custa uma chamada. Montando a mesma apresentação de 12 slides pelo Claude Code, o contexto chegou no máximo a 136 mil tokens no modo catálogo, contra 206 mil com todas as ferramentas listadas, e a execução custou um terço a menos.
 
@@ -396,7 +410,7 @@ O que o modo catálogo sacrifica é o controle por ferramenta no cliente: aprova
 
 ## 🍎 Suporte ao macOS
 
-**Com o suplemento VBA, ativado por padrão, 3 ferramentas recusam no macOS; sem ele, <!--mac-refusals-->10<!--/mac-refusals-->. As demais funcionam.** As <!--mac-refusals-->10<!--/mac-refusals--> estão listadas pelo nome na
+**Com o suplemento VBA, ativado por padrão, 3 ferramentas recusam no macOS; sem ele, <!--mac-refusals-->11<!--/mac-refusals-->. As demais funcionam.** As <!--mac-refusals-->11<!--/mac-refusals--> estão listadas pelo nome na
 seção 6.1 de [MACOS_PORT.md](../MACOS_PORT.md), e um teste garante que essa lista esteja correta.
 
 As mesmas ferramentas, os mesmos argumentos, as mesmas respostas. O que muda é

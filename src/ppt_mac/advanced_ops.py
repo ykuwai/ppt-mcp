@@ -53,6 +53,7 @@ import urllib.request
 from appscript import k
 from appscript.reference import CommandError
 
+from backend import vba
 from backend.mac_ae import (
     EXPORT_STAGING_DIR,
     staging_dir,
@@ -472,6 +473,43 @@ def _list_fonts_impl():
     }
 
 
+def _set_script_fonts_com(east_asian):
+    """Run on PowerPoint's VBA: the theme's per-script fonts are in no Apple Event."""
+    from ppt_com.advanced_ops import set_script_fonts
+
+    pres = ppt._get_pres_impl()
+    return set_script_fonts(pres.SlideMaster.Theme.ThemeFontScheme, east_asian, pres)
+
+
+def _set_script_fonts(east_asian):
+    """The theme's Japanese, Chinese and Korean fonts set too, or a warning.
+
+    PowerPoint draws Japanese in the theme's "Jpan" font, not its East Asian
+    one, wherever no font is set by name, so setting only the East Asian slot
+    left titles, text boxes and charts in 游ゴシック. Only the add-in reaches
+    that font (``ppt_com.advanced_ops.set_script_fonts``).
+    """
+    reason = vba.unavailable_reason()
+    if reason is not None:
+        return (
+            "The theme's own font for Japanese, Chinese and Korean text was left "
+            f"as it was: only the VBA add-in can set it, and it cannot be used now "
+            f"({reason}). PowerPoint draws Japanese in that font wherever no font "
+            f"is set by name, charts included, so such text may not show in "
+            f"'{east_asian}'. Load the add-in and call again, or set fonts by name "
+            "(ppt_format_text font_name_fareast)."
+        )
+    try:
+        return vba.run(_set_script_fonts_com, east_asian)
+    except Exception as exc:  # noqa: BLE001 - the East Asian slot is set; say what is not
+        logger.warning("Could not set the theme's script fonts: %s", exc)
+        return (
+            "The theme's own font for Japanese, Chinese and Korean text could not "
+            f"be set to '{east_asian}' ({exc}). PowerPoint draws Japanese in it "
+            "wherever no font is set by name, charts included."
+        )
+
+
 def _set_default_fonts_impl(latin, east_asian, apply_to_existing):
     """Set the theme fonts, and optionally rewrite the text already there.
 
@@ -529,6 +567,10 @@ def _set_default_fonts_impl(latin, east_asian, apply_to_existing):
             f"The theme font scheme could not be written ({exc}). New text will "
             "keep the fonts it had."
         )
+    if east_asian:
+        script_warning = _set_script_fonts(east_asian)
+        if script_warning:
+            warnings.append(script_warning)
 
     slides_processed = 0
     shapes_updated = 0
@@ -1257,8 +1299,31 @@ def _sips_to_png(svg_path: str, png_path: str, pixels: int) -> bool:
     return os.path.exists(png_path) and os.path.getsize(png_path) > 0
 
 
+def _set_alt_text_com(slide_index, shape_name, alt_text):
+    """Run on PowerPoint's VBA: Apple Events have no alt text to set."""
+    shape = ppt._get_pres_impl().Slides(slide_index).Shapes(shape_name)
+    shape.AlternativeText = alt_text
+    return shape.AlternativeText
+
+
 def _add_svg_icon_impl(slide_index, icon_name, left, top, width, height, color, style, filled,
-                       zorder="front"):
+                       zorder="front", alt_text=None):
+    if alt_text is not None:
+        # Asked before the icon is placed, so a call that cannot be finished
+        # changes nothing.
+        reason = vba.unavailable_reason()
+        if reason is not None:
+            return _refusal(
+                "ppt_add_svg_icon",
+                "PowerPoint for Mac's Apple Events have no alt text; it is set "
+                f"through the VBA add-in, which cannot be used now ({reason}).",
+                error="ppt_add_svg_icon cannot take alt_text on macOS without the VBA add-in",
+                alternatives=[
+                    "Load the ppt-mcp VBA add-in (README, macOS) and call again",
+                    "Leave out alt_text, and set it in PowerPoint (right-click the "
+                    "icon, View Alt Text)",
+                ],
+            )
     if not _sips_renders_svg():
         return _refusal(
             "ppt_add_svg_icon",
@@ -1325,7 +1390,7 @@ def _add_svg_icon_impl(slide_index, icon_name, left, top, width, height, color, 
         name = pic.name()
         size = (round(pic.width(), 2), round(pic.height(), 2))
         placed = place_in_zorder(slide, pic, zorder)
-        return {
+        result = {
             "success": True,
             "shape_name": name,
             "shape_index": placed.get("z_position", pic.z_order_position()),
@@ -1335,6 +1400,9 @@ def _add_svg_icon_impl(slide_index, icon_name, left, top, width, height, color, 
             **placed,
             "source_url": svg_url,
         }
+        if alt_text is not None:
+            result["alt_text"] = vba.run(_set_alt_text_com, slide_index, name, alt_text)
+        return result
     finally:
         shutil.rmtree(svg_dir, ignore_errors=True)
         if os.path.exists(png_path):

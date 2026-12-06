@@ -235,6 +235,39 @@ Public Function CallS(o As Object, kind As String, m As String, f() As String, n
                     Case Else: CallS = False
                 End Select
             End If
+        Case "ShowCategoryName"
+            If kind = "l" Then
+                o.ShowCategoryName = ArgOf(f(3))
+            ElseIf kind = "s" Then
+                Set o.ShowCategoryName = ArgOf(f(3))
+            Else
+                Select Case n
+                    Case 0: Assign r, o.ShowCategoryName
+                    Case Else: CallS = False
+                End Select
+            End If
+        Case "ShowPercentage"
+            If kind = "l" Then
+                o.ShowPercentage = ArgOf(f(3))
+            ElseIf kind = "s" Then
+                Set o.ShowPercentage = ArgOf(f(3))
+            Else
+                Select Case n
+                    Case 0: Assign r, o.ShowPercentage
+                    Case Else: CallS = False
+                End Select
+            End If
+        Case "ShowValue"
+            If kind = "l" Then
+                o.ShowValue = ArgOf(f(3))
+            ElseIf kind = "s" Then
+                Set o.ShowValue = ArgOf(f(3))
+            Else
+                Select Case n
+                    Case 0: Assign r, o.ShowValue
+                    Case Else: CallS = False
+                End Select
+            End If
         Case "Size"
             If kind = "l" Then
                 o.Size = ArgOf(f(3))
@@ -474,6 +507,17 @@ Public Function CallS(o As Object, kind As String, m As String, f() As String, n
             Else
                 Select Case n
                     Case 0: Assign r, o.SpaceWithin
+                    Case Else: CallS = False
+                End Select
+            End If
+        Case "Spacing"
+            If kind = "l" Then
+                o.Spacing = ArgOf(f(3))
+            ElseIf kind = "s" Then
+                Set o.Spacing = ArgOf(f(3))
+            Else
+                Select Case n
+                    Case 0: Assign r, o.Spacing
                     Case Else: CallS = False
                 End Select
             End If

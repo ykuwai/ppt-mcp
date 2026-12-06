@@ -284,6 +284,11 @@ def _layout_by_name(app, pres, layout_name: str, design_index: Optional[int],
             f"Layout '{layout_name}' not found. Available custom layouts by "
             f"design: {available} (read from the deck's saved file; a layout "
             "added since the last save is not listed until the deck is saved)"
+            + (f". With design_index, '{layout_name}' is looked up by name in that "
+               "design, not as a built-in type: pass a name from the list, or drop "
+               "design_index to use the built-in layout."
+               if design_index is not None and _friendly_layout(
+                   layout_name.lower().strip().replace(" ", "_")) is not None else "")
         )
     master, layout = matches[0]  # the first design, as Windows prefers the default
     return {
@@ -443,7 +448,7 @@ def _add_slide_impl(
     elif layout_name:
         friendly_key = layout_name.lower().strip().replace(" ", "_")
         friendly = _friendly_layout(friendly_key)
-        if friendly is not None:
+        if friendly is not None and design_index is None:
             layout_keyword = to_keyword(PpSlideLayout, friendly, "slide layout")
             # Report the name that was asked for and applied. `custom layout`
             # declares no name here, so reading it back answers nothing, and
@@ -562,6 +567,164 @@ def _add_slide_impl(
             else {}
         ),
     }
+
+
+def _custom_layout_refusal(layout_name: Optional[str], like_slide_index,
+                           argument: Optional[str] = None) -> dict:
+    """The answer for a template's own layout when the VBA route is not there."""
+    from backend.unsupported import refusal
+
+    if argument is None:
+        argument = "like_slide_index" if like_slide_index is not None else "layout_name"
+    return refusal(
+        "ppt_set_slide_layout",
+        "Apple Events put an existing slide on one of the built-in layouts "
+        "(title, text, two_column_text, title_only, blank, section_header, "
+        "comparison, content_with_caption, picture_with_caption) but not on a "
+        "template's own layout: setting a slide's `custom layout` answers "
+        "-1708 on PowerPoint for Mac 16.114. PowerPoint's VBA does it, through "
+        "the ppt-mcp add-in, which could not be used for this call.",
+        [
+            "ppt_set_slide_layout with a built-in layout_name, e.g. 'title_only'",
+            "ppt_add_slide with this layout_name, then move the content over",
+        ],
+        error=(
+            f"ppt_set_slide_layout cannot take this {argument} on macOS without "
+            "the VBA add-in"
+            + (f" ('{layout_name}' is not one of the built-in layouts)"
+               if argument == "layout_name" else "")
+        ),
+    )
+
+
+def _ae_slide_placeholders(slide) -> list:
+    """(name, PpPlaceholderType, has content) for each placeholder on a slide."""
+    from ppt_mac.placeholders import _placeholder_type_value, _placeholders
+
+    found = []
+    for shape in _placeholders(slide):
+        has_content = True
+        try:
+            if shape.has_text_frame():
+                has_content = bool(shape.text_frame.has_text())
+        except Exception:
+            pass
+        found.append((shape.name(), _placeholder_type_value(shape), has_content))
+    return found
+
+
+# The placeholders each built-in layout type has, as PpPlaceholderType values
+# (1 title, 2 body, 3 center title, 4 subtitle, 7 object, 18 picture).
+# A slide's `custom layout` here answers no shapes at all (16.114: a count of
+# 0, and -1728 for their names), so what the layout offers cannot be read
+# from it; the built-in types are the only ones this route sets, and each has
+# the same placeholders in every template, which is what makes it that type.
+_BUILTIN_LAYOUT_PLACEHOLDERS = {
+    1: (3, 4),            # title
+    2: (1, 2),            # text
+    3: (1, 2, 2),         # two_column_text
+    11: (1,),             # title_only
+    12: (),               # blank
+    33: (1, 2),           # section_header
+    34: (1, 2, 7, 2, 7),  # comparison
+    35: (1, 7, 2),        # content_with_caption
+    36: (1, 18, 2),       # picture_with_caption
+}
+
+
+def _set_slide_layout_impl(
+    slide_index: Optional[int],
+    slide_indices: Optional[list],
+    layout: Optional[int],
+    layout_name: Optional[str],
+    design_index: Optional[int] = None,
+    like_slide_index: Optional[int] = None,
+) -> dict:
+    from ppt_com.slides import (
+        LAYOUT_NAME_MAP, _target_slides, layout_change_warning, placeholders_left_over,
+    )
+
+    app = ppt._get_app_impl()
+    pres = _resolve_presentation(app)
+    total = _slide_count(pres)
+    targets = _target_slides(total, slide_index, slide_indices)
+
+    friendly_key = None
+    if like_slide_index is not None:
+        if like_slide_index > total:
+            raise ValueError(
+                f"like_slide_index {like_slide_index} out of range (1-{total})")
+        return _custom_layout_refusal(None, like_slide_index)
+    if design_index is not None:
+        # Apple Events set the built-in type on the slide's own design; they
+        # cannot pick another design's layout.
+        return _custom_layout_refusal(layout_name, None, "design_index")
+    if layout_name:
+        friendly_key = layout_name.lower().strip().replace(" ", "_")
+        if friendly_key not in LAYOUT_NAME_MAP:
+            return _custom_layout_refusal(layout_name, None)
+        wanted = LAYOUT_NAME_MAP[friendly_key]
+    else:
+        wanted = layout
+        friendly_key = next((key for key, value in LAYOUT_NAME_MAP.items()
+                             if value == wanted), None)
+    keyword = to_keyword(PpSlideLayout, wanted, "slide layout")
+
+    changed = []
+    not_applied = []
+    for index in targets:
+        slide = pres.slides[index]
+        before = _windows_constant(PpSlideLayout, slide.layout())
+        try:
+            slide.layout.set(keyword)
+        except Exception as e:
+            done = ", ".join(str(c["slide_index"]) for c in changed)
+            raise RuntimeError(
+                f"Changing the layout of slide {index} failed: {e}"
+                + (f" (slides {done} were already changed)" if done else "")
+            ) from e
+        slide = pres.slides[index]
+        now = _windows_constant(PpSlideLayout, slide.layout())
+        entry = {
+            "slide_index": index,
+            "slide_id": int(slide.slide_ID()),
+            # PowerPoint for Mac names no layouts; the built-in type is what
+            # it answers, before and after. Both go by the friendly name where
+            # there is one, so before and after read alike; the type is kept.
+            "layout_before": next((key for key, value in LAYOUT_NAME_MAP.items()
+                                   if value == before), before),
+            "layout_before_type": before,
+            "layout_name": friendly_key,
+            "layout": now,
+        }
+        layout_types = _BUILTIN_LAYOUT_PLACEHOLDERS.get(now)
+        if layout_types is not None:
+            left = placeholders_left_over(_ae_slide_placeholders(slide), layout_types)
+            if left:
+                entry["placeholders_left_over"] = left
+        if now != wanted:
+            not_applied.append(index)
+        changed.append(entry)
+
+    nav_goto_slide(app, targets[0])
+
+    result = {
+        "success": not not_applied,
+        "slides_changed": len(changed) - len(not_applied),
+        "slides": changed,
+        "layout_name": friendly_key,
+        "design_name": None,
+    }
+    if not_applied:
+        result["error"] = (
+            f"PowerPoint reported no error but slide(s) "
+            f"{', '.join(map(str, not_applied))} are not on PpSlideLayout "
+            f"{wanted}; read back above under 'slides'."
+        )
+    warning = layout_change_warning(changed)
+    if warning:
+        result["warnings"] = [warning]
+    return result
 
 
 def _delete_slide_impl(
@@ -994,6 +1157,10 @@ def _set_slide_notes_impl(
             font.east_asian_name.set(font_name)
     if font_name_fareast is not None:
         font.east_asian_name.set(font_name_fareast)
+        if font_name is not None:
+            # The East Asian name also lands on the Latin characters on the
+            # Mac; the Latin name written again puts them back.
+            font.font_name.set(font_name)
     if font_size is not None:
         font.font_size.set(font_size)
     if bold is not None:

@@ -357,6 +357,27 @@ def inherited_language(shape, level, package, slide_rels):
             or (_language_of(fallback) if fallback is not None else None))
 
 
+def _east_asian_of(props):
+    default = props.find("a:defRPr/a:ea", _NS)
+    return default.get("typeface") if default is not None else None
+
+
+def inherited_east_asian(shape, level, package, slide_rels):
+    """The East Asian font a shape's text names when its run names none,
+    from the same styles ``inherited_language`` reads; a theme reference
+    such as "+mn-ea" as it is, and None where none names one."""
+    body = shape.find("p:txBody", _NS)
+    chain = [body.find("a:lstStyle", _NS)] if body is not None else []
+    ph = _placeholder(shape)
+    if ph is not None:
+        in_layout, in_master, style = package.inherited(slide_rels, ph)
+        chain += [part.find("p:txBody/a:lstStyle", _NS)
+                  for part in (in_layout, in_master) if part is not None]
+        chain.append(style)
+        return _resolved(chain, level, _east_asian_of)
+    return _resolved([*chain, package.default_style], level, _east_asian_of)
+
+
 def read_slides(path, slide_indices=None):
     """(how many slides the deck has, {slide index: {"hidden", "shapes"}}).
 

@@ -188,6 +188,127 @@ def _picture_pixels(archive, pic, media):
     return (width, height) if width > 0 and height > 0 else None
 
 
+# Kana and the CJK ideographs: the characters drawn in a theme's Japanese font.
+_JAPANESE = re.compile("[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff66-\uff9f]")
+_TITLE_PLACEHOLDERS = frozenset({"title", "ctrTitle"})
+
+
+def _theme_japanese(archive, slide_parts, cache):
+    """``{"major": font, "minor": font}``: what the slide's theme draws
+    Japanese in where no font is set by name.
+
+    That is the theme's own font for Japanese (``<a:font script="Jpan">``),
+    not its East Asian one: with the East Asian font set to Hiragino Sans and
+    the Japanese one left at 游ゴシック, PowerPoint drew titles, text boxes and
+    charts in 游ゴシック, on Windows and on the Mac (2026-12-06). The East
+    Asian font only where the theme names no Japanese one.
+    """
+    layout = next((p for p in slide_parts.values() if "/slideLayouts/" in p), None)
+    master = next((p for p in _rels(archive, layout).values() if "/slideMasters/" in p),
+                  None) if layout else None
+    theme = next((p for p in _rels(archive, master).values() if "/theme/" in p),
+                 None) if master else None
+    if not theme or theme not in archive.namelist():
+        return {}
+    if theme not in cache:
+        cache[theme] = _japanese_faces(ElementTree.fromstring(archive.read(theme)))
+    return cache[theme]
+
+
+def _japanese_faces(theme):
+    faces = {}
+    for family in ("major", "minor"):
+        font = theme.find(f"a:themeElements/a:fontScheme/a:{family}Font", _NS)
+        if font is None:
+            continue
+        script = next((f.get("typeface") for f in font.findall("a:font", _NS)
+                       if f.get("script") == "Jpan"), None)
+        east_asian = font.find("a:ea", _NS)
+        face = script or (east_asian.get("typeface") if east_asian is not None else None)
+        if face:
+            faces[family] = face
+    return faces
+
+
+def _drawn_in(typeface, faces, family):
+    """The font Japanese set in ``typeface`` is drawn in: the font named, or
+    for none or a theme reference ("+mn-ea"), the theme's Japanese font."""
+    if typeface and not typeface.startswith("+"):
+        return typeface
+    if typeface and typeface.startswith("+mj"):
+        family = "major"
+    elif typeface and typeface.startswith("+mn"):
+        family = "minor"
+    return faces.get(family)
+
+
+def _japanese_text(slide, faces, inherited):
+    """The font most of the slide's Japanese body text is drawn in, or None.
+
+    Counted by character, over the runs of its text shapes other than the
+    title, which is a chart's text's match no more than a heading is: it is
+    often set in a heading weight (Hiragino Sans W6) or left in the theme's
+    游ゴシック Light, neither of which is a font to put a chart in. A run's
+    East Asian font is its own, its paragraph's, or ``inherited(shape,
+    level)``: the shape's list style, its layout's and master's for a
+    placeholder. Where none names one, or names the theme's, it is the
+    theme's Japanese body font.
+    """
+    counts = {}
+    for shape in slide.iter("{%s}sp" % _NS["p"]):
+        body = shape.find("p:txBody", _NS)
+        if body is None:
+            continue
+        holder = shape.find("p:nvSpPr/p:nvPr/p:ph", _NS)
+        if holder is not None and holder.get("type") in _TITLE_PLACEHOLDERS:
+            continue
+        family = "minor"
+        for paragraph in body.iter(_A_PARAGRAPH):
+            props = paragraph.find("a:pPr", _NS)
+            level = int(props.get("lvl", "0")) + 1 if props is not None else 1
+            default = props.find("a:defRPr/a:ea", _NS) if props is not None else None
+            for run in paragraph.iter(_A_RUN):
+                many = len(_JAPANESE.findall(
+                    "".join(t.text or "" for t in run.iterfind("a:t", _NS))))
+                if not many:
+                    continue
+                own = run.find("a:rPr/a:ea", _NS)
+                named = (own.get("typeface") if own is not None else None) or (
+                    default.get("typeface") if default is not None else None) or inherited(
+                    shape, level)
+                face = _drawn_in(named, faces, family)
+                if face:
+                    counts[face] = counts.get(face, 0) + many
+    return max(counts, key=counts.get) if counts else None
+
+
+def _with_japanese_font(data, archive, frame, parts, faces):
+    """A chart's data with ``japanese_font`` added: ``{"font", "by_name"}``,
+    the font its Japanese is drawn in and whether the chart names it, for a
+    chart with Japanese in it."""
+    if data is None:
+        return None
+    chart = frame.find("a:graphic/a:graphicData/c:chart", {**_NS, "c": _CHART})
+    part = parts.get(chart.get(_ID)) if chart is not None else None
+    if not part or part not in archive.namelist():
+        return data
+    try:
+        root = ElementTree.fromstring(archive.read(part))
+    except ElementTree.ParseError:
+        return data
+    words = [e.text or "" for e in root.iter()
+             if e.tag in ("{%s}t" % _NS["a"], "{%s}v" % _CHART)]
+    if not any(_JAPANESE.search(w) for w in words):
+        return data
+    east_asian = root.find(f"{{{_CHART}}}txPr/a:p/a:pPr/a:defRPr/a:ea", _NS)
+    named = east_asian.get("typeface") if east_asian is not None else None
+    font = _drawn_in(named, faces, "minor")
+    if not font:
+        return data
+    return {**data, "japanese_font": {
+        "font": font, "by_name": bool(named) and not named.startswith("+")}}
+
+
 def _chart(archive, frame, parts):
     from gvml import PackageError
     from gvml.charts import read_chart
@@ -234,13 +355,18 @@ def package_facts(path, slide_indices):
     kinds = {kind: {} for kind in names}
     ids = {kind: {} for kind in names}
     order = {}
+    japanese_text, themes = {}, {}
     # Here because deck_text builds on this module.
-    from utils.deck_text import _Package, inherited_language
+    from utils.deck_text import _Package, inherited_east_asian, inherited_language
 
     with zipfile.ZipFile(path) as archive:
         styles = _Package(archive)
         for index, slide, parts in _slides(archive, slide_indices):
             order[index] = _stacking_order(slide)
+            faces = _theme_japanese(archive, parts, themes)
+            japanese_text[index] = _japanese_text(
+                slide, faces, lambda shape, level, parts=parts: inherited_east_asian(
+                    shape, level, styles, parts))
             aspects, sizes, data, seen, measured = _Found(), _Found(), _Found(), set(), set()
             alt, scale, named, scaled = _Found(), _Found(), set(), set()
             links, linked, tagged, tongues = _Found(), set(), set(), _Found()
@@ -255,7 +381,8 @@ def package_facts(path, slide_indices):
                 elif element.tag == "{%s}graphicFrame" % _NS["p"]:
                     props = element.find("p:nvGraphicFramePr/p:cNvPr", _NS)
                     if props is not None:
-                        _keyed(data, props, _chart(archive, element, parts), seen)
+                        _keyed(data, props, _with_japanese_font(
+                            _chart(archive, element, parts), archive, element, parts, faces), seen)
                         holds = element.find("a:graphic/a:graphicData", _NS)
                         uri = holds.get("uri", "") if holds is not None else ""
                         if uri.endswith(_DESCRIBED_FRAMES):
@@ -278,7 +405,7 @@ def package_facts(path, slide_indices):
             for kind, entries in found.items():
                 kinds[kind][index] = dict(entries)
                 ids[kind][index] = entries.ids
-    return {**kinds, "ids": ids, "order": order}
+    return {**kinds, "ids": ids, "order": order, "japanese_text": japanese_text}
 
 
 # What a shape tree holds besides its shapes.

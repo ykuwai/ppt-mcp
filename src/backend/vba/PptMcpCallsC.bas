@@ -275,6 +275,17 @@ Public Function CallC(o As Object, kind As String, m As String, f() As String, n
                     Case Else: CallC = False
                 End Select
             End If
+        Case "ContainedType"
+            If kind = "l" Then
+                o.ContainedType = ArgOf(f(3))
+            ElseIf kind = "s" Then
+                Set o.ContainedType = ArgOf(f(3))
+            Else
+                Select Case n
+                    Case 0: Assign r, o.ContainedType
+                    Case Else: CallC = False
+                End Select
+            End If
         Case "Contrast"
             If kind = "l" Then
                 o.Contrast = ArgOf(f(3))

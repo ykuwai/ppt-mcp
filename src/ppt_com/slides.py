@@ -45,6 +45,37 @@ LAYOUT_NAME_MAP = {
 # ---------------------------------------------------------------------------
 # Pydantic input models
 # ---------------------------------------------------------------------------
+def _layout_names_in_layout(data):
+    """Accept a layout name passed via `layout`.
+
+    Callers routinely put a friendly name such as 'blank' into `layout`
+    because the tool text mentions names and integer constants side by
+    side. Rejecting that with an int-parsing error only costs a round
+    trip, so a string is treated like layout_name instead: numeric
+    strings become the integer constant, any other name moves to
+    layout_name (unless layout_name is already set, which wins), and
+    `layout` is cleared.
+
+    An empty or blank string is rejected rather than treated as "no
+    layout": it almost always means a template variable was never filled
+    in, and silently producing a blank slide hides that from the caller.
+    """
+    if isinstance(data, dict) and isinstance(data.get("layout"), str):
+        value = data["layout"].strip()
+        if not value:
+            raise ValueError(
+                "layout is empty. Omit it to use the default layout, or "
+                "pass a PpSlideLayout constant or a layout name."
+            )
+        if value.lstrip("+-").isdigit():
+            data["layout"] = int(value)
+        else:
+            if not data.get("layout_name"):
+                data["layout_name"] = value
+            data["layout"] = None
+    return data
+
+
 class AddSlideInput(BaseModel):
     """Input for adding a new slide."""
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
@@ -81,7 +112,8 @@ class AddSlideInput(BaseModel):
         description=(
             "1-based design (slide master) index to search for the layout_name. "
             "If omitted, searches the active presentation's default master first, "
-            "then all designs."
+            "then all designs. " +
+            "With it, layout_name is a layout name in that design, as ppt_list_layouts gives it: a friendly name such as 'title_only' is not looked up by type there."
         ),
     )
     like_slide_index: Optional[int] = Field(
@@ -106,34 +138,87 @@ class AddSlideInput(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def _accept_layout_names_in_layout(cls, data):
-        """Accept a layout name passed via `layout`.
+        return _layout_names_in_layout(data)
 
-        Callers routinely put a friendly name such as 'blank' into `layout`
-        because the tool text mentions names and integer constants side by
-        side. Rejecting that with an int-parsing error only costs a round
-        trip, so a string is treated like layout_name instead: numeric
-        strings become the integer constant, any other name moves to
-        layout_name (unless layout_name is already set, which wins), and
-        `layout` is cleared.
 
-        An empty or blank string is rejected rather than treated as "no
-        layout": it almost always means a template variable was never filled
-        in, and silently producing a blank slide hides that from the caller.
-        """
-        if isinstance(data, dict) and isinstance(data.get("layout"), str):
-            value = data["layout"].strip()
-            if not value:
-                raise ValueError(
-                    "layout is empty. Omit it to use the default layout, or "
-                    "pass a PpSlideLayout constant or a layout name."
-                )
-            if value.lstrip("+-").isdigit():
-                data["layout"] = int(value)
-            else:
-                if not data.get("layout_name"):
-                    data["layout_name"] = value
-                data["layout"] = None
-        return data
+class SetSlideLayoutInput(BaseModel):
+    """Input for changing the layout of slides that already exist."""
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    slide_index: Optional[int] = Field(
+        default=None,
+        ge=1,
+        description="1-based index of the slide to change. Give this or slide_indices.",
+    )
+    slide_indices: Optional[list[int]] = Field(
+        default=None,
+        min_length=1,
+        description="1-based indices of several slides to put on the same layout.",
+    )
+    layout: Optional[Union[int, str]] = Field(
+        default=None,
+        description=(
+            "PpSlideLayout constant (1=Title, 2=Text, 11=TitleOnly, 12=Blank, "
+            "33=SectionHeader, 34=Comparison, 35=ContentWithCaption, "
+            "36=PictureWithCaption) or a layout name; a name is treated "
+            "exactly like layout_name."
+        ),
+    )
+    layout_name: Optional[str] = Field(
+        default=None,
+        description=(
+            "The layout to switch to: a layout name from the slide master, as "
+            "ppt_list_layouts gives it (e.g. 'Title Only', 'タイトルのみ'), or a "
+            "friendly name: 'title', 'text', 'two_column_text', 'title_only', "
+            "'blank', 'section_header', 'comparison', 'content_with_caption', "
+            "'picture_with_caption'."
+        ),
+    )
+    design_index: Optional[int] = Field(
+        default=None,
+        ge=1,
+        description=(
+            "1-based design (slide master) to look layout_name up in. If "
+            "omitted, the design of the first slide being changed is searched "
+            "first, then the default master, then every design. " +
+            "With it, layout_name is a layout name in that design, as ppt_list_layouts gives it: a friendly name such as 'title_only' is not looked up by type there."
+        ),
+    )
+    like_slide_index: Optional[int] = Field(
+        default=None,
+        ge=1,
+        description=(
+            "1-based index of a slide whose layout (and design) to apply. The "
+            "surest way to say 'make this slide look like that one'."
+        ),
+    )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _accept_layout_names_in_layout(cls, data):
+        return _layout_names_in_layout(data)
+
+    @model_validator(mode="after")
+    def _one_target_and_one_layout(self):
+        if (self.slide_index is None) == (self.slide_indices is None):
+            raise ValueError("Give exactly one of slide_index or slide_indices.")
+        chosen = [name for name in ("layout", "layout_name", "like_slide_index")
+                  if getattr(self, name) is not None]
+        if len(chosen) != 1:
+            # No default: a slide quietly put on 'blank' because the layout
+            # was left out looks like its content went missing.
+            raise ValueError(
+                "Give exactly one of layout, layout_name or like_slide_index "
+                f"(got {', '.join(chosen) if chosen else 'none'}). "
+                "ppt_list_layouts lists the layout names of the deck's masters."
+            )
+        if self.design_index is not None and self.layout_name is None:
+            raise ValueError("design_index only applies to layout_name.")
+        if self.slide_indices is not None and len(set(self.slide_indices)) != len(self.slide_indices):
+            raise ValueError("slide_indices lists the same slide more than once.")
+        if self.slide_indices is not None and any(i < 1 for i in self.slide_indices):
+            raise ValueError("slide_indices are 1-based; every index must be 1 or more.")
+        return self
 
 
 class DeleteSlideInput(BaseModel):
@@ -573,6 +658,88 @@ def _find_layout_matches(pres, layout_name: str, design_index: Optional[int]):
     return matches
 
 
+def _on_default_master(pres):
+    """A test for a layout match: is it in the default master's design?
+
+    By master name, the historical selection order; in the rare case two
+    designs share a master name the pick may differ, but the ambiguity
+    warning lists every candidate so the caller can override with
+    design_index or like_slide_index.
+    """
+    try:
+        default_master_name = pres.SlideMaster.Name
+    except Exception:
+        return lambda match: False
+
+    def test(match):
+        try:
+            return pres.Designs(match.design_index).SlideMaster.Name == default_master_name
+        except Exception:
+            return False
+    return test
+
+
+def _resolve_named_layout(pres, layout_name: str, design_index: Optional[int],
+                          preferences=()):
+    """The custom layout called ``layout_name``, and the designs it is in.
+
+    Answers (chosen _LayoutMatch, design names when more than one design has
+    the name, else None). ``preferences`` are tests on a match, tried in
+    order when the name is in several designs; the first design that passes
+    one is chosen, else the first design found. A name no design has is a
+    ValueError listing the layouts of the designs that were searched.
+    """
+    if design_index is not None and (
+        design_index < 1 or design_index > pres.Designs.Count
+    ):
+        raise ValueError(
+            f"Design index {design_index} out of range "
+            f"(1-{pres.Designs.Count})"
+        )
+
+    matches = _find_layout_matches(pres, layout_name, design_index)
+
+    if not matches:
+        # Collect available layouts for the error message, scoped to the
+        # same designs that were actually searched — otherwise a design_index
+        # lookup would list layouts from unrelated designs (including the one
+        # where the name does exist), contradicting the "not found" message.
+        error_search = (
+            [design_index] if design_index is not None
+            else range(1, pres.Designs.Count + 1)
+        )
+        available = {}
+        for d in error_search:
+            design = pres.Designs(d)
+            m = design.SlideMaster
+            names = []
+            for i in range(1, m.CustomLayouts.Count + 1):
+                names.append(m.CustomLayouts(i).Name)
+            available[design.Name] = names
+        hint = ""
+        if (design_index is not None
+                and layout_name.lower().strip().replace(" ", "_") in LAYOUT_NAME_MAP):
+            hint = (
+                f" With design_index, '{layout_name}' is looked up by name in that "
+                "design, not as a built-in type: pass a name from the list, or "
+                "drop design_index to use the built-in layout."
+            )
+        raise ValueError(
+            f"Layout '{layout_name}' not found. "
+            f"Available custom layouts by design: {available}.{hint}"
+        )
+
+    if len(matches) == 1:
+        return matches[0], None
+    chosen = matches[0]
+    for prefer in preferences:
+        preferred = [m for m in matches if prefer(m)]
+        if preferred:
+            chosen = preferred[0]
+            break
+    return chosen, [m.design_name for m in matches]
+
+
 def _add_slide_impl(
     position: Optional[int],
     layout: Optional[int],
@@ -620,62 +787,16 @@ def _add_slide_impl(
         except Exception:
             resolved_design_name = None
     elif layout_name:
-        # Check friendly name map first
+        # Check friendly name map first, unless a design is named: then the
+        # name is that design's ('Title Only' on an English template), as
+        # ppt_set_slide_layout reads it.
         friendly_key = layout_name.lower().strip().replace(" ", "_")
-        if friendly_key in LAYOUT_NAME_MAP:
+        if friendly_key in LAYOUT_NAME_MAP and design_index is None:
             friendly_layout = LAYOUT_NAME_MAP[friendly_key]
         else:
-            if design_index is not None and (
-                design_index < 1 or design_index > pres.Designs.Count
-            ):
-                raise ValueError(
-                    f"Design index {design_index} out of range "
-                    f"(1-{pres.Designs.Count})"
-                )
-
-            matches = _find_layout_matches(pres, layout_name, design_index)
-
-            if not matches:
-                # Collect available layouts for the error message, scoped to
-                # the same designs that were actually searched — otherwise a
-                # design_index lookup would list layouts from unrelated designs
-                # (including the one where the name does exist), contradicting
-                # the "not found" message.
-                error_search = (
-                    [design_index] if design_index is not None
-                    else range(1, pres.Designs.Count + 1)
-                )
-                available = {}
-                for d in error_search:
-                    design = pres.Designs(d)
-                    m = design.SlideMaster
-                    names = []
-                    for i in range(1, m.CustomLayouts.Count + 1):
-                        names.append(m.CustomLayouts(i).Name)
-                    available[design.Name] = names
-                raise ValueError(
-                    f"Layout '{layout_name}' not found. "
-                    f"Available custom layouts by design: {available}"
-                )
-
-            # Prefer the default master's design when the name is ambiguous,
-            # matching the historical selection order (default master first).
-            # Tiebreak is by master name; in the rare case two designs share a
-            # master name the pick may differ, but the ambiguity warning below
-            # lists every candidate so the caller can override with
-            # design_index or like_slide_index.
-            chosen = matches[0]
-            if len(matches) > 1:
-                try:
-                    default_master_name = pres.SlideMaster.Name
-                    for mt in matches:
-                        if pres.Designs(mt.design_index).SlideMaster.Name == default_master_name:
-                            chosen = mt
-                            break
-                except Exception:
-                    pass
-                layout_ambiguous = True
-                ambiguous_designs = [m.design_name for m in matches]
+            chosen, ambiguous_designs = _resolve_named_layout(
+                pres, layout_name, design_index, [_on_default_master(pres)])
+            layout_ambiguous = ambiguous_designs is not None
 
             custom_layout = chosen.custom_layout
             resolved_design_name = chosen.design_name
@@ -743,6 +864,271 @@ def _add_slide_impl(
         result["slide_index"] = created_slides[0]["slide_index"]
         result["slide_id"] = created_slides[0]["slide_id"]
 
+    return result
+
+
+# Placeholder types that fill the same role, so a layout change carries the
+# content of one into another: a body's text lands in a content placeholder.
+# Footers, dates and slide numbers are left out; the master draws them.
+_TITLE_FAMILY = frozenset({1, 3, 5})          # title, center title, vertical title
+_FOOTER_FAMILY = frozenset({13, 14, 15, 16})  # slide number, header, footer, date
+
+
+def _placeholder_family(placeholder_type) -> Optional[str]:
+    if placeholder_type in _TITLE_FAMILY:
+        return "title"
+    if placeholder_type in _FOOTER_FAMILY or placeholder_type is None:
+        return None
+    return "content"
+
+
+def placeholders_left_over(slide_placeholders, layout_types) -> list:
+    """The placeholders a layout change kept although the layout has no place
+    for them.
+
+    PowerPoint keeps a placeholder that holds something when the new layout
+    has none of its kind left, rather than lose the content; it stays where it
+    was, on top of or under the new layout's boxes. This answers, for each
+    family (titles, content) where the slide now has more filled placeholders
+    than the layout offers, those placeholders' names, so the caller can move,
+    merge or delete them. It cannot tell which one of the family is the
+    leftover, so it names them all.
+
+    ``slide_placeholders`` is a list of (name, PpPlaceholderType, has_content);
+    ``layout_types`` the PpPlaceholderType of each placeholder on the layout.
+    """
+    offered = {}
+    for placeholder_type in layout_types:
+        family = _placeholder_family(placeholder_type)
+        if family:
+            offered[family] = offered.get(family, 0) + 1
+    present = {}
+    for name, placeholder_type, has_content in slide_placeholders:
+        family = _placeholder_family(placeholder_type)
+        if family and has_content:
+            present.setdefault(family, []).append(name)
+    left = []
+    for family, names in present.items():
+        extra = len(names) - offered.get(family, 0)
+        if extra > 0:
+            left.append({"family": family, "extra": extra, "placeholders": names,
+                         "layout_offers": offered.get(family, 0)})
+    return left
+
+
+def layout_change_warning(slides: list) -> Optional[str]:
+    """One line about the placeholders a layout change left over, if any."""
+    affected = [s for s in slides if s.get("placeholders_left_over")]
+    if not affected:
+        return None
+    parts = []
+    nowhere = False
+    for s in affected:
+        for left in s["placeholders_left_over"]:
+            nowhere = nowhere or not left.get("layout_offers")
+            parts.append(
+                f"slide {s['slide_index']}: {left['extra']} more {left['family']} "
+                f"placeholder(s) with content than the layout offers "
+                f"({', '.join(left['placeholders'])})")
+    advice = (
+        "Move its text into the layout's placeholder (ppt_set_placeholder_text) "
+        "and delete it (ppt_delete_shape), or reposition it (ppt_update_shape)."
+    )
+    if nowhere:
+        advice = (
+            "Where the layout has no placeholder of that kind, keep it and "
+            "reposition it (ppt_update_shape), delete it (ppt_delete_shape), "
+            "or pick a layout that has one; elsewhere move its text into the "
+            "layout's placeholder (ppt_set_placeholder_text) and delete it."
+        )
+    return (
+        "PowerPoint keeps a filled placeholder the new layout has no place for "
+        "on the slide (where it was, or moved to the slide's left edge): "
+        + "; ".join(parts) + ". " + advice
+    )
+
+
+def _target_slides(total: int, slide_index: Optional[int], slide_indices) -> list:
+    """The slides a call names, checked against the deck before any write."""
+    wanted = [slide_index] if slide_indices is None else list(slide_indices)
+    bad = [i for i in wanted if i < 1 or i > total]
+    if bad:
+        raise ValueError(
+            f"Slide index {', '.join(map(str, bad))} out of range (1-{total})")
+    return wanted
+
+
+_MSO_PLACEHOLDER = 14
+
+
+def _com_slide_placeholders(slide) -> list:
+    """(name, PpPlaceholderType, has content) for each placeholder on a slide.
+
+    Read from Shapes, not Shapes.Placeholders: a placeholder the new layout
+    has no place for drops out of Placeholders on a real deck, while it stays
+    on the slide as a shape of type msoPlaceholder (Windows, Office 16).
+    """
+    found = []
+    shapes = slide.Shapes
+    for i in range(1, shapes.Count + 1):
+        shape = shapes(i)
+        try:
+            if shape.Type != _MSO_PLACEHOLDER:
+                continue
+        except Exception:
+            continue
+        try:
+            placeholder_type = shape.PlaceholderFormat.Type
+        except Exception:
+            placeholder_type = None
+        has_content = True
+        try:
+            if shape.HasTextFrame:
+                has_content = bool(shape.TextFrame.HasText)
+        except Exception:
+            pass
+        found.append((shape.Name, placeholder_type, has_content))
+    return found
+
+
+def _com_layout_types(custom_layout) -> list:
+    types = []
+    placeholders = custom_layout.Shapes.Placeholders
+    for i in range(1, placeholders.Count + 1):
+        try:
+            types.append(placeholders(i).PlaceholderFormat.Type)
+        except Exception:
+            types.append(None)
+    return types
+
+
+def _set_slide_layout_impl(
+    slide_index: Optional[int],
+    slide_indices: Optional[list],
+    layout: Optional[int],
+    layout_name: Optional[str],
+    design_index: Optional[int] = None,
+    like_slide_index: Optional[int] = None,
+) -> dict:
+    """Put existing slides on another layout, keeping what is on them.
+
+    PowerPoint's own Layout button: placeholders move to the new layout's
+    places and keep their text, other shapes stay as they are. Every slide is
+    checked before the first one changes, and each is read back after.
+    """
+    app = ppt._get_app_impl()
+    pres = _resolve_presentation(app)
+    total = pres.Slides.Count
+    targets = _target_slides(total, slide_index, slide_indices)
+
+    custom_layout = None
+    layout_val = None
+    ambiguous = None
+    if like_slide_index is not None:
+        if like_slide_index > total:
+            raise ValueError(
+                f"like_slide_index {like_slide_index} out of range (1-{total})")
+        custom_layout = pres.Slides(like_slide_index).CustomLayout
+    elif layout_name:
+        friendly_key = layout_name.lower().strip().replace(" ", "_")
+        # A friendly name goes by type, on the slide's own design. With a
+        # design named, the name is looked up in that design instead: an
+        # English template's 'Title Only' is also a friendly name, and going
+        # by type would leave the slide on its own design without a word.
+        if friendly_key in LAYOUT_NAME_MAP and design_index is None:
+            layout_val = LAYOUT_NAME_MAP[friendly_key]
+        else:
+            first = pres.Slides(targets[0])
+            try:
+                own_design = first.Design.Name
+            except Exception:
+                own_design = None
+            chosen, ambiguous = _resolve_named_layout(
+                pres, layout_name, design_index,
+                [lambda m: m.design_name == own_design, _on_default_master(pres)])
+            custom_layout = chosen.custom_layout
+    else:
+        layout_val = layout
+
+    wanted_name = custom_layout.Name if custom_layout is not None else None
+    changed = []
+    not_applied = []
+    for index in targets:
+        slide = pres.Slides(index)
+        try:
+            before = slide.CustomLayout.Name
+        except Exception:
+            before = None
+        try:
+            if custom_layout is not None:
+                slide.CustomLayout = custom_layout
+            else:
+                slide.Layout = layout_val
+        except Exception as e:
+            done = ", ".join(str(c["slide_index"]) for c in changed)
+            raise RuntimeError(
+                f"Changing the layout of slide {index} failed: {e}"
+                + (f" (slides {done} were already changed)" if done else "")
+            ) from e
+        slide = pres.Slides(index)
+        now = slide.CustomLayout
+        entry = {
+            "slide_index": index,
+            "slide_id": slide.SlideID,
+            "layout_before": before,
+            "layout_name": now.Name,
+            "layout": slide.Layout,
+        }
+        left = placeholders_left_over(_com_slide_placeholders(slide), _com_layout_types(now))
+        if left:
+            entry["placeholders_left_over"] = left
+        if custom_layout is not None and now.Name != wanted_name:
+            not_applied.append(index)
+        elif custom_layout is None and entry["layout"] != layout_val:
+            # A built-in layout is found in the slide's master by type, and a
+            # template may answer with a near type; say so, it is not wrong.
+            entry["layout_requested"] = layout_val
+        changed.append(entry)
+
+    nav_goto_slide(app, targets[0])
+
+    try:
+        design_name = pres.Slides(targets[0]).Design.Name
+    except Exception:
+        design_name = None
+    result = {
+        "success": not not_applied,
+        "slides_changed": len(changed) - len(not_applied),
+        "slides": changed,
+        "layout_name": changed[0]["layout_name"],
+        "design_name": design_name,
+    }
+    warnings = []
+    if not_applied:
+        result["error"] = (
+            f"PowerPoint did not put slide(s) {', '.join(map(str, not_applied))} "
+            "on the layout asked for; read back above under 'slides'. "
+            "ppt_list_layouts lists the layouts each master has."
+        )
+    if ambiguous:
+        result["layout_ambiguous"] = True
+        warnings.append(
+            f"Layout '{layout_name}' exists in multiple designs "
+            f"({', '.join(ambiguous)}); used design '{design_name}'. Pass "
+            "design_index or like_slide_index to select a specific one.")
+    near = [c["slide_index"] for c in changed if "layout_requested" in c]
+    if near:
+        warnings.append(
+            f"Slide(s) {', '.join(map(str, near))} read back as PpSlideLayout "
+            f"{changed[0]['layout']} ('{changed[0]['layout_name']}'), not "
+            f"{layout_val}: the master has no layout of that exact type and "
+            "PowerPoint chose the nearest. Pass layout_name with a name from "
+            "ppt_list_layouts to pick one yourself.")
+    left_warning = layout_change_warning(changed)
+    if left_warning:
+        warnings.append(left_warning)
+    if warnings:
+        result["warnings"] = warnings
     return result
 
 
@@ -1376,6 +1762,22 @@ def add_slide(params: AddSlideInput) -> str:
         return json.dumps({"error": str(e)})
 
 
+def set_slide_layout(params: SetSlideLayoutInput) -> str:
+    """Change the layout of existing slides in place."""
+    try:
+        result = ppt.execute(
+            _set_slide_layout_impl, params.slide_index, params.slide_indices,
+            params.layout, params.layout_name, params.design_index,
+            params.like_slide_index,
+        )
+        # Placeholders moved to the new layout's places: check the slides
+        # whole, as a copy is checked.
+        report_slides(result, [s["slide_index"] for s in result.get("slides") or []])
+        return json.dumps(result)
+    except Exception as e:
+        return json.dumps({"error": str(e)})
+
+
 def delete_slide(params: DeleteSlideInput) -> str:
     """Delete one or more slides."""
     try:
@@ -1582,6 +1984,35 @@ def register_tools(mcp):
         includes layout_ambiguous=true and a warning naming the candidates.
         """
         return await run_offloaded(add_slide, params)
+
+    @mcp.tool(
+        name="ppt_set_slide_layout",
+        annotations={
+            "title": "Set Slide Layout",
+            "readOnlyHint": False,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
+    )
+    async def tool_set_slide_layout(params: SetSlideLayoutInput) -> str:
+        """Change the layout of existing slides in place, keeping their content.
+
+        What PowerPoint's Layout button does: the slide stays where it is, its
+        placeholders move to the new layout's places and keep their text, and
+        every other shape is left alone.
+
+        Name the slides with slide_index or slide_indices, and the layout with
+        exactly one of layout_name (a name from ppt_list_layouts, e.g. 'Title
+        Only', or a friendly name such as 'title_only', 'two_column_text',
+        'blank'), layout (a PpSlideLayout constant) or like_slide_index (the
+        layout of another slide). Each slide is read back: the result gives
+        layout_before and layout_name per slide. A filled placeholder the new
+        layout has no place for is kept where it was, and is named under
+        placeholders_left_over and in warnings; layout_issues reports what now
+        overlaps.
+        """
+        return await run_offloaded(set_slide_layout, params)
 
     @mcp.tool(
         name="ppt_delete_slide",
