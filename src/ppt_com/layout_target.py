@@ -151,21 +151,38 @@ def layout_reach(result: dict, layout_name, design_index) -> dict:
     return result
 
 
+def _searched_layout(layout_name) -> str:
+    return (f"The shape was looked for on the layout '{layout_name}', not on a "
+            "slide: ppt_list_shapes with layout_name lists the layout's shapes, "
+            "and a shape a slide shows may be on the slide itself (slide_index).")
+
+
 def reaches_layout(impl):
     """Add layout_reach to an implementation's result when it took a layout.
 
     The implementation takes ``layout_name`` and ``design_index`` as its last
-    arguments; its result is left alone for a slide, and for an error.
+    arguments; its result is left alone for a slide, and for an error. A
+    shape it could not find on a layout says the layout was searched: the
+    shape lookups word that as "not found on slide".
     """
     signature = inspect.signature(impl)
 
     @functools.wraps(impl)
     def wrapper(*args, **kwargs):
-        result = impl(*args, **kwargs)
-        bound = signature.bind(*args, **kwargs)
-        layout_name = bound.arguments.get("layout_name")
-        if layout_name is None or not isinstance(result, dict) or "error" in result:
+        bound = signature.bind(*args, **kwargs).arguments
+        layout_name = bound.get("layout_name")
+        try:
+            result = impl(*args, **kwargs)
+        except Exception as exc:
+            if layout_name is not None and "not found" in str(exc) and exc.args:
+                exc.args = (f"{exc.args[0]}. {_searched_layout(layout_name)}",
+                            *exc.args[1:])
+            raise
+        if layout_name is None or not isinstance(result, dict):
             return result
-        return layout_reach(result, layout_name, bound.arguments.get("design_index"))
+        if "error" in result:
+            result["layout_name"] = layout_name
+            return result
+        return layout_reach(result, layout_name, bound.get("design_index"))
 
     return wrapper

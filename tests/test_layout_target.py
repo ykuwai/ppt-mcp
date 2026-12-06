@@ -201,7 +201,23 @@ class TestReach:
         def impl(slide_index, layout_name=None, design_index=None):
             return {"error": "no"}
 
-        assert impl(None, "タイトルと罫線") == {"error": "no"}
+        assert impl(None, "タイトルと罫線") == {"error": "no", "layout_name": "タイトルと罫線"}
+        assert impl(2) == {"error": "no"}
+
+    def test_a_missing_shape_says_the_layout_was_searched(self, pres):
+        from ppt_com.shape_lookup import ShapeNotFound
+
+        @layout_target.reaches_layout
+        def impl(slide_index, layout_name=None, design_index=None):
+            raise ShapeNotFound("Shape 'Band' not found on slide")
+
+        with pytest.raises(ShapeNotFound) as err:
+            impl(None, "タイトルと罫線")
+        assert "on the layout 'タイトルと罫線', not on a slide" in str(err.value)
+        assert "ppt_list_shapes with layout_name" in str(err.value)
+        with pytest.raises(ShapeNotFound) as err:
+            impl(2)
+        assert str(err.value) == "Shape 'Band' not found on slide"
 
 
 # ---------------------------------------------------------------------------
