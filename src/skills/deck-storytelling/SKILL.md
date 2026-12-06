@@ -68,6 +68,14 @@ session over 45 minutes has a break. Teach what is true: the content comes
 from the user's material or from established practice, never from
 plausible-sounding invention.
 
+**Orientation for new members** (入社オリエンテーション; the goal is that
+they know where to start and whom to ask): cover with the date and the
+speaker; what they will know by the end (the agenda's lead); the company
+and the team; the first week, day by day, ending in a first result; what
+to set up, in order, with the commands where there are any; how work flows
+(review to release); the team's rules; a word from a colleague; whom to ask
+about what; the next step (tomorrow's first task, where and when).
+
 **Company introduction**: cover, company profile, mission, history, results,
 a message from the head, members, organisation, business overview, each
 business with its strengths and results, contact.

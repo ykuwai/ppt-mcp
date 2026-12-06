@@ -277,7 +277,7 @@ Choose by the content:
 |---|---|
 | 3 or 4 sections, six pages in all at most | Grouped |
 | 3 sections, eight pages in all at most | Timeline |
-| 3 to 5 sections, read as one movement (a course, a project, a talk) | Band flow (patterns.md), the section names over the circles, their pages under them; the block centred in 96 → 500 (168 → 500 under a lead, see above). The circles may grow to 72 when the band has room |
+| 3 to 5 sections, read as one movement (a course, a project, a talk) | Band flow (patterns.md), the section names over the circles, their pages under them (with five sections, page names of nine characters at most, or the section names alone); the block centred in 96 → 500 (168 → 500 under a lead, see above). The circles may grow to 72 when the band has room |
 | More pages than that | Numbered rows of the sections alone |
 | 4 to 6 sections, no pages under them | Numbered rows |
 | A talk or webinar with 3 or 4 sections | Circles |
@@ -420,9 +420,11 @@ The page asks for what the audience should do. Never only
   "shape" after sizing), or one picture 640, 0, 320, 540 running off the top, right
   and bottom edges (640, 64, 320, 476 below a title band). With the page
   border or the left band, bring the frame to the front over the picture
-  (`ppt_set_shape_zorder` "bring_to_front"), stop the rule and the title at
-  616, and move the slide number to the left of the picture (544, 508).
-  Any half-page picture on a framed page does the same.
+  (`ppt_set_shape_zorder` "bring_to_front"), stop the title at 616, and move
+  the slide number to the left of the picture (544, 508). A rule drawn on the
+  slide stops at 616 too; one drawn on the layout cannot, so the picture
+  covers it, and the check's finding on the picture and the rule is
+  intended. Any half-page picture on a framed page does the same.
 - Labels are nouns (「会社名」「設立」「所在地」「事業内容」); values are facts.
 - The value sits close to its label: the label column is the longest label
   plus 24 to 40, never a wide fixed column that leaves a 2-character label
@@ -595,9 +597,10 @@ mouth of a real person.
   photo, the icon inside a double circle. Or tint the quote's side: a
   rectangle of the accent at 10 % from x 336 to the page's right edge, full
   height. One of these, not several.
-- When the user allows invented customers (a sample deck, a training case),
+- When the user allows invented people (a sample deck, a training case),
   a quote may be written, marked under the source at 12 `dark2`:
-  「※お客様の声はイメージです」. Still never put words in the mouth of a
+  「※お客様の声はイメージです」, or for a colleague 「※人物と発言は架空の
+  例です」. Still never put words in the mouth of a
   real, named person.
 
 ## Exercise page

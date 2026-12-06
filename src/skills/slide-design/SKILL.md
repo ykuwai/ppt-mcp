@@ -160,7 +160,7 @@ cannot drift apart. Three layouts cover a deck:
                   "line_color": "accent1", "line_weight": 8}]}}
 ```
 
-Use the deck's fonts (Hiragino Sans and Helvetica Neue on a Mac) and its
+Use the deck's fonts (section 3: Hiragino Sans on a Mac) and its
 rule colour; leave `background_color` out on the white tone. A page with a
 lead goes on 「タイトルとリード」 and gets its lead with
 `ppt_set_placeholder_text` `placeholder_type` "body"; a page without one goes
@@ -186,7 +186,7 @@ and duplicate that page.
   66, 29, 828, 104): `ppt_update_shape` to the box above, `ppt_set_textframe`
   with `margin_left` 0, `margin_right` 0, `margin_top` 0, `margin_bottom` 2
   and `vertical_anchor` "bottom", so the title's baseline sits just above the
-  rule, and `ppt_format_text` with size 28, bold, colour `dark1`, and both `font_name`
+  rule, and `ppt_format_text` with size 28, bold, the title colour above, and both `font_name`
   and `font_name_fareast`. Without the font names the title keeps the
   template's Japanese font (游ゴシック Light) even after
   `ppt_set_default_fonts`. A Japanese title also takes `char_spacing` 2 in

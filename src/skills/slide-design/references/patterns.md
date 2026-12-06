@@ -385,6 +385,8 @@ asked for.
 - The statement: text box 96, 180, 768, 120, 32 bold white, centred, two
   lines broken by hand at a phrase boundary.
 - An optional second line: 96, 316, 768, 40, 18 white, centred.
+- No slide number on an accent page: white at its size fails the contrast
+  check. Delete the number's placeholder on that slide.
 - The title placeholder keeps its topic so the outline stays readable; give
   it white text at the usual place, so it reads as a small heading on the
   coloured page.
@@ -544,7 +546,7 @@ to the right of the one before.
 
 | Element | Box | Style |
 |---|---|---|
-| Step | "parallelogram" as above | the first the accent at 10 % (#E8F4FD) with `accent1` text, rising to `accent1` with white text for the last (the goal); 18 bold, centred |
+| Step | "parallelogram" as above | rising in colour: the accent at 10 %, 25 % and 45 % with `dark1` text, the last (the goal) `accent1` with white text; with three steps, 10 % and 30 %; 18 bold, centred |
 | Text above | text box left + 16, step top − 72, w − 32, 64, `vertical_anchor` "bottom" | 16 `dark1`, one or two lines |
 
 The steps are short names (「知る」「試す」「使いこなす」「広める」); what each
