@@ -49,7 +49,7 @@ Choose by the content, not by looks.
 | Levels that build on each other, or a funnel | Layers |
 | Steps that come round again (a PDCA, a yearly round) | Cycle |
 | Six steps in order | Folded flow |
-| Three to five steps that build up to a goal | Parallelogram steps |
+| Levels that build up to a goal: grades of a skill, maturity (never days or dates) | Parallelogram steps |
 | A command, a setting or code to type | Command page |
 | A person's words that carry the point | Quote page (pages.md) |
 | A person, a place or a case with a picture | Half-bleed picture page (pages.md) |
@@ -244,7 +244,7 @@ page. The forms:
 | Years on a line, vertical | a history: years right-aligned against the line | pages.md, Schedule, with the dates as years |
 | Phase columns | phases that each need several lines | section 7 |
 | Folded flow | six steps, each with a line | section 22 |
-| Parallelogram steps | 3 to 5 steps rising to a goal | section 23 |
+| Parallelogram steps | 3 to 5 levels rising to a goal, never a sequence in time | section 23 |
 | Cycle | steps that start over | section 21 |
 
 **Band flow.** A pale band runs the full width with the steps on it, like a
@@ -353,25 +353,39 @@ For terms, conditions, specifications, company facts.
 
 ## 12. Text page
 
-For cautions, terms and notes, where the content is a list of short points.
+For cautions, terms and notes, where the content is a few short points. The
+points sit in tiles, so no line of text runs from one side of the page to
+the other (SKILL.md, section 1).
+
+| Points | Tiles (width; lefts; tops) |
+|---|---|
+| 2 or 4 | 432; 36 and 492; 168, and 332 for a second row |
+| 3 | 280; 36, 340, 644; 168, height 312 |
+| 5 or 6 | 280; 36, 340, 644; 168 and 332 (five: the second row's two at 188 and 492) |
 
 | Element | Box | Style |
 |---|---|---|
-| Item i (from 0), up to five | 36, 104 + i·80, 888, 72 | one text box per item, margins 0 |
-| Heading | first paragraph | 20 bold `dark1` |
-| Text | second paragraph | 16 `dark2`, flush left under the heading; `ppt_set_paragraph_format` `space_before` 4 |
+| Tile | as above, height 148 (312 for three) | rectangle, white on the grey page (#F2F2F2 on a white one), no line |
+| Text | text box tile left + 24, top + 20, width − 48, height − 40 | margins 0, `auto_size` "none", `vertical_anchor` "middle"; heading as the first paragraph 18 bold `dark1`, then the text 16 `dark2`, `space_before` 4 |
+| Icon (optional, every tile or none) | 48 at tile left + 24, centred on the tile's height | `accent1`; the text then starts at tile left + 96, width − 120 |
 
 No lead sentence, no bullets. The heading names the point as a noun phrase
-(「審査について」); the text below is one or two full sentences.
+(「審査について」); the text below is one or two full sentences, at most three
+lines in its tile.
 
 ## 13. Q&A
 
-| Element | Box (row i from 0, up to three, pitch 108) | Style |
+Up to four pairs in two columns (x0 = 36 and 492), rows at 168 and 336; with
+two pairs, one row at 248, so the rest is shared above and below.
+`ppt_check_layout` reports the marks of a column as unevenly spaced: the gap
+between two pairs is meant to be wider than the one inside a pair.
+
+| Element | Box | Style |
 |---|---|---|
-| Q mark | 36, 176 + i·108, 40, 40 | rectangle, `accent1`, no line; 20 bold white 「Q」 |
-| Question | 92, 176 + i·108, 832, 40 | text box, margins 0, 18 bold `dark1`, middle |
-| A mark | 36, 224 + i·108, 40, 40 | rectangle, #8C8C8C; 20 bold white 「A」 |
-| Answer | 92, 224 + i·108, 832, 48 | text box, margins 0, 16 `dark1`, top, two lines |
+| Q mark | x0, top + 4, 40, 40 | rectangle, `accent1`, no line; 20 bold white 「Q」 |
+| Question | x0 + 56, top, 376, 48 | text box, margins 0, 18 bold `dark1`, middle, one or two lines |
+| A mark | x0, top + 64, 40, 40 | rectangle, #8C8C8C; 20 bold white 「A」 |
+| Answer | x0 + 56, top + 64, 376, 72 | text box, margins 0, 16 `dark1`, top, up to three lines |
 
 Write 「Q」 and 「A」 in their squares; never 「Q：」 or 「Q.」 before the text.
 
@@ -541,8 +555,11 @@ read; never number the second row left to right.
 
 ## 23. Parallelogram steps
 
-Three to five steps rising to a goal: the levels of a programme, the stages
-of adoption. The steps are slanted bands set as a staircase.
+Three to five levels rising to a goal: the grades of a skill, the stages of
+maturity or adoption, where each step is more than the one before. Never a
+sequence in time: days, weeks or the steps of a procedure climb nothing, and
+a staircase makes them harder to read than a list from top to bottom (pages.md,
+"Schedule"). The steps are slanted bands set as a staircase.
 
 For n steps, width w = (888 + 8·(n − 1)) / n, step i (from 0) at
 left 36 + i·(w − 8), top 432 − i·(192 / (n − 1)), height 56: each step higher and
@@ -555,6 +572,17 @@ to the right of the one before.
 
 The steps are short names (「知る」「試す」「使いこなす」「広める」); what each
 means goes in the text above it.
+
+The staircase leaves the top left and the bottom right empty. Fill both, or
+choose another form. With four steps:
+
+| Element | Box | Style |
+|---|---|---|
+| Top left | text box 36, 168, 424, 112, margins 0 | what moves a person up a level, or what the top level allows: a heading 20 bold `dark1`, two lines 16 `dark1` |
+| Bottom right | text box 492, 384, 432, 96, margins 0, `auto_size` "none", `vertical_anchor` "bottom" | a note: how long a level takes, who decides it; 16 `dark2`, one or two lines |
+
+With three or five steps, keep both clear of the steps and the texts above
+them; `ppt_check_layout` reports the ones that touch.
 
 ## 24. Command page
 

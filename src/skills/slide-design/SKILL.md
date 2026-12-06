@@ -114,6 +114,9 @@ work, so none of them may appear in yours, whatever the content.
     「この3つ」). Say the thing: 「入力漏れの原因」 as the title, 「入力漏れの
     7割は、備考欄に書いた依頼です。」 as the lead. Questions belong only on the
     question page and the Q&A page (references/japanese.md).
+20. **Body text across the whole page.** Past about 30 characters a line is
+    hard to follow: put body text in columns or tiles (patterns.md, Text
+    page). Only the lead, code, a table and a footnote run the full width.
 
 ## 2. The page frame
 
@@ -467,13 +470,12 @@ border, a shadow, a bigger box or an extra colour.
 
 ## 8. Choosing a pattern
 
-Choose by the content, not by looks: the table at the top of the patterns
-reference names a pattern for each kind of content, and the patterns and
-pages references give each one with coordinates. Then read the outline's
-pattern column down before building ("Vary the pages" there): no pattern
-three pages in a row, two exhibits side by side at most twice, and about
-one page in five out of the boxed object area (a big number, a message, a
-quote, a picture). The frame stays put; the object area changes.
+Choose by the content, not by looks: the table atop the patterns reference
+names a pattern for each kind of content, with coordinates there and in
+pages. Read the outline's pattern column down before building ("Vary the
+pages"): no pattern three pages in a row, two exhibits side by side at most
+twice, about one page in five out of the boxed object area (a big number, a
+message, a quote, a picture). The frame stays put; the object area changes.
 
 ## 9. Working method
 
@@ -484,9 +486,9 @@ quote, a picture). The frame stays put; the object area changes.
 3. Build the page in one `ppt_run_steps` call, then act on `layout_issues`.
 4. Run `ppt_check_layout` on the page and look at `ppt_get_slide_preview`.
    Compare the preview with section 1 item by item; a single hit means the
-   page is not done. Then zoom into every place where two shapes meet: an
+   page is not done. Then zoom into every place where two shapes meet (an
    arrowhead and what it points at, the last dot of a line, a digit in its
-   circle, a label on its bar. Each must stand clear (at least 4 pt) or sit
+   circle, a label on its bar): each stands clear by 4 pt or more, or sits
    exactly where it is meant to.
 5. Pages are added on the deck's layouts (section 2), so the frame stays
    put. When a pattern repeats, duplicate the finished page and change its
