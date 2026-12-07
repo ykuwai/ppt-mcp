@@ -73,7 +73,13 @@ class CDispatch:
 class Dynamic:
     def __init__(self):
         self.built = []
-        self.CDispatch = CDispatch
+        # A class of its own: keep_guesses_per_object patches the class it is
+        # given, and on the shared one each test's patch stayed under the next.
+        # An earlier test's patch then took an olerepr whose memory, and so
+        # whose id, had been one of its shared ones for shared, and dropped
+        # its guess: test_an_olerepr_of_its_own_keeps_pywin32s_guess failed
+        # now and then on CI.
+        self.CDispatch = type("CDispatch", (CDispatch,), {})
 
         def MakeOleRepr(dispatch, typeinfo, typecomp):
             self.built.append(dispatch)
