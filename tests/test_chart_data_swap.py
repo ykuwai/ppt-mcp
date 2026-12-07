@@ -206,9 +206,30 @@ class TestWhenExcelIsStillNeeded:
         reason = charts._excel_needed(slide_with([]), shape)
         assert reason.startswith("it could not be checked") and "busy" in reason
 
-    def test_comments_on_the_slide(self, charts):
+    def test_comments_anchored_elsewhere_need_none(self, charts, monkeypatch):
+        """On the slide or on another shape: the swap leaves them as they are."""
+        monkeypatch.setattr(charts, "_comment_anchors", lambda slide: {7})
         shape = chart_shape()
-        assert "comments" in charts._excel_needed(slide_with([shape], comments=1), shape)
+        assert charts._excel_needed(slide_with([shape], comments=2), shape) is None
+
+    def test_a_comment_anchored_to_the_chart_needs_excel(self, charts, monkeypatch):
+        monkeypatch.setattr(charts, "_comment_anchors", lambda slide: {3})
+        shape = chart_shape(shape_id=3)
+        reason = charts._excel_needed(slide_with([shape], comments=1), shape)
+        assert reason == "a comment is anchored to it, and would be left on the old chart"
+
+    def test_a_comment_on_another_item_of_its_group_needs_excel(self, charts, monkeypatch):
+        """The whole group is replaced, so every item in it gets a new id."""
+        monkeypatch.setattr(charts, "_comment_anchors", lambda slide: {4})
+        chart = chart_shape(Child=-1, shape_id=3)
+        box = SimpleNamespace(Id=4, Type=1, Connector=0, Child=-1, Name="Box")
+        group = group_of([chart, box])
+        assert "comment is anchored" in charts._excel_needed(slide_with([group], comments=1), chart)
+
+    def test_comments_that_cannot_be_read_need_excel(self, charts, monkeypatch):
+        monkeypatch.setattr(charts, "_comment_anchors", lambda slide: None)
+        shape = chart_shape()
+        assert "could not be saved aside" in charts._excel_needed(slide_with([shape], comments=1), shape)
 
 
 class TestCarryingOver:
@@ -835,3 +856,42 @@ class TestWhatAConnectorInAGroupIsGluedTo:
         monkeypatch.setattr(charts, "_glue_in_copy",
                             lambda slide, c: charts._package_glue(self.package()))
         assert charts._glued_ids(None, connector) == (2, 3)
+
+
+class TestWhatACommentIsAnchoredTo:
+    """Modern comments as PowerPoint 16 saves them (2026-12-07)."""
+
+    PC = 'xmlns:pc="http://schemas.microsoft.com/office/powerpoint/2013/main/command"'
+    AC = 'xmlns:ac="http://schemas.microsoft.com/office/drawing/2013/main/command"'
+
+    def deck(self, tmp_path, *comments):
+        import zipfile
+
+        body = "".join(
+            f'<p188:cm id="{{{i}}}" authorId="{{A}}">{marks}<p188:pos x="0" y="0"/></p188:cm>'
+            for i, marks in enumerate(comments))
+        xml = ('<p188:cmLst xmlns:p188="http://schemas.microsoft.com/office/powerpoint/2018/8/main">'
+               f"{body}</p188:cmLst>")
+        path = tmp_path / "deck.pptx"
+        with zipfile.ZipFile(path, "w") as z:
+            z.writestr("ppt/comments/modernComment_100_1.xml", xml)
+        return str(path)
+
+    def on_slide(self, slide_id):
+        return f'<pc:sldMkLst {self.PC}><pc:docMk/><pc:sldMk cId="1" sldId="{slide_id}"/></pc:sldMkLst>'
+
+    def on_shape(self, slide_id, kind, shape_id):
+        return (f'<ac:deMkLst {self.AC}><pc:docMk {self.PC}/><pc:sldMk {self.PC} cId="1" sldId="{slide_id}"/>'
+                f'<ac:{kind} id="{shape_id}" creationId="{{C}}"/></ac:deMkLst>')
+
+    def test_a_comment_on_the_slide_is_on_no_shape(self, charts, tmp_path):
+        assert charts.comment_anchor_ids(self.deck(tmp_path, self.on_slide(256)), 256) == set()
+
+    def test_comments_on_shapes_by_their_ids(self, charts, tmp_path):
+        path = self.deck(tmp_path, self.on_shape(256, "graphicFrameMk", 2),
+                         self.on_shape(256, "spMk", 5), self.on_slide(256))
+        assert charts.comment_anchor_ids(path, 256) == {2, 5}
+
+    def test_only_the_slide_asked_about(self, charts, tmp_path):
+        path = self.deck(tmp_path, self.on_shape(257, "graphicFrameMk", 2))
+        assert charts.comment_anchor_ids(path, 256) == set()
