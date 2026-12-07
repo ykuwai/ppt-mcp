@@ -146,3 +146,60 @@ def test_com_reports_a_ruler_that_does_not_move():
 
     shape, _ = _com_shape(takes=False)
     assert "text_gap 16" in _set_text_gap(shape, 1, 16)
+
+
+# ---------------------------------------------------------------------------
+# The gap goes on the ruler levels the paragraphs are at, not on level 1.
+# ---------------------------------------------------------------------------
+@macos_only
+@pytest.mark.parametrize("paragraph_index, indent_level, levels", [
+    (None, None, [2, 3]), (1, None, [2]), (None, 1, [1]),
+])
+def test_the_mac_puts_the_gap_on_the_paragraphs_own_levels(paragraph_index, indent_level, levels):
+    from unittest.mock import patch
+
+    from ppt_mac import text
+
+    paragraphs = [SimpleNamespace(indent_level=lambda: 2), SimpleNamespace(indent_level=lambda: 3),
+                  SimpleNamespace(indent_level=lambda: 2)]
+    target = paragraphs[0] if paragraph_index else SimpleNamespace()
+    with patch.object(text, "_parts", return_value=paragraphs):
+        assert text._gap_levels(target, paragraph_index, indent_level) == levels
+
+
+def test_com_puts_the_gap_on_the_paragraphs_own_levels():
+    from ppt_com.text import _gap_levels
+
+    paragraphs = [SimpleNamespace(IndentLevel=2), SimpleNamespace(IndentLevel=3),
+                  SimpleNamespace(IndentLevel=2)]
+
+    def paragraph(i=None):
+        return SimpleNamespace(Count=len(paragraphs)) if i is None else paragraphs[i - 1]
+
+    target = SimpleNamespace(Paragraphs=paragraph)
+    assert _gap_levels(target, None) == [2, 3]
+    assert _gap_levels(target, 1) == [1]
+
+
+@macos_only
+def test_the_mac_bullet_call_hangs_each_level_it_touches():
+    from unittest.mock import MagicMock, patch
+
+    from ppt_mac import text
+
+    touched = []
+
+    class Levels:
+        def __getitem__(self, level):
+            touched.append(level)
+            return SimpleNamespace(first_margin=_Value(0.0), left_margin=_Value(27.0))
+
+    shape = MagicMock()
+    shape.text_frame.ruler.ruler_levels = Levels()
+    paragraphs = [SimpleNamespace(indent_level=lambda: 1), SimpleNamespace(indent_level=lambda: 2)]
+    with patch.object(text.ppt, "_get_app_impl"), patch.object(text.ppt, "_get_pres_impl"), \
+            patch.object(text, "goto_slide"), patch.object(text, "_get_shape", return_value=shape), \
+            patch.object(text, "_require_text_frame"), patch.object(text, "_parts", return_value=paragraphs):
+        text._set_bullet_impl(1, "Body", None, "unnumbered", None, None, None, None, None,
+                              None, None, None, None, text_gap=16)
+    assert touched == [1, 2]

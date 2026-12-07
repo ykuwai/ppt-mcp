@@ -1030,6 +1030,29 @@ class TestHalfDoneEdits:
         assert not routes.group_member({**member, "runs": [{"text": "a"}, {"text": "b", "highlight_color": "clear"}]})
         assert routes.group_member({**member, "runs": [{"text": "a", "bold": True}]})
 
+    @pytest.mark.parametrize("extra", [{"highlight_color": "#FFFF00"}, {"char_spacing": 2}])
+    def test_a_layout_shape_with_a_highlight_stays_off_the_add_in(self, extra):
+        layout = {"slide_index": None, "shape_name_or_index": "Lead", "layout_name": "Frame"}
+        assert routes.layout_or_group_member({**layout, "bold": True})
+        assert not routes.layout_or_group_member({**layout, **extra})
+
+    @macos_only
+    @pytest.mark.parametrize("extra", [{"highlight_color": "#FFFF00"}, {"char_spacing": 2.0}])
+    def test_a_layout_shape_with_a_highlight_is_refused_before_a_write(self, extra):
+        from unittest.mock import patch
+
+        from ppt_mac import text
+
+        arguments = dict(font_name=None, font_name_fareast=None, font_size=None, bold=True,
+                         italic=None, underline=None, color=None, font_color_theme=None,
+                         highlight_color=None, char_spacing=None)
+        arguments.update(extra)
+        with patch.object(text.ppt, "_get_app_impl") as app:
+            result = text._format_text_impl(None, "Lead", **arguments, layout_name="Frame")
+        assert "layout_name" in result["error"] and next(iter(extra)) in result["error"]
+        assert "alternatives" in result
+        app.assert_not_called()
+
     @pytest.mark.parametrize("wrong", [{"orientation": "diagonal"}, {"auto_size": "wide"}, {"vertical_anchor": "side"}])
     def test_a_wrong_text_frame_name_changes_nothing(self, wrong):
         from unittest.mock import MagicMock, patch

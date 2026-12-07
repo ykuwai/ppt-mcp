@@ -2273,6 +2273,19 @@ def _set_text_gap(shape, level, gap) -> Optional[str]:
     return gap_warning(gap, ruler_level.LeftMargin - ruler_level.FirstMargin)
 
 
+def _gap_levels(target, indent_level):
+    """The ruler levels a bullet's text gap goes on: the paragraphs' own.
+
+    The ruler keeps one first and left margin per indent level, so a gap set
+    on level 1 leaves a level-2 paragraph's bullet where it was.
+    """
+    if indent_level is not None:
+        return [indent_level]
+    count = target.Paragraphs().Count
+    levels = {int(target.Paragraphs(i).IndentLevel or 1) for i in range(1, count + 1)}
+    return sorted(levels) or [1]
+
+
 def _set_bullet_impl(slide_index, shape_name_or_index, paragraph_index,
                        bullet_type, bullet_char, bullet_start_value,
                        indent_level, color, size, font_name,
@@ -2350,9 +2363,10 @@ def _set_bullet_impl(slide_index, shape_name_or_index, paragraph_index,
 
     warnings = []
     if text_gap is not None and bullet_type_val != ppBulletNone:
-        warning = _set_text_gap(shape, indent_level or 1, text_gap)
-        if warning:
-            warnings.append(warning)
+        for level in _gap_levels(target, indent_level):
+            warning = _set_text_gap(shape, level, text_gap)
+            if warning:
+                warnings.append(warning)
 
     result = {
         "status": "success",

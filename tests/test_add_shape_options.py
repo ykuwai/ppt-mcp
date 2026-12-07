@@ -294,6 +294,17 @@ def test_com_reports_a_point_colour_that_does_not_take():
     assert any(w.startswith("point_colors[0] #1A8FE8 did not take") for w in result["warnings"])
 
 
+@windows_only
+def test_com_contents_turn_off_what_they_do_not_name():
+    series = _Series(labels=True)
+    series.labels.ShowSeriesName = series.labels.ShowLegendKey = True
+    series.labels.ShowBubbleSize = False
+    result = _series_call(series, None, None, None, None, None, None, None, None, None,
+                          ["value"])
+    assert (series.labels.ShowSeriesName, series.labels.ShowLegendKey) == (False, False)
+    assert series.labels.ShowValue is True and "warnings" not in result
+
+
 def test_point_and_label_styles_are_checked_before_anything_is_written():
     from pydantic import ValidationError
 
