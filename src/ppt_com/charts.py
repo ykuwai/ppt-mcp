@@ -2268,11 +2268,14 @@ def register_tools(mcp):
         one's formatting, name, place, size and stacking order, its animations
         in their places, the animations clicking it starts, and the connectors
         on it. The copy has a new shape id, given as `shape_id` (the old one as
-        `previous_shape_id`). A chart that is grouped, in a placeholder, sits
-        on a slide with comments, has animations that cannot be copied as
-        they were, or combines more than one chart type (a stock chart with
-        volume aside), is written through Excel as before, and so is a scatter chart whose categories
-        are not numbers. A bubble chart cannot go through Excel, which would
+        `previous_shape_id`). A chart in a group is swapped with its whole
+        group, which keeps its items' names and tags; a chart that fills a
+        placeholder goes back into it. A chart that sits on a slide with
+        comments, has animations that cannot be copied as they were, combines
+        more than one chart type (a stock chart with volume aside), is in a
+        group that a connector outside it is glued to, or fills a placeholder
+        and is animated or has a connector on it, is written through Excel as
+        before, and so is a scatter chart whose categories are not numbers. A bubble chart cannot go through Excel, which would
         drop its sizes, so such a call, or one with a series that has no
         'sizes', is refused. `method` says which was used, and `reason` why
         Excel was.
