@@ -169,8 +169,17 @@ def group_member(arguments) -> bool:
 
 
 def layout_or_group_member(arguments) -> bool:
-    """A custom layout's shape, or a group's member, as group_member says."""
-    return arguments.get("layout_name") is not None or group_member(arguments)
+    """A custom layout's shape, or a group's member, as group_member says.
+
+    A layout's shape with a highlight or char_spacing stays off the add-in:
+    the Windows code writes the other font properties first and then fails on
+    the highlight (pywin32, ExecuteMso) or on TextFrame2, which the add-in does
+    not write out. The Apple Event route refuses that call before any write.
+    """
+    if arguments.get("layout_name") is not None:
+        return (arguments.get("highlight_color") is None
+                and arguments.get("char_spacing") is None)
+    return group_member(arguments)
 
 
 ROUTES = {

@@ -235,6 +235,17 @@ Public Function CallS(o As Object, kind As String, m As String, f() As String, n
                     Case Else: CallS = False
                 End Select
             End If
+        Case "ShowBubbleSize"
+            If kind = "l" Then
+                o.ShowBubbleSize = ArgOf(f(3))
+            ElseIf kind = "s" Then
+                Set o.ShowBubbleSize = ArgOf(f(3))
+            Else
+                Select Case n
+                    Case 0: Assign r, o.ShowBubbleSize
+                    Case Else: CallS = False
+                End Select
+            End If
         Case "ShowCategoryName"
             If kind = "l" Then
                 o.ShowCategoryName = ArgOf(f(3))
@@ -246,6 +257,17 @@ Public Function CallS(o As Object, kind As String, m As String, f() As String, n
                     Case Else: CallS = False
                 End Select
             End If
+        Case "ShowLegendKey"
+            If kind = "l" Then
+                o.ShowLegendKey = ArgOf(f(3))
+            ElseIf kind = "s" Then
+                Set o.ShowLegendKey = ArgOf(f(3))
+            Else
+                Select Case n
+                    Case 0: Assign r, o.ShowLegendKey
+                    Case Else: CallS = False
+                End Select
+            End If
         Case "ShowPercentage"
             If kind = "l" Then
                 o.ShowPercentage = ArgOf(f(3))
@@ -254,6 +276,17 @@ Public Function CallS(o As Object, kind As String, m As String, f() As String, n
             Else
                 Select Case n
                     Case 0: Assign r, o.ShowPercentage
+                    Case Else: CallS = False
+                End Select
+            End If
+        Case "ShowSeriesName"
+            If kind = "l" Then
+                o.ShowSeriesName = ArgOf(f(3))
+            ElseIf kind = "s" Then
+                Set o.ShowSeriesName = ArgOf(f(3))
+            Else
+                Select Case n
+                    Case 0: Assign r, o.ShowSeriesName
                     Case Else: CallS = False
                 End Select
             End If

@@ -1729,6 +1729,19 @@ def _set_chart_series_impl(
             labels.ShowValue = "value" in data_label_contents
             labels.ShowPercentage = "percentage" in data_label_contents
             labels.ShowCategoryName = "category_name" in data_label_contents
+            # What data_label_contents does not name goes off, or a series
+            # name or legend key shown before stays beside the new contents.
+            # Written only where it shows, so a chart without bubbles is not
+            # asked to hide their size.
+            if labels.ShowSeriesName:
+                labels.ShowSeriesName = False
+                check("data_label_contents (series name off)", False, bool(labels.ShowSeriesName))
+            if labels.ShowLegendKey:
+                labels.ShowLegendKey = False
+                check("data_label_contents (legend key off)", False, bool(labels.ShowLegendKey))
+            if labels.ShowBubbleSize:
+                labels.ShowBubbleSize = False
+                check("data_label_contents (bubble size off)", False, bool(labels.ShowBubbleSize))
             for key, got in (("value", labels.ShowValue), ("percentage", labels.ShowPercentage),
                              ("category_name", labels.ShowCategoryName)):
                 check(f"data_label_contents {key!r}", key in data_label_contents, bool(got))

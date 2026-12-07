@@ -319,6 +319,12 @@ They reach a client in whichever way it reads them:
 - **As resources**, `skill://<name>/SKILL.md` and the files it links to, for a client that reads MCP resources.
 - **Through the tool `ppt_read_skill`**, for any other client, Claude Desktop's chat among them: with no arguments it lists the skills, with `name` it returns one, with `name` and `file` one of its references. The server's instructions point the model at it.
 
+To serve none of them, set `PPT_SKILLS=off` in the server's `env`. The client is then offered no skill, no `skill://` resource and no `ppt_read_skill`, and the server's instructions leave out the design advice that comes with the skills, so the model builds decks your own way. The accepted values are `on` (the default) and `off`; anything else is ignored with a warning, and the skills stay on.
+
+```json
+"env": { "PPT_SKILLS": "off" }
+```
+
 ## ⚙️ Advanced Configuration
 
 ### Handling PowerPoint Modal Dialogs

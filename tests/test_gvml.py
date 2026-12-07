@@ -929,6 +929,19 @@ class TestOneChartSeries:
                                 data_label_contents=["category_name"])
         assert charts.read_series(out, 1)["data_label_contents"] == ["category_name"]
 
+    def test_contents_turn_off_what_they_do_not_name(self):
+        on = charts.set_series(chart_bytes(), 1, show_data_labels=True)
+        root = ET.fromstring(on)
+        d = next(root.iter(f"{C}ser")).find(f"{C}dLbls")
+        for flag in ("showSerName", "showLegendKey"):
+            charts._insert_ordered(d, charts._val(flag, 1), charts._DLBLS_ORDER)
+        out = charts.set_series(ET.tostring(root), 1, data_label_contents=["value"])
+        d = next(ET.fromstring(out).iter(f"{C}ser")).find(f"{C}dLbls")
+        for flag in ("showSerName", "showLegendKey", "showBubbleSize"):
+            assert d.find(f"{C}{flag}").get("val") == "0", flag
+        assert d.find(f"{C}showVal").get("val") == "1"
+        assert _in_order(_children(d), charts._DLBLS_ORDER)
+
     def test_an_index_past_the_end_is_the_windows_error(self):
         with pytest.raises(ValueError, match="series_index 4 out of range \\(chart has 3 series\\)"):
             charts.set_series(chart_bytes(), 4, color="#000000")
