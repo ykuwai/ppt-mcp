@@ -682,11 +682,37 @@ class TestComboChartData:
         assert line_ser.find(f"{c}val/{c}numRef/{c}f").text == "Sheet1!$D$2:$D$3"
         assert line_ser.find(f"{c}cat/{c}strRef/{c}strCache/{c}pt/{c}v").text == "Q1"
 
-    @pytest.mark.parametrize("count", [2, 4])
-    def test_more_or_fewer_series_are_refused(self, count):
-        series = [{"name": f"S{i}", "values": [i]} for i in range(count)]
-        with pytest.raises(charts.SeriesCountError, match=f"takes 3 series.*not {count}"):
-            charts.set_data(bar_line_bytes(), ["Q1"], series)
+    def kinds_and_names(self, out):
+        c = "{%s}" % charts.NS_C
+        area = charts.load(out).find(f"{c}chart/{c}plotArea")
+        return {p.tag.split("}")[1]: [s.find(f"{c}tx").find(f".//{c}v").text for s in p.findall(f"{c}ser")]
+                for p in area if p.tag.endswith("Chart")}
+
+    def test_more_series_join_the_last_group(self):
+        series = [{"name": f"S{i}", "values": [i]} for i in range(5)]
+        out = charts.set_data(bar_line_bytes(), ["Q1"], series)
+        assert self.kinds_and_names(out) == {"barChart": ["S0", "S1"], "lineChart": ["S2", "S3", "S4"]}
+        c = "{%s}" % charts.NS_C
+        assert [s.get("val") for s in charts.load(out).iter(f"{c}idx")][-5:] == ["0", "1", "2", "3", "4"]
+
+    def test_fewer_series_drop_the_group_left_empty(self):
+        series = [{"name": f"S{i}", "values": [i]} for i in range(2)]
+        out = charts.set_data(bar_line_bytes(), ["Q1"], series)
+        assert self.kinds_and_names(out) == {"barChart": ["S0", "S1"]}
+
+    def test_a_secondary_axis_goes_with_its_group(self):
+        series = [{"name": f"S{i}", "values": [i]} for i in range(2)]
+        out = charts.set_data(combo_bytes(), ["Q1"], series)
+        assert self.kinds_and_names(out) == {"barChart": ["S0", "S1"]}
+        assert charts.read_axis(out, "secondary_value") is None
+        c = "{%s}" % charts.NS_C
+        area = charts.load(out).find(f"{c}chart/{c}plotArea")
+        assert [e.tag.split("}")[1] for e in area] == ["layout", "barChart", "catAx", "valAx"]
+
+    def test_with_as_many_the_secondary_axis_stays(self):
+        series = [{"name": f"S{i}", "values": [i]} for i in range(3)]
+        out = charts.set_data(combo_bytes(), ["Q1"], series)
+        assert charts.read_axis(out, "secondary_value") is not None
 
     def test_a_group_with_no_series_is_refused(self):
         xml = charts.chart_xml(51).replace(

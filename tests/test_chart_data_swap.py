@@ -584,15 +584,16 @@ class TestReplacing:
         assert [s["name"] for s in gvml_charts.read_chart(new)["series"]] == ["X", "Y"]
         assert old.deleted
 
-    def test_a_combo_chart_given_another_count_goes_through_excel(self, charts, monkeypatch):
+    def test_a_combo_chart_given_fewer_series_is_swapped_without_the_empty_type(self, charts, monkeypatch):
+        """One series for a column and a line: the line, left with none, goes."""
         from gvml import charts as gvml_charts
         from gvml import package
 
         raw = package.read(gvml_charts.chart_package("Chart 1", 0, 0, 100, 100, combo_xml()))
         old, copy, seen, run = replace(charts, monkeypatch, package=raw)
-        with pytest.raises(charts._NotCarried, match="takes 2 series"):
-            run()
-        assert not old.deleted and not seen["pasted"]
+        run()
+        assert old.deleted and seen["pasted"]
+        assert gvml_charts.plot_kinds(seen["put"][0][1].chart()) == ["barChart"]
 
     def test_a_combo_with_a_scatter_group_goes_through_excel(self, charts, monkeypatch):
         from gvml import charts as gvml_charts

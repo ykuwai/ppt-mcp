@@ -34,7 +34,7 @@ class ChartTypeError(ValueError):
 
 
 class SeriesCountError(ValueError):
-    """Series for a combo chart that do not match the series it has."""
+    """A combo chart with a plot group that holds no series to fill."""
 
 
 @dataclass(frozen=True)
@@ -818,9 +818,12 @@ def set_data(chart_xml_bytes: bytes, categories: Sequence, series: Sequence[dict
     A combo chart holds more than one plot group, columns and a line, say.
     Its series are taken in the order the plot area holds them, the order
     ``read_chart`` reports, and each new series goes into the group of the
-    old one at its place. Which group a series past the old count would
-    join, or which group would lose one, nothing says, so then there have to
-    be as many series as before, or ``SeriesCountError`` is raised.
+    old one at its place. Series past the old count join the last group, as
+    a series added in Excel takes the type of the last one. With fewer, the
+    last ones go; a group left with none goes too, and so do the axes no
+    group uses any more, so a line on a secondary axis takes its axis with
+    it. A group that holds no series to start with raises
+    ``SeriesCountError``.
     """
     if not series:
         raise ValueError("a chart needs at least one series")
@@ -847,15 +850,11 @@ def set_data(chart_xml_bytes: bytes, categories: Sequence, series: Sequence[dict
     if len(plots) > 1:
         if not all(held):
             raise SeriesCountError("a plot group of this combo chart holds no series")
-        total = sum(len(old) for old in held)
-        if len(series) != total:
-            raise SeriesCountError(
-                f"this chart combines {len(plots)} chart types over {total} series, "
-                f"so it takes {total} series, one for each, not {len(series)}")
         shares, at = [], 0
         for old in held:
             shares.append(list(series[at:at + len(old)]))
             at += len(old)
+        shares[-1].extend(series[at:])
     else:
         shares = [list(series)]
     for plot, entries in zip(plots, shares):
@@ -866,8 +865,17 @@ def set_data(chart_xml_bytes: bytes, categories: Sequence, series: Sequence[dict
 
     first = 0
     for plot, old, entries in zip(plots, held, shares):
+        if not entries:
+            plot_area.remove(plot)
+            continue
         _write_series(plot, old, entries, first, categories)
         first += len(entries)
+    if len(_plots(plot_area)) < len(plots):
+        used = {a.get("val") for p in _plots(plot_area) for a in p.findall(f"{_C}axId")}
+        for axis in [c for c in plot_area if _local(c.tag) in ("catAx", "valAx", "dateAx", "serAx")]:
+            axis_id = axis.find(f"{_C}axId")
+            if axis_id is not None and axis_id.get("val") not in used:
+                plot_area.remove(axis)
 
     _remove(root, "externalData")
     return dump(root)

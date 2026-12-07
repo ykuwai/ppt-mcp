@@ -945,10 +945,9 @@ def _number(label, what: str) -> float:
 def _new_chart_bytes(chart_bytes, chart_type, categories, series) -> bytes:
     """``chart1.xml`` with the new data, the chart's formatting kept.
 
-    Raises ``_NotCarried`` for a stock chart, for a combo chart with a
-    scatter or bubble group in it, and for a combo chart given more or fewer
-    series than it has; and ValueError for data a scatter or bubble chart
-    cannot take.
+    Raises ``_NotCarried`` for a combo chart with a scatter or bubble group
+    in it, or a group that holds no series; and ValueError for data a
+    scatter or bubble chart cannot take.
     """
     kinds = gvml_charts.plot_kinds(chart_bytes)
     if "stockChart" in kinds:
@@ -2294,10 +2293,11 @@ def register_tools(mcp):
         comments, has animations that cannot be copied as they were, is in a
         group that a connector outside it is glued to, or fills a placeholder
         and is animated or has a connector on it, is written through Excel as
-        before. So is a chart combining chart types, columns and a line say,
-        when the call gives it more or fewer series than it has (with as many,
-        each series keeps the type of the one at its place), and a scatter
-        chart whose categories are not numbers. A bubble chart cannot go through Excel, which would
+        before, and so is a scatter chart whose categories are not numbers.
+        In a chart combining chart types, columns and a line say, each series
+        keeps the type and axis of the one at its place; series past the old
+        count take the last one's, and with fewer, a type left with none goes,
+        with its axis. A bubble chart cannot go through Excel, which would
         drop its sizes, so such a call, or one with a series that has no
         'sizes', is refused. `method` says which was used, and `reason` why
         Excel was.
