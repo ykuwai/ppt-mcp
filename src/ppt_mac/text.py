@@ -1124,6 +1124,22 @@ def _format_text_impl(slide_index, shape_name_or_index,
                       color, font_color_theme, highlight_color, char_spacing=None,
                       layout_name=None, design_index=None) -> dict:
     if layout_name is not None:
+        if highlight_color is not None or char_spacing is not None:
+            what = "highlight_color" if highlight_color is not None else "char_spacing"
+            return _refusal(
+                "ppt_format_text",
+                f"{what} on a layout's shape is out of reach on macOS: Apple Events "
+                "answer no shapes for a custom layout, and the VBA add-in that "
+                "reaches them cannot write a highlight or character spacing. "
+                "Nothing was changed.",
+                [
+                    f"Call again without {what}: the other font properties reach "
+                    "a layout's shape through the add-in",
+                    f"Set {what} on the slide's own copy of the text (slide_index, "
+                    "no layout_name)",
+                ],
+                error=f"ppt_format_text cannot take {what} with layout_name on macOS",
+            )
         return layout_target_refusal("ppt_format_text")
     app = ppt._get_app_impl()
     goto_slide(app, slide_index)
@@ -1575,9 +1591,10 @@ def _set_bullet_impl(slide_index, shape_name_or_index, paragraph_index,
 
     warnings = []
     if text_gap is not None and bullet_type_val != ppBulletNone:
-        warning = _set_text_gap(shape, indent_level or 1, text_gap)
-        if warning:
-            warnings.append(warning)
+        for level in _gap_levels(target, paragraph_index, indent_level):
+            warning = _set_text_gap(shape, level, text_gap)
+            if warning:
+                warnings.append(warning)
     measured = _measured_bullet_look(target)
     if measured.get("size") is not None and size is not None \
             and abs(measured["size"] - size) < 0.01:
@@ -1609,6 +1626,24 @@ def _set_bullet_impl(slide_index, shape_name_or_index, paragraph_index,
     if warnings:
         result["warnings"] = warnings
     return result
+
+
+def _gap_levels(target, paragraph_index, indent_level):
+    """The ruler levels a bullet's text gap goes on: the paragraphs' own.
+
+    The ruler keeps one first and left margin per indent level, so a gap set
+    on level 1 leaves a level-2 paragraph's bullet where it was.
+    """
+    if indent_level is not None:
+        return [indent_level]
+    paragraphs = [target] if paragraph_index is not None else _parts(target, k.paragraph)
+    levels = set()
+    for para in paragraphs:
+        try:
+            levels.add(_clean(para.indent_level()) or 1)
+        except CommandError:
+            levels.add(1)
+    return sorted(levels) or [1]
 
 
 def _set_text_gap(shape, level, gap):

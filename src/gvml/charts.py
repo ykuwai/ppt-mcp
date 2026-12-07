@@ -1465,6 +1465,8 @@ _LABEL_ARGS = ("data_label_font_size", "data_label_color", "data_label_bold",
 # data_label_contents to the c:dLbls flags, in the order read_series reports them.
 _CONTENT_FLAGS = (("value", "showVal"), ("percentage", "showPercent"),
                   ("category_name", "showCatName"))
+# The contents data_label_contents cannot name, turned off when it is given.
+_OTHER_CONTENT_FLAGS = ("showSerName", "showLegendKey", "showBubbleSize")
 
 
 def set_series(
@@ -1601,6 +1603,8 @@ def set_series(
     if data_label_contents is not None:
         for key, flag in _CONTENT_FLAGS:
             _insert_ordered(d, _val(flag, 1 if key in data_label_contents else 0), _DLBLS_ORDER)
+        for flag in _OTHER_CONTENT_FLAGS:
+            _insert_ordered(d, _val(flag, 0), _DLBLS_ORDER)
     if data_label_position is not None:
         _insert_ordered(d, _val("dLblPos", LABEL_POSITIONS[data_label_position]), _DLBLS_ORDER)
     if any(v is not None for v in (data_label_font_size, data_label_bold, label_hex)):
