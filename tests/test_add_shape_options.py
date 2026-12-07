@@ -154,7 +154,9 @@ class _Series:
                                       Line=SimpleNamespace())
         self.points = [_Point(points_keep) for _ in range(points)]
         self.labels = SimpleNamespace(ShowValue=True, ShowPercentage=False,
-                                      ShowCategoryName=False, Position=5, Font=self._font)
+                                      ShowCategoryName=False, ShowSeriesName=False,
+                                      ShowLegendKey=False, ShowBubbleSize=False,
+                                      Position=5, Font=self._font)
 
     def DataLabels(self):  # noqa: N802 - COM's name
         return self.labels
