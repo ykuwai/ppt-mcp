@@ -150,20 +150,11 @@ class TestWhenExcelIsStillNeeded:
         placeholder = chart_shape(Type=14)
         assert charts._excel_needed(slide_with([placeholder]), placeholder) is None
 
-    def test_an_animated_placeholder_chart_needs_excel(self, charts, monkeypatch):
-        """Its effects would be copied from a chart that has left by then."""
+    def test_an_animated_placeholder_chart_needs_none(self, charts, monkeypatch):
+        """Its effects wait on a stand-in while it leaves the placeholder."""
         monkeypatch.setattr(charts.ppt, "_get_target_window_impl", lambda: object())
         placeholder = chart_shape(Type=14)
-        reason = charts._excel_needed(slide_with([placeholder], animated=[placeholder]), placeholder)
-        assert reason == "it fills a placeholder and is animated"
-
-    def test_a_placeholder_chart_with_a_connector_needs_excel(self, charts, monkeypatch):
-        monkeypatch.setattr(charts.ppt, "_get_target_window_impl", lambda: object())
-        placeholder = chart_shape(Type=14)
-        ends = SimpleNamespace(BeginConnected=-1, BeginConnectedShape=placeholder, EndConnected=0)
-        connector = SimpleNamespace(Id=8, Type=1, Connector=-1, ConnectorFormat=ends, Child=0)
-        reason = charts._excel_needed(slide_with([placeholder, connector]), placeholder)
-        assert reason == "it fills a placeholder and has a connector on it"
+        assert charts._excel_needed(slide_with([placeholder], animated=[placeholder]), placeholder) is None
 
     def test_a_placeholder_chart_in_a_deck_without_a_window_needs_excel(self, charts, monkeypatch):
         monkeypatch.setattr(charts.ppt, "_get_target_window_impl", lambda: None)

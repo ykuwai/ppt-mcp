@@ -859,12 +859,6 @@ def _why_excel(slide, shape) -> Optional[str]:
     except Exception:  # noqa: BLE001 - not linked as far as can be told
         pass
     if shape.Type == msoPlaceholder:
-        # Its copy goes back into the placeholder once the old one has left
-        # it, so nothing is left to copy the animations from by then.
-        if animation_carry.animated(slide, shape.Id):
-            return "it fills a placeholder and is animated"
-        if any(_attached(slide, c, shape.Id) for c in _connectors(slide.Shapes)):
-            return "it fills a placeholder and has a connector on it"
         if ppt._get_target_window_impl() is None:
             return "it fills a placeholder, and the deck has no window to paste into it"
     # Its animations, the animations it starts and the connectors on it are
@@ -1114,8 +1108,12 @@ def _replace_placeholder_chart(slide, shape, categories, series):
     click actions. Should anything fail once the old chart has gone, the
     original is pasted back into the placeholder the same way, and
     ``_NotCarried`` raised; should that fail too, the error says so.
-    The gate keeps animated charts and charts with connectors on Excel,
-    since their effects are copied from the old chart, gone by then.
+
+    Its animations, the animations it starts and the connectors on it are
+    handed over as for any chart, but the new chart comes only once the old
+    one has gone. So they wait on a duplicate of the old chart, a stand-in,
+    while it leaves, are handed from it to the new chart (or the original
+    put back), and the stand-in goes.
     """
     window = ppt._get_target_window_impl()
     if window is None:
@@ -1128,8 +1126,20 @@ def _replace_placeholder_chart(slide, shape, categories, series):
         ph_type = shape.PlaceholderFormat.Type
         old_z = shape.ZOrderPosition
         old_name = shape.Name
+        animated = animation_carry.animated(slide, shape.Id)
+        connectors = [c for c in _connectors(slide.Shapes) if _attached(slide, c, shape.Id)]
+        timeline_before = animation_carry.timeline(slide, shape.Id) if animated else None
     except Exception as e:  # noqa: BLE001 - then it is not carried over
         raise _NotCarried(f"could not read what it has to take over ({e})") from e
+
+    def ends_of(connector):
+        return _glued_ids(slide, connector)
+
+    def hand_over(source, target, undo):
+        """Give ``target`` the animations and connectors ``source`` has."""
+        if animated:
+            animation_carry.copy_animations(slide, source, target)
+        animation_carry.move_links(slide, source, target, connectors, undo, ends_of)
     try:
         # The copy goes into the placeholder with it selected, and PowerPoint
         # selects only in the window in front. Asked now, while the chart is
@@ -1154,9 +1164,29 @@ def _replace_placeholder_chart(slide, shape, categories, series):
         strip_package_ids(package)
         raw = package.to_bytes()
 
-        known = _shape_ids(slide)
+        stand_in = None
+        if animated or connectors:
+            parked = []
+            try:
+                stand_in = shape.Duplicate().Item(1)
+                hand_over(shape, stand_in, parked)
+            except Exception as e:  # noqa: BLE001 - nothing has left yet
+                unmoved = animation_carry.put_back(parked)
+                if stand_in is not None:
+                    try:
+                        stand_in.Delete()
+                    except Exception:  # noqa: BLE001 - named below
+                        unmoved.append(f"delete the shape '{stand_in.Name}', a copy of the chart")
+                if unmoved:
+                    raise RuntimeError(
+                        f"The chart's animations and connectors could not be set aside ({e}), "
+                        f"and not all of it could be undone: {'; '.join(unmoved)}.") from e
+                raise _NotCarried(f"its animations and connectors could not be set aside ({e})") from e
+
+        known = _shape_ids(slide) - ({stand_in.Id} if stand_in is not None else set())
         shape.Delete()
         new = None
+        moved = []
         try:
             new = _paste_into_placeholder(slide, window, ph_type, known, raw)
             problem, renamed = _check_chart_data(new.Chart, categories, series)
@@ -1168,7 +1198,15 @@ def _replace_placeholder_chart(slide, shape, categories, series):
             failed = _carry_over(state, new)
             if failed:
                 raise _NotCarried(f"could not carry over {', '.join(failed)}")
+            if stand_in is not None:
+                hand_over(stand_in, new, moved)
+                if animated and animation_carry.timeline(
+                        slide, new.Id, leave_out=stand_in.Id) != timeline_before:
+                    raise _NotCarried("its animations did not come over as they were")
         except Exception as e:
+            if isinstance(e, animation_carry.NotCarried):
+                e = _NotCarried(str(e))
+            animation_carry.put_back(moved)
             if new is not None:
                 try:
                     new.Delete()
@@ -1191,11 +1229,28 @@ def _replace_placeholder_chart(slide, shape, categories, series):
                     f"'{back.Name}' in its old place, outside the placeholder. Nothing was "
                     "written.") from e
             back.Name = old_name
+            if stand_in is not None:
+                try:
+                    hand_over(stand_in, back, [])
+                    stand_in.Delete()
+                except Exception as again:  # noqa: BLE001 - named in the error
+                    raise RuntimeError(
+                        f"The chart's copy could not be finished ({e}). The original is back "
+                        f"in its placeholder, but its animations and connectors could not be "
+                        f"handed back to it ({again}): they are on '{stand_in.Name}', a copy "
+                        "of the chart beside it. Nothing was written.") from e
             not_carried = e if isinstance(e, _NotCarried) else _NotCarried(str(e))
             # The original is a new shape now; the caller writes through Excel
             # to it, not to the one that left.
             not_carried.shape = back
             raise not_carried from e
+        if stand_in is not None:
+            try:
+                stand_in.Delete()
+            except Exception as e:  # noqa: BLE001 - named in the error
+                raise RuntimeError(
+                    f"The chart has the new data, but the copy of the old one that held its "
+                    f"animations meanwhile could not be removed ({e}): delete '{stand_in.Name}'.") from e
     # The new chart is left selected, as pasting it by hand leaves it.
     warnings = [w for w in (renamed,) if w]
     if new.ZOrderPosition != old_z:
@@ -2366,9 +2421,8 @@ def register_tools(mcp):
         `previous_shape_id`). A chart in a group is swapped with its whole
         group, which keeps its items' names and tags; a chart that fills a
         placeholder goes back into it. A chart that sits on a slide with
-        comments, has animations that cannot be copied as they were, or fills a placeholder
-        and is animated or has a connector on it, is written through Excel as
-        before, and so is a scatter chart whose categories are not numbers.
+        comments, or has animations that cannot be copied as they were, is
+        written through Excel as before, and so is a scatter chart whose categories are not numbers.
         In a chart combining chart types, columns and a line say, each series
         keeps the type and axis of the one at its place; series past the old
         count take the last one's, and with fewer, a type left with none goes,
