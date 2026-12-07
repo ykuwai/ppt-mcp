@@ -895,3 +895,61 @@ class TestWhatACommentIsAnchoredTo:
     def test_only_the_slide_asked_about(self, charts, tmp_path):
         path = self.deck(tmp_path, self.on_shape(257, "graphicFrameMk", 2))
         assert charts.comment_anchor_ids(path, 256) == set()
+
+
+class TestAPlaceholderChartInADeckBehind:
+    """The placeholder is selected to paste into, and PowerPoint selects only
+    in the window in front: the deck's is brought there, then the user's
+    put back."""
+
+    def setup(self, charts, monkeypatch, selects, inner):
+        events = []
+        window = SimpleNamespace(Activate=lambda: events.append("deck in front"))
+        previous = SimpleNamespace(Activate=lambda: events.append("user's back"))
+        app = SimpleNamespace(ActiveWindow=previous)
+        monkeypatch.setattr(charts.ppt, "_get_target_window_impl", lambda: window)
+        monkeypatch.setattr(charts.ppt, "_get_app_impl", lambda: app)
+        monkeypatch.setattr(charts, "_replace_placeholder_chart_in", inner(events))
+        answers = iter(selects)
+
+        def select():
+            if not next(answers):
+                raise RuntimeError("To select a shape, its view must be active.")
+        shape = chart_shape(Type=14)
+        shape.Select = select
+        return shape, events
+
+    def test_in_front_already_nothing_moves(self, charts, monkeypatch):
+        shape, events = self.setup(charts, monkeypatch, [True], lambda events: (
+            lambda *a: events.append("swapped") or ("new", [])))
+        assert charts._replace_placeholder_chart(None, shape, CATS, SERIES) == ("new", [])
+        assert events == ["swapped"]
+
+    def test_behind_it_is_brought_in_front_and_the_user_s_put_back(self, charts, monkeypatch):
+        shape, events = self.setup(charts, monkeypatch, [False], lambda events: (
+            lambda *a: events.append("swapped") or ("new", [])))
+        charts._replace_placeholder_chart(None, shape, CATS, SERIES)
+        assert events == ["deck in front", "swapped", "user's back"]
+
+    def test_the_user_s_window_comes_back_when_the_swap_fails(self, charts, monkeypatch):
+        def inner(events):
+            def fail(*a):
+                events.append("swap failed")
+                raise charts._NotCarried("forced")
+            return fail
+        shape, events = self.setup(charts, monkeypatch, [False], inner)
+        with pytest.raises(charts._NotCarried, match="forced"):
+            charts._replace_placeholder_chart(None, shape, CATS, SERIES)
+        assert events == ["deck in front", "swap failed", "user's back"]
+
+    def test_an_error_in_front_is_not_taken_for_a_window_behind(self, charts, monkeypatch):
+        """A swap that failed halfway is never run a second time."""
+        def inner(events):
+            def fail(*a):
+                events.append("swap failed")
+                raise RuntimeError("the original could not be put back")
+            return fail
+        shape, events = self.setup(charts, monkeypatch, [True, True], inner)
+        with pytest.raises(RuntimeError, match="could not be put back"):
+            charts._replace_placeholder_chart(None, shape, CATS, SERIES)
+        assert events == ["swap failed"]
