@@ -72,6 +72,15 @@ class Sequence:
         return self.effects[i - 1]
 
 
+def group_of(items, shape_id=9, name="Panel"):
+    """A top-level group of ``items``, as COM lists them: every leaf."""
+    group = SimpleNamespace(Id=shape_id, Name=name, Type=6, Connector=0, Child=0)
+    group.GroupItems = type("Items", (), {
+        "Count": property(lambda self: len(items)),
+        "__call__": lambda self, i: items[i - 1]})()
+    return group
+
+
 def slide_with(shapes, animated=(), interactive=(), comments=0):
     sequences = [Sequence(interactive)] if interactive else []
     slide = SimpleNamespace(
@@ -120,11 +129,55 @@ class TestWhenExcelIsStillNeeded:
         shape.Chart.ChartData.IsLinked = True
         assert "linked" in charts._excel_needed(slide_with([shape]), shape)
 
-    def test_a_placeholder_and_a_group(self, charts):
+    def test_a_placeholder_chart_needs_none(self, charts, monkeypatch):
+        """Its copy is pasted back into the placeholder (#323)."""
+        monkeypatch.setattr(charts.ppt, "_get_target_window_impl", lambda: object())
         placeholder = chart_shape(Type=14)
-        assert "placeholder" in charts._excel_needed(slide_with([placeholder]), placeholder)
-        grouped = chart_shape(Child=-1)
-        assert "group" in charts._excel_needed(slide_with([grouped]), grouped)
+        assert charts._excel_needed(slide_with([placeholder]), placeholder) is None
+
+    def test_an_animated_placeholder_chart_needs_excel(self, charts, monkeypatch):
+        """Its effects would be copied from a chart that has left by then."""
+        monkeypatch.setattr(charts.ppt, "_get_target_window_impl", lambda: object())
+        placeholder = chart_shape(Type=14)
+        reason = charts._excel_needed(slide_with([placeholder], animated=[placeholder]), placeholder)
+        assert reason == "it fills a placeholder and is animated"
+
+    def test_a_placeholder_chart_with_a_connector_needs_excel(self, charts, monkeypatch):
+        monkeypatch.setattr(charts.ppt, "_get_target_window_impl", lambda: object())
+        placeholder = chart_shape(Type=14)
+        ends = SimpleNamespace(BeginConnected=-1, BeginConnectedShape=placeholder, EndConnected=0)
+        connector = SimpleNamespace(Id=8, Type=1, Connector=-1, ConnectorFormat=ends, Child=0)
+        reason = charts._excel_needed(slide_with([placeholder, connector]), placeholder)
+        assert reason == "it fills a placeholder and has a connector on it"
+
+    def test_a_placeholder_chart_in_a_deck_without_a_window_needs_excel(self, charts, monkeypatch):
+        monkeypatch.setattr(charts.ppt, "_get_target_window_impl", lambda: None)
+        placeholder = chart_shape(Type=14)
+        reason = charts._excel_needed(slide_with([placeholder]), placeholder)
+        assert reason == "it fills a placeholder, and the deck has no window to paste into it"
+
+    def test_a_grouped_chart_needs_none(self, charts):
+        """The whole group is copied and pasted back."""
+        chart = chart_shape(Child=-1, shape_id=3)
+        box = SimpleNamespace(Id=4, Type=1, Connector=0, Child=-1, Name="Box")
+        group = group_of([chart, box])
+        assert charts._excel_needed(slide_with([group]), chart) is None
+
+    def test_a_connector_inside_the_group_comes_along(self, charts):
+        chart = chart_shape(Child=-1, shape_id=3)
+        ends = SimpleNamespace(BeginConnected=-1, BeginConnectedShape=chart, EndConnected=0)
+        inside = SimpleNamespace(Id=5, Type=1, Connector=-1, ConnectorFormat=ends, Child=-1)
+        group = group_of([chart, inside])
+        assert charts._excel_needed(slide_with([group]), chart) is None
+
+    def test_a_connector_outside_glued_to_the_group_needs_excel(self, charts):
+        chart = chart_shape(Child=-1, shape_id=3)
+        box = SimpleNamespace(Id=4, Type=1, Connector=0, Child=-1, Name="Box")
+        ends = SimpleNamespace(BeginConnected=-1, BeginConnectedShape=box, EndConnected=0)
+        outside = SimpleNamespace(Id=8, Type=1, Connector=-1, ConnectorFormat=ends, Child=0)
+        group = group_of([chart, box])
+        reason = charts._excel_needed(slide_with([group, outside]), chart)
+        assert reason == "a connector outside its group is glued to a shape in the group"
 
     def test_animations_and_connectors_no_longer_need_it(self, charts):
         """They are handed to the copy (#343)."""
@@ -642,3 +695,37 @@ class TestReadingTheChartBack:
         chart = chart_of(5, Series("S", [3, 5, 2], ["X", "Y", "Z"]))
         assert charts._read_chart_data(chart) == (
             ["X", "Y", "Z"], [{"name": "S", "values": [3, 5, 2]}])
+
+
+class TestTheChartsPartInAGroupsCopy:
+    def two_charts(self):
+        """A copied group of two charts: the drawing refers to each by r:id."""
+        from gvml import charts as gvml_charts
+        from gvml import package
+
+        raw = package.read(gvml_charts.chart_package("A", 0, 0, 100, 100, gvml_charts.chart_xml(51)))
+        drawing = raw.drawing_part()
+        rels = drawing.rsplit("/", 1)[0] + "/_rels/" + drawing.rsplit("/", 1)[1] + ".rels"
+        first = next(r for r in raw.relationships(drawing) if r.target.endswith("chart1.xml"))
+        raw.parts["clipboard/charts/chart2.xml"] = gvml_charts.chart_xml(5).encode()
+        raw.parts[rels] = raw.parts[rels].replace(
+            b"</Relationships>",
+            b'<Relationship Id="rIdTwo" Type="http://schemas.openxmlformats.org/officeDocument/2006/'
+            b'relationships/chart" Target="../charts/chart2.xml"/></Relationships>')
+        xml = raw.parts[drawing].decode()
+        ref = f'r:id="{first.id}"'
+        at = xml.index(ref) + len(ref)
+        end = xml.index("/>", at) + 2
+        tag_start = xml.rindex("<", 0, at)
+        second = xml[tag_start:end].replace(ref, 'r:id="rIdTwo"')
+        raw.parts[drawing] = (xml[:end] + second + xml[end:]).encode()
+        return raw
+
+    def test_each_chart_by_its_place(self, charts):
+        raw = self.two_charts()
+        assert charts._chart_part_of(raw, 0).endswith("chart1.xml")
+        assert charts._chart_part_of(raw, 1).endswith("chart2.xml")
+
+    def test_a_place_past_the_charts_is_not_carried(self, charts):
+        with pytest.raises(charts._NotCarried, match="holds 2 charts"):
+            charts._chart_part_of(self.two_charts(), 2)
