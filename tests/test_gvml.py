@@ -634,8 +634,8 @@ class TestChartTypeIsSwappedUnderTheData:
         }
 
     def test_a_kind_without_a_template_is_named(self):
-        with pytest.raises(charts.ChartTypeError, match="-4100"):
-            charts.set_type(chart_bytes(), -4100)
+        with pytest.raises(charts.ChartTypeError, match="88"):
+            charts.set_type(chart_bytes(), 88)
 
 
 class TestPlotKinds:
@@ -647,7 +647,8 @@ class TestPlotKinds:
         assert charts.plot_count(xml.encode()) == 2
 
     def test_a_kind_gvml_cannot_add_takes_new_data(self):
-        """3-D area has no template here, and its series are rewritten all the same."""
+        """A plot made elsewhere has its series rewritten all the same: an area
+        chart renamed 3-D, without the 3-D view a template would give it."""
         xml = charts.chart_xml(1).replace("c:areaChart>", "c:area3DChart>").encode()
         out = charts.set_data(xml, ["x", "y"], [{"name": "S", "values": [5, 6]}])
         assert charts.plot_kinds(out) == ["area3DChart"]

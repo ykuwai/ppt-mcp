@@ -260,9 +260,9 @@ class TestAddChart:
         from ppt_mac.charts import _add_chart_impl
 
         with _no_powerpoint():
-            result = _add_chart_impl(1, -4100, 50, 50, 500, 350)
+            result = _add_chart_impl(1, 88, 50, 50, 500, 350)
 
-        assert result["error"] == "ppt_add_chart cannot draw chart_type -4100 on macOS"
+        assert result["error"] == "ppt_add_chart cannot draw chart_type 88 on macOS"
         assert "column" in result["reason"] and "pie" in result["reason"]
         assert "success" not in result
 
