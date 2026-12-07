@@ -38,15 +38,22 @@ SMOOTH_TYPES = frozenset({72, 73})
 BUBBLE_TYPES = frozenset({15, 87})                # bubble, with a 3-D effect
 # Every type pasted rather than added with AddChart2: those gvml writes.
 CHART_TYPES = frozenset(_gvml.supported_types())
+# A stock chart's series mean their place: what each one is, in order. The
+# kinds with volume plot it as columns of their own, ahead of the rest.
+STOCK_ROLES: dict[int, tuple] = {
+    88: ("high", "low", "close"),
+    89: ("open", "high", "low", "close"),
+    90: ("volume", "high", "low", "close"),
+    91: ("volume", "open", "high", "low", "close"),
+}
+STOCK_TYPES = frozenset(STOCK_ROLES)
+# 3-D surface and contour: their colours are their bands', and the swap
+# keeps every band's format, where Excel was seen to drop one.
+FILLED_SURFACE_TYPES = frozenset({83, 85})
 # Every type whose data is swapped without Excel. Swapping rewrites the
 # series of the chart's own XML, so it needs no template, only series that
-# are categories and values. Stock charts stay on Excel: the place of each of
-# their series says what it is (high, low, close). Filled surface charts
-# (contour and 3-D surface) stay too: PowerPoint colours their bands anew from
-# the values, so the copy never shows the old colours.
-STOCK_TYPES = frozenset({88, 89, 90, 91})
-FILLED_SURFACE_TYPES = frozenset({83, 85})       # 3-D surface, contour
-SWAPPED_TYPES = CHART_TYPES - FILLED_SURFACE_TYPES
+# are categories and values; a stock chart's keep their places.
+SWAPPED_TYPES = CHART_TYPES | STOCK_TYPES
 
 # AddChart2 gives these five dates and two series, not four categories and
 # three; a radar chart also puts its legend at the top.

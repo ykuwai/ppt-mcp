@@ -104,20 +104,16 @@ class TestWhenExcelIsStillNeeded:
         (-4169, False), (74, False), (15, False), (87, False), (54, False), (-4102, False),
         (-4100, False), (60, False), (-4098, False), (70, False), (68, False),
         (99, False), (92, False), (112, False), (84, False), (86, False),
-        (83, True), (85, True),
-        (88, True), (89, True), (90, True), (91, True), (118, True),
+        (83, False), (85, False),
+        (88, False), (89, False), (90, False), (91, False), (118, True),
     ])
-    def test_only_stock_filled_surface_and_unknown_types_do(self, charts, chart_type, needed):
-        """Swapping rewrites the chart's own series, so a type gvml has no
-        template for, such as 3-D area, cone or wireframe, needs no Excel. A
-        filled surface chart comes back in other colours, so it stays on Excel."""
+    def test_only_unknown_types_do(self, charts, chart_type, needed):
+        """Swapping rewrites the chart's own series, so it needs no template.
+        Filled surfaces keep their band formats in the copy, and a stock
+        chart's series keep their places (#323); a type not listed, such as
+        the Office 2016 kinds, still goes through Excel."""
         shape = chart_shape(chart_type=chart_type)
         assert (charts._excel_needed(slide_with([shape]), shape) is not None) is needed
-
-    @pytest.mark.parametrize("chart_type", [88, 89, 90, 91])
-    def test_a_stock_chart_is_named_as_one(self, charts, chart_type):
-        shape = chart_shape(chart_type=chart_type)
-        assert "stock chart" in charts._excel_needed(slide_with([shape]), shape)
 
     def test_linked_data(self, charts):
         shape = chart_shape()
@@ -269,10 +265,29 @@ def replace(charts, monkeypatch, *, check=None, carry=None, fail_at=None, copy_z
     if state is not None:
         monkeypatch.setattr(charts, "_shape_state", state)
     shown = iter(colours or [[(1, 2)], [(1, 2)]])
-    monkeypatch.setattr(charts, "_series_colours", lambda chart: next(shown))
+    seen["lines"] = []
+    monkeypatch.setattr(charts, "_series_colours",
+                        lambda chart, lines=True: seen["lines"].append(lines) or next(shown))
     pres = SimpleNamespace(PageSetup=SimpleNamespace(SlideWidth=960, SlideHeight=540))
     run = lambda: charts._replace_chart_data("app", pres, slide, old, categories, series)  # noqa: E731
     return old, copy, seen, run
+
+
+def stock_xml(volume=False):
+    """A stock chart as AddChart2 writes one: a column plot of volume first
+    when it has one, then the stock plot of high, low and close."""
+    from gvml import charts as gvml_charts
+
+    xml = gvml_charts.chart_xml(4)
+    line = xml[xml.index("<c:lineChart>"):xml.index("</c:lineChart>") + len("</c:lineChart>")]
+    sers = line[line.index("<c:ser>"):line.rindex("</c:ser>") + len("</c:ser>")]
+    stock = line.replace("c:lineChart>", "c:stockChart>").replace('<c:grouping val="standard"/>', "")
+    if volume:
+        bar = ('<c:barChart><c:barDir val="col"/><c:grouping val="clustered"/>'
+               '<c:varyColors val="0"/>' + sers[:sers.index("</c:ser>") + 8]
+               + '<c:axId val="10"/><c:axId val="20"/></c:barChart>')
+        stock = bar + stock
+    return xml.replace(line, stock)
 
 
 class TestReplacing:
@@ -436,16 +451,30 @@ class TestReplacing:
         assert gvml_charts.read_chart(new)["categories"] == CATS
         assert old.deleted
 
-    def test_a_stock_chart_goes_through_excel(self, charts, monkeypatch):
+    def test_a_stock_chart_keeps_its_series_in_their_places(self, charts, monkeypatch):
         from gvml import charts as gvml_charts
         from gvml import package
 
-        xml = gvml_charts.chart_xml(4).replace("c:lineChart>", "c:stockChart>")
+        xml = stock_xml(volume=True)
         raw = package.read(gvml_charts.chart_package("Chart 1", 0, 0, 100, 100, xml))
-        old, copy, seen, run = replace(charts, monkeypatch, package=raw)
-        with pytest.raises(charts._NotCarried, match="stock chart"):
-            run()
-        assert not old.deleted and not seen["pasted"]
+        stock = [{"name": n, "values": [1, 2]} for n in ("Volume", "High", "Low", "Close")]
+        old, copy, seen, run = replace(charts, monkeypatch, chart_type=90, package=raw, series=stock)
+        run()
+        new = seen["put"][0][1].chart()
+        assert gvml_charts.plot_kinds(new) == ["barChart", "stockChart"]
+        data = gvml_charts.read_chart(new)
+        assert [s["name"] for s in data["series"]] == ["Volume", "High", "Low", "Close"]
+        assert old.deleted
+
+    def test_a_filled_surface_is_judged_by_its_fills(self, charts, monkeypatch):
+        """Its series' lines turn white on any new data, through Excel too."""
+        old, copy, seen, run = replace(charts, monkeypatch, chart_type=83,
+                                       package=copied(83), colours=[[(1, None)], [(1, None)]])
+        run()
+        assert seen["lines"] == [False, False] and old.deleted
+        old, copy, seen, run = replace(charts, monkeypatch, chart_type=51)
+        run()
+        assert seen["lines"] == [True, True], "other charts compare their lines too"
 
     def test_a_combo_chart_goes_through_excel(self, charts, monkeypatch):
         old, copy, seen, run = replace(charts, monkeypatch, package=copied(plots=2))
@@ -560,6 +589,18 @@ class TestTheResultSaysWhatWasDone:
             charts._set_chart_data_impl(
                 1, "Chart 1", ["1", "2"], [{"name": "S", "values": [1, 2], "sizes": [3, 4]}])
         assert written == [], "nothing was written"
+
+    @pytest.mark.parametrize("chart_type, count", [(88, 3), (89, 4), (90, 4), (91, 5)])
+    def test_a_stock_chart_takes_as_many_series_as_it_has(self, charts, monkeypatch, chart_type, count):
+        shape = chart_shape(chart_type=chart_type)
+        self.deck(charts, monkeypatch, shape)
+        written = []
+        monkeypatch.setattr(charts, "_replace_chart_data", lambda *a: written.append(a))
+        monkeypatch.setattr(charts, "_set_chart_data_through_excel", lambda *a: written.append(a))
+        two = [{"name": f"S{i}", "values": [1, 2]} for i in range(count - 1)]
+        with pytest.raises(ValueError, match=rf"takes {count} series, in this order: .*close.*Nothing was changed"):
+            charts._set_chart_data_impl(1, "Chart 1", ["1", "2"], two)
+        assert written == []
 
     def test_a_bubble_chart_with_no_sizes_is_refused_too(self, charts, monkeypatch):
         shape = chart_shape(chart_type=15)

@@ -650,6 +650,26 @@ class TestChartEditors:
             {"name": "North", "values": [1.0, 2.0]}, {"name": "South", "values": [3.0, 4.0]},
         ]
 
+    def test_a_stock_chart_keeps_its_series_in_their_places(self):
+        """Volume stays in its column plot, the rest in the stock plot (#323)."""
+        import sys as _sys
+        from gvml import Package, charts
+        from ppt_mac.charts import _set_chart_data_impl
+
+        _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from test_chart_data_swap import stock_xml
+
+        raw = charts.chart_package("Stock", 0, 0, 100, 100, stock_xml(volume=True))
+        names = ("Volume", "High", "Low", "Close")
+        with _fake_deck(shapes=[("Stock", "chart", raw)]) as deck:
+            result = _set_chart_data_impl(1, "Stock", ["d1", "d2"], [
+                {"name": n, "values": [i, i + 1]} for i, n in enumerate(names)])
+
+        assert result["success"] is True
+        chart = Package.from_bytes(deck.shapes[0].package).chart()
+        assert charts.plot_kinds(chart) == ["barChart", "stockChart"]
+        assert [s["name"] for s in charts.read_chart(chart)["series"]] == list(names)
+
     def test_a_series_without_values_is_refused_before_anything_is_copied(self):
         from ppt_mac.charts import _set_chart_data_impl
 

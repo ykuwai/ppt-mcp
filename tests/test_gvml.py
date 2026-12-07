@@ -1336,3 +1336,39 @@ class TestNodeEdits:
         _, path = fixture_path()
         with pytest.raises(ValueError, match="out of range \\(shape has 9 nodes\\)"):
             call(path)
+
+
+class TestStockData:
+    """A stock chart's series mean their place (#323)."""
+
+    def stock(self, volume):
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from test_chart_data_swap import stock_xml
+
+        return stock_xml(volume).encode()
+
+    def test_the_series_fill_the_plots_in_order(self):
+        out = charts.set_stock_data(self.stock(True), ["d1", "d2"], [
+            {"name": n, "values": [i, i + 1]} for i, n in enumerate(("Volume", "High", "Low", "Close"))])
+        root = ET.fromstring(out)
+        bar, stock = [p for p in root.find(f"{C}chart/{C}plotArea") if p.tag.endswith("Chart")]
+        assert [s.find(f"{C}tx").findtext(f".//{C}v") for s in bar.findall(f"{C}ser")] == ["Volume"]
+        assert [s.find(f"{C}tx").findtext(f".//{C}v") for s in stock.findall(f"{C}ser")] == ["High", "Low", "Close"]
+        idx = [s.find(f"{C}idx").get("val") for p in (bar, stock) for s in p.findall(f"{C}ser")]
+        assert idx == ["0", "1", "2", "3"], "numbered across the plots, as a workbook's columns"
+        assert stock.find(f"{C}ser/{C}val//{C}f").text == "Sheet1!$C$2:$C$3"
+        assert charts.external_data_id(out) is None
+
+    def test_another_count_is_refused(self):
+        with pytest.raises(ValueError, match="has 3 series, and 2 were given"):
+            charts.set_stock_data(self.stock(False), ["d1"], [
+                {"name": "H", "values": [1]}, {"name": "L", "values": [1]}])
+
+    def test_values_must_match_the_categories(self):
+        with pytest.raises(ValueError, match="1 values for 2 categories"):
+            charts.set_stock_data(self.stock(False), ["d1", "d2"], [
+                {"name": n, "values": [1]} for n in ("H", "L", "C")])
+
+    def test_a_chart_without_a_stock_plot_is_not_one(self):
+        with pytest.raises(charts.PackageError, match="no stock plot"):
+            charts.set_stock_data(charts.chart_xml(4).encode(), ["d1"], [{"name": "S", "values": [1]}])

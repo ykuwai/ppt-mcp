@@ -316,8 +316,11 @@ def test_surfaces(chart_type, tag, wireframe, rot_x):
     assert labels == ("none" if rot_x == "90" else "nextTo"), "a contour's value axis is a point"
 
 
-def test_filled_surfaces_still_set_their_data_through_excel():
-    # Written without Excel, but their bands are coloured anew from the
-    # values, so a copy with new data does not keep them (step 2 of #323).
-    assert {83, 85} & chart_defaults.SWAPPED_TYPES == set()
-    assert {84, 86} <= chart_defaults.SWAPPED_TYPES
+def test_every_type_s_data_is_swapped_without_excel():
+    # Filled surfaces and stock charts too (#323).
+    assert chart_defaults.SWAPPED_TYPES == PASTED | {88, 89, 90, 91}
+
+
+def test_each_stock_kind_names_its_series_in_order():
+    assert chart_defaults.STOCK_ROLES[88] == ("high", "low", "close")
+    assert chart_defaults.STOCK_ROLES[91] == ("volume", "open", "high", "low", "close")

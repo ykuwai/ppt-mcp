@@ -808,8 +808,6 @@ def _attached(connector, shape_id) -> bool:
 
 def _why_excel(slide, shape) -> Optional[str]:
     chart = shape.Chart
-    if chart.ChartType in chart_defaults.STOCK_TYPES:
-        return "it is a stock chart, whose series mean their place"
     if chart.ChartType not in chart_defaults.SWAPPED_TYPES:
         return f"its type ({CHART_TYPE_NAMES.get(chart.ChartType, chart.ChartType)}) is not swapped without Excel"
     try:
@@ -888,12 +886,18 @@ def _carry_over(state, shape) -> list:
     return failed
 
 
-def _series_colours(chart) -> list:
-    """The fill and line colour of each series, as shown."""
+def _series_colours(chart, lines: bool = True) -> list:
+    """The fill and line colour of each series, as shown.
+
+    ``lines`` False leaves the line colour out. A filled surface chart draws
+    its colours from its bands, and PowerPoint sets its series' line colour
+    anew whenever its data changes, through Excel just the same (black before,
+    white after, measured on PowerPoint 16), so comparing it says nothing.
+    """
     out = []
     for i in range(1, chart.SeriesCollection().Count + 1):
         series = chart.SeriesCollection(i).Format
-        out.append((series.Fill.ForeColor.RGB, series.Line.ForeColor.RGB))
+        out.append((series.Fill.ForeColor.RGB, series.Line.ForeColor.RGB if lines else None))
     return out
 
 
@@ -917,7 +921,9 @@ def _new_chart_bytes(chart_bytes, chart_type, categories, series) -> bytes:
     """
     kinds = gvml_charts.plot_kinds(chart_bytes)
     if "stockChart" in kinds:
-        raise _NotCarried("it is a stock chart, whose series mean their place")
+        # Its series keep their places, across its plots (volume, then
+        # the stock plot); their count was checked before anything else.
+        return gvml_charts.set_stock_data(chart_bytes, categories, series)
     groups = len(kinds)
     if groups != 1:
         raise _NotCarried(f"it has {groups} plot groups, and only the first would get the data")
@@ -950,8 +956,9 @@ def _replace_chart_data(app, pres, slide, shape, categories, series):
     try:
         state = _shape_state(shape)
         old_z = shape.ZOrderPosition
-        colours = _series_colours(shape.Chart)
         chart_type = shape.Chart.ChartType
+        lines = chart_type not in chart_defaults.FILLED_SURFACE_TYPES
+        colours = _series_colours(shape.Chart, lines)
         old_id = shape.Id
         animated = animation_carry.animated(slide, old_id)
         connectors = [c for c in _connectors(slide.Shapes) if _attached(c, old_id)]
@@ -981,7 +988,7 @@ def _replace_chart_data(app, pres, slide, shape, categories, series):
         problem, renamed = _check_chart_data(new.Chart, categories, series)
         if problem:
             raise _NotCarried(f"the copy does not show the data ({problem})")
-        now = _series_colours(new.Chart)
+        now = _series_colours(new.Chart, lines)
         if now[:len(colours)] != colours[:len(now)]:
             raise _NotCarried("its series came back in other colours")
         failed = _carry_over(state, new)
@@ -1054,6 +1061,13 @@ def _set_chart_data_impl(slide_index, shape_name_or_index, categories, series):
     pres = ppt._get_pres_impl()
     slide = pres.Slides(slide_index)
     shape = _get_chart_shape(slide, shape_name_or_index)
+
+    roles = chart_defaults.STOCK_ROLES.get(shape.Chart.ChartType)
+    if roles and len(series) != len(roles):
+        raise ValueError(
+            f"{'An' if roles[0][0] in 'aeiou' else 'A'} {'-'.join(roles)} stock chart takes {len(roles)} series, in this order: {', '.join(roles)}; "
+            f"{len(series)} were given. Its series mean their place, and another count "
+            "would make another kind of chart. Nothing was changed.")
 
     if shape.Chart.ChartType in chart_defaults.BUBBLE_TYPES:
         missing = [s.get("name") for s in series if "sizes" not in s]
@@ -2004,6 +2018,9 @@ def register_tools(mcp):
         numeric values. The number of values in each series should match the
         number of categories.
         Example series: [{"name": "Revenue", "values": [100, 200, 150, 300]}]
+        A stock chart takes as many series as it has, in their order: high,
+        low, close, with open before them and volume first on the kinds that
+        have them.
         On Windows the chart is read back afterwards, and the call fails when
         it does not show the data written. Labels Excel reads differently, such
         as text it takes for a date, come back in `warning`.
@@ -2014,9 +2031,8 @@ def register_tools(mcp):
         on it. The copy has a new shape id, given as `shape_id` (the old one as
         `previous_shape_id`). A chart that is grouped, in a placeholder, sits
         on a slide with comments, has animations that cannot be copied as
-        they were, combines more than one chart type, or is a stock chart or
-        a filled surface chart, is
-        written through Excel as before, and so is a scatter chart whose categories
+        they were, or combines more than one chart type (a stock chart with
+        volume aside), is written through Excel as before, and so is a scatter chart whose categories
         are not numbers. A bubble chart cannot go through Excel, which would
         drop its sizes, so such a call, or one with a series that has no
         'sizes', is refused. `method` says which was used, and `reason` why
