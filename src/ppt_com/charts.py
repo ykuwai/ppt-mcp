@@ -1981,9 +1981,8 @@ def register_tools(mcp):
         bubble, 3d_column, 3d_pie, 3d_line, and variants (e.g. column_stacked,
         line_markers, pie_exploded). You can also pass an XlChartType integer.
         All positions and sizes are in points (72 points = 1 inch).
-        On Windows the chart is pasted without starting Excel. The types that
-        still open Excel (3-D area and bar, cone, cylinder, pyramid, stock,
-        surface and the like) can first wait up to 15 s for the previous
+        On Windows the chart is pasted without starting Excel. Stock charts
+        still open Excel, and can first wait up to 15 s for the previous
         chart's Excel to close.
         """
         return await run_offloaded(add_chart, params)

@@ -116,9 +116,9 @@ class TestTheToolsSayWhenItWasLeftOpen:
 
     def test_add_chart(self, monkeypatch):
         charts = self.deck(monkeypatch, Workbook(failures=99))
-        assert "warning" in charts._add_chart_impl(1, 70, 0, 0, 100, 100)  # 3-D area: still AddChart2
+        assert "warning" in charts._add_chart_impl(1, 88, 0, 0, 100, 100)  # stock: still AddChart2
         charts = self.deck(monkeypatch, Workbook(failures=0))
-        assert "warning" not in charts._add_chart_impl(1, 70, 0, 0, 100, 100)  # 3-D area: still AddChart2
+        assert "warning" not in charts._add_chart_impl(1, 88, 0, 0, 100, 100)  # stock: still AddChart2
 
     def test_set_chart_data(self, monkeypatch):
         charts = self.deck(monkeypatch, Workbook(failures=99))
@@ -251,7 +251,7 @@ class TestExcelIsLetGoOfOnceItHasEnded:
 
     def test_add_chart_hands_over_the_closed_workbook(self, monkeypatch):
         charts, workbook, handed = self.deck(monkeypatch)
-        charts._add_chart_impl(1, 70, 0, 0, 100, 100)  # 3-D area: still AddChart2
+        charts._add_chart_impl(1, 88, 0, 0, 100, 100)  # stock: still AddChart2
         assert workbook.closed
         assert handed == ["waited", ([workbook], 4321)]
 
@@ -268,7 +268,7 @@ class TestExcelIsLetGoOfOnceItHasEnded:
     def test_with_no_excel_window_there_is_no_process(self, monkeypatch):
         charts, workbook, handed = self.deck(monkeypatch)
         del workbook.Application
-        charts._add_chart_impl(1, 70, 0, 0, 100, 100)  # 3-D area: still AddChart2
+        charts._add_chart_impl(1, 88, 0, 0, 100, 100)  # stock: still AddChart2
         assert handed == ["waited", ([workbook], None)]
 
 
@@ -335,7 +335,7 @@ class TestANewChartStartsNoExcel:
         result = charts._add_chart_impl(1, "column", 0, 0, 100, 100)
         assert "CF_OWNERDISPLAY" in result["warning"] and "style 2" in result["warning"]
 
-    @pytest.mark.parametrize("type_int", [70, 99, 83])  # 3-D area, cone column, surface
+    @pytest.mark.parametrize("type_int", [88, 89, 90, 91])  # the stock kinds, the only ones left
     def test_a_type_gvml_cannot_write_waits_for_the_last_excel_and_uses_addchart2(
             self, monkeypatch, type_int):
         from types import SimpleNamespace
