@@ -1162,6 +1162,47 @@ def _shape_ids(slide) -> set:
 
 
 def _replace_placeholder_chart(slide, shape, categories, series):
+    """``_replace_placeholder_chart_in`` the deck's window, brought in front
+    of PowerPoint's other windows for it if it is not, and the window that
+    was in front put back afterwards.
+
+    The placeholder is selected to paste into it, and PowerPoint selects
+    only in the window in front. Bringing another of its windows in front
+    does not bring PowerPoint in front of other applications (measured on
+    Windows, 2026-12-07). A deck opened without a window stays on Excel: a
+    window opened for it closes the deck when it closes, unsaved changes
+    and all.
+    """
+    window = ppt._get_target_window_impl()
+    if window is None:
+        raise _NotCarried("the deck has no window to paste into the placeholder")
+    try:
+        shape.Select()
+        in_front = True
+    except Exception:  # noqa: BLE001 - not the window in front: brought there
+        in_front = False
+    if in_front:
+        return _replace_placeholder_chart_in(slide, shape, categories, series, window)
+    app = ppt._get_app_impl()
+    try:
+        previous = app.ActiveWindow
+    except Exception:  # noqa: BLE001 - no window in front to put back
+        previous = None
+    try:
+        window.Activate()
+    except Exception as e:  # noqa: BLE001 - then Excel, nothing changed
+        raise _NotCarried(f"the deck's window could not be brought in front ({e})") from e
+    try:
+        return _replace_placeholder_chart_in(slide, shape, categories, series, window)
+    finally:
+        if previous is not None:
+            try:
+                previous.Activate()
+            except Exception as e:  # noqa: BLE001 - the swap stands
+                logger.info("Could not bring the window that was in front back: %s", e)
+
+
+def _replace_placeholder_chart_in(slide, shape, categories, series, window):
     """Swap the data of a chart that fills a placeholder, without Excel.
 
     A pasted chart lands beside a placeholder, not in it. So the chart
@@ -1179,9 +1220,6 @@ def _replace_placeholder_chart(slide, shape, categories, series):
     while it leaves, are handed from it to the new chart (or the original
     put back), and the stand-in goes.
     """
-    window = ppt._get_target_window_impl()
-    if window is None:
-        raise _NotCarried("the deck has no window to paste into the placeholder")
     try:
         state = _shape_state(shape)
         chart_type = shape.Chart.ChartType
