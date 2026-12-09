@@ -15,9 +15,11 @@ Excel processes.
 import contextvars
 import json
 import logging
+import shutil
 import sys
 import time
 import xml.etree.ElementTree as ET
+import zipfile
 from typing import Literal, Optional, Union
 
 # pythoncom does not exist on macOS, and this module has to stay importable
@@ -864,9 +866,71 @@ def _why_excel(slide, shape) -> Optional[str]:
     # Its animations, the animations it starts and the connectors on it are
     # handed to the copy (animation_carry, #343).
     if slide.Comments.Count:
-        # Which shape a comment is anchored to cannot be read through COM.
-        return "the slide has comments, which may be anchored to it"
+        # A comment anchored to the chart would be left pointing at the old
+        # one, whose id the copy cannot take. COM does not say what a comment
+        # is anchored to; a saved copy of the deck does.
+        anchors = _comment_anchors(slide)
+        if anchors is None:
+            return ("the slide has comments, and the deck could not be saved aside to "
+                    "see what they are anchored to")
+        replaced = {shape.Id}
+        if shape.Child == -1:  # msoTrue: the whole group is replaced
+            outer = _outermost_group(slide, shape)
+            replaced |= {outer.Id} | {item.Id for item in _group_items(outer)}
+        if anchors & replaced:
+            return "a comment is anchored to it, and would be left on the old chart"
     return None
+
+
+def _comment_anchors(slide) -> Optional[set]:
+    """The ids of the shapes on ``slide`` that comments are anchored to, read
+    off a copy of the deck saved aside; None when no copy could be made."""
+    from ppt_com import text as deck_copy
+
+    try:
+        copy = deck_copy._copy_deck_impl()
+    except Exception as e:  # noqa: BLE001 - then not known, so Excel
+        logger.info("Could not save the deck aside to read its comments: %s", e)
+        return None
+    if copy is None:
+        return None
+    try:
+        return comment_anchor_ids(copy["path"], slide.SlideID)
+    finally:
+        shutil.rmtree(copy["folder"], ignore_errors=True)
+
+
+def comment_anchor_ids(path, slide_id) -> set:
+    """The ids of the shapes the modern comments on the slide ``slide_id``
+    are anchored to, in the .pptx at ``path``.
+
+    A comment says where it sits in a list of marks: the slide's
+    (``pc:sldMk``), and for one on a shape, the shape's (``ac:spMk``,
+    ``ac:graphicFrameMk`` and so on, by the shape's id), down to a run of
+    its text. Older comments sit at a point on the slide and on no shape.
+    """
+    def local(tag):
+        return tag.rsplit("}", 1)[-1]
+
+    ids = set()
+    with zipfile.ZipFile(path) as package:
+        for name in package.namelist():
+            if not name.startswith("ppt/comments/modernComment"):
+                continue
+            for comment in ET.fromstring(package.read(name)).iter():
+                if local(comment.tag) != "cm":
+                    continue
+                for marks in comment:
+                    if not local(marks.tag).endswith("MkLst"):
+                        continue
+                    slides = [m for m in marks.iter() if local(m.tag) == "sldMk"]
+                    if not slides or slides[0].get("sldId") != str(slide_id):
+                        continue
+                    for mark in marks.iter():
+                        kind = local(mark.tag)
+                        if kind.endswith("Mk") and kind not in ("docMk", "sldMk") and mark.get("id"):
+                            ids.add(int(mark.get("id")))
+    return ids
 
 
 def _combo_of_swapped_types(chart) -> bool:
@@ -2420,8 +2484,8 @@ def register_tools(mcp):
         on it. The copy has a new shape id, given as `shape_id` (the old one as
         `previous_shape_id`). A chart in a group is swapped with its whole
         group, which keeps its items' names and tags; a chart that fills a
-        placeholder goes back into it. A chart that sits on a slide with
-        comments, or has animations that cannot be copied as they were, is
+        placeholder goes back into it. A chart that a comment is anchored to,
+        or that has animations that cannot be copied as they were, is
         written through Excel as before, and so is a scatter chart whose categories are not numbers.
         In a chart combining chart types, columns and a line say, each series
         keeps the type and axis of the one at its place; series past the old
