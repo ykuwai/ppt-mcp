@@ -185,14 +185,14 @@ class TestWhenExcelIsStillNeeded:
         group = group_of([chart, inside])
         assert charts._excel_needed(slide_with([group]), chart) is None
 
-    def test_a_connector_outside_glued_to_the_group_needs_excel(self, charts):
+    def test_a_connector_outside_glued_to_the_group_needs_none(self, charts):
+        """It is glued again to the same item in the group's copy."""
         chart = chart_shape(Child=-1, shape_id=3)
         box = SimpleNamespace(Id=4, Type=1, Connector=0, Child=-1, Name="Box")
         ends = SimpleNamespace(BeginConnected=-1, BeginConnectedShape=box, EndConnected=0)
         outside = SimpleNamespace(Id=8, Type=1, Connector=-1, ConnectorFormat=ends, Child=0)
         group = group_of([chart, box])
-        reason = charts._excel_needed(slide_with([group, outside]), chart)
-        assert reason == "a connector outside its group is glued to a shape in the group"
+        assert charts._excel_needed(slide_with([group, outside]), chart) is None
 
     def test_animations_and_connectors_no_longer_need_it(self, charts):
         """They are handed to the copy (#343)."""
@@ -425,9 +425,9 @@ class TestReplacing:
         calls = []
         carry = charts.animation_carry
         monkeypatch.setattr(carry, "animated", lambda slide, shape_id: True)
-        monkeypatch.setattr(carry, "timeline", lambda slide, chart_id, leave_out=None: ["same"])
+        monkeypatch.setattr(carry, "timeline", lambda slide, chart_id, leave_out=None, names=None: ["same"])
         monkeypatch.setattr(carry, "copy_animations", lambda slide, old, new: calls.append("copy"))
-        monkeypatch.setattr(carry, "move_links", lambda slide, old, new, c, undo: calls.append("links"))
+        monkeypatch.setattr(carry, "move_links", lambda slide, old, new, c, undo, ends_of=None: calls.append("links"))
         old, copy, seen, run = replace(charts, monkeypatch)
         new, warnings = run()
         assert calls == ["copy", "links"] and old.deleted and not copy.deleted
@@ -440,10 +440,10 @@ class TestReplacing:
         carry = charts.animation_carry
         timelines = iter([["before"], ["after"]])
         monkeypatch.setattr(carry, "animated", lambda slide, shape_id: True)
-        monkeypatch.setattr(carry, "timeline", lambda slide, chart_id, leave_out=None: next(timelines))
+        monkeypatch.setattr(carry, "timeline", lambda slide, chart_id, leave_out=None, names=None: next(timelines))
         monkeypatch.setattr(carry, "copy_animations", lambda slide, old, new: None)
         monkeypatch.setattr(carry, "move_links",
-                            lambda slide, old, new, c, undo: undo.append(lambda: events.append("pointed back")))
+                            lambda slide, old, new, c, undo, ends_of=None: undo.append(lambda: events.append("pointed back")))
         old, copy, seen, run = replace(charts, monkeypatch)
         copy.Delete = lambda: (events.append("copy deleted"), setattr(copy, "deleted", True))
         with pytest.raises(charts._NotCarried, match="animations did not come over"):
@@ -456,13 +456,13 @@ class TestReplacing:
         carry = charts.animation_carry
         timelines = iter([["before"], ["after"]])
         monkeypatch.setattr(carry, "animated", lambda slide, shape_id: True)
-        monkeypatch.setattr(carry, "timeline", lambda slide, chart_id, leave_out=None: next(timelines))
+        monkeypatch.setattr(carry, "timeline", lambda slide, chart_id, leave_out=None, names=None: next(timelines))
         monkeypatch.setattr(carry, "copy_animations", lambda slide, old, new: None)
 
         def stuck():
             raise RuntimeError("busy")
 
-        monkeypatch.setattr(carry, "move_links", lambda slide, old, new, c, undo: undo.append(stuck))
+        monkeypatch.setattr(carry, "move_links", lambda slide, old, new, c, undo, ends_of=None: undo.append(stuck))
         old, copy, seen, run = replace(charts, monkeypatch)
         with pytest.raises(RuntimeError, match=r"could not all be pointed back \(busy\)"):
             run()
@@ -473,7 +473,7 @@ class TestReplacing:
         carry = charts.animation_carry
         monkeypatch.setattr(carry, "animated", lambda slide, shape_id: False)
 
-        def halfway(slide, old, new, c, undo):
+        def halfway(slide, old, new, c, undo, ends_of=None):
             undo.append(lambda: events.append("pointed back"))
             raise RuntimeError("the second connector would not move")
 
@@ -488,7 +488,7 @@ class TestReplacing:
         carry = charts.animation_carry
         monkeypatch.setattr(carry, "animated", lambda slide, shape_id: False)
         monkeypatch.setattr(carry, "move_links",
-                            lambda slide, old, new, c, undo: undo.append(lambda: events.append("pointed back")))
+                            lambda slide, old, new, c, undo, ends_of=None: undo.append(lambda: events.append("pointed back")))
         old, copy, seen, run = replace(charts, monkeypatch)
 
         def refuse():
@@ -800,3 +800,47 @@ class TestTheChartsPartInAGroupsCopy:
     def test_a_place_past_the_charts_is_not_carried(self, charts):
         with pytest.raises(charts._NotCarried, match="holds 2 charts"):
             charts._chart_part_of(self.two_charts(), 2)
+
+
+class TestWhatAConnectorInAGroupIsGluedTo:
+    """PowerPoint does not name the shape outside a group that a connector
+    in the group is glued to; a copy of the group does, as the drawing
+    PowerPoint copied it (2026-12-07)."""
+
+    DRAWING = (
+        '<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
+        '<a:grpSp><a:sp><a:nvSpPr><a:cNvPr id="2" name="Box"/><a:cNvSpPr/></a:nvSpPr></a:sp>'
+        '<a:cxnSp><a:nvCxnSpPr><a:cNvPr id="4" name="Link"/><a:cNvCxnSpPr>'
+        '<a:stCxn id="2" idx="2"/><a:endCxn id="3" idx="0"/></a:cNvCxnSpPr></a:nvCxnSpPr></a:cxnSp>'
+        '<a:cxnSp><a:nvCxnSpPr><a:cNvPr id="6" name="Loose"/><a:cNvCxnSpPr/></a:nvCxnSpPr></a:cxnSp>'
+        '</a:grpSp></a:graphic>')
+
+    def package(self):
+        drawing = "clipboard/drawings/drawing1.xml"
+        return SimpleNamespace(parts={drawing: self.DRAWING.encode()}, drawing_part=lambda: drawing)
+
+    def test_each_end_by_the_slide_s_id_and_a_site_counted_from_1(self, charts):
+        glue = charts._package_glue(self.package())
+        assert glue == {4: {"Begin": (2, 3), "End": (3, 1)}, 6: {}}
+
+    def test_an_end_powerpoint_names_is_read_from_it(self, charts, monkeypatch):
+        box, out = SimpleNamespace(Id=2), SimpleNamespace(Id=3)
+        ends = SimpleNamespace(BeginConnected=-1, BeginConnectedShape=box,
+                               EndConnected=-1, EndConnectedShape=out)
+        connector = SimpleNamespace(Id=4, ConnectorFormat=ends)
+        monkeypatch.setattr(charts, "_glue_in_copy", lambda slide, c: pytest.fail("copied"))
+        assert charts._glued_ids(None, connector) == (2, 3)
+
+    def test_an_end_powerpoint_does_not_name_is_read_off_a_copy(self, charts, monkeypatch):
+        class Ends:
+            BeginConnected, EndConnected = -1, -1
+            BeginConnectedShape = SimpleNamespace(Id=2)
+
+            @property
+            def EndConnectedShape(self):
+                raise RuntimeError("Exception occurred.")
+
+        connector = SimpleNamespace(Id=4, ConnectorFormat=Ends())
+        monkeypatch.setattr(charts, "_glue_in_copy",
+                            lambda slide, c: charts._package_glue(self.package()))
+        assert charts._glued_ids(None, connector) == (2, 3)

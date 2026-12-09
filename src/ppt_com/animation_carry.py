@@ -122,11 +122,14 @@ def effect_facts(effect) -> tuple:
     )
 
 
-def timeline(slide, chart_id, leave_out=None) -> list:
+def timeline(slide, chart_id, leave_out=None, names=None) -> list:
     """The slide's sequences, an effect each as (whom, trigger, facts), with
-    the shape ``chart_id`` named "chart". Effects on ``leave_out`` are skipped,
-    and so is a sequence left with none."""
+    the shape ``chart_id`` named "chart", and the shapes in ``names`` (an id
+    to a name) by their names. Effects on ``leave_out`` are skipped, and so
+    is a sequence left with none."""
     def who(shape_id):
+        if names and shape_id in names:
+            return names[shape_id]
         return "chart" if shape_id == chart_id else shape_id
 
     out = []
@@ -262,12 +265,23 @@ def _make_again(sequence, new, original) -> None:
             sequence.ConvertToAfterEffect(effect, after)
 
 
-def move_links(slide, old, new, connectors, undo) -> None:
+def glued_ids(connector) -> tuple:
+    """The ids of the shapes the two ends of ``connector`` are glued to,
+    None for an end that is not. Raises for an end PowerPoint does not
+    name: one of a connector in a group, glued to a shape outside it."""
+    ends = connector.ConnectorFormat
+    return tuple(getattr(ends, f"{end}ConnectedShape").Id
+                 if getattr(ends, f"{end}Connected") == -1 else None
+                 for end in ("Begin", "End"))
+
+
+def move_links(slide, old, new, connectors, undo, ends_of=glued_ids) -> None:
     """Point what starts on ``old`` and the connectors on it at ``new``.
 
     Each step that is taken adds to ``undo`` how to take it back, so a swap
     given up afterwards, or halfway through this, can point them back with
-    ``put_back``.
+    ``put_back``. ``ends_of`` answers what a connector's ends are glued to,
+    as ``glued_ids`` does.
     """
     old_id = old.Id
     for sequence in _sequences(slide):
@@ -278,14 +292,13 @@ def move_links(slide, old, new, connectors, undo) -> None:
                 undo.append(lambda timing=timing: setattr(timing, "TriggerShape", old))
     for connector in connectors:
         ends = connector.ConnectorFormat
-        for end in ("Begin", "End"):
-            if (getattr(ends, f"{end}Connected") == -1
-                    and getattr(ends, f"{end}ConnectedShape").Id == old_id):
+        for k, (end, glued) in enumerate(zip(("Begin", "End"), ends_of(connector))):
+            if glued == old_id:
                 site = getattr(ends, f"{end}ConnectionSite")
                 getattr(ends, f"{end}Connect")(new, site)
                 undo.append(lambda ends=ends, end=end, site=site:
                             getattr(ends, f"{end}Connect")(old, site))
-                if getattr(ends, f"{end}ConnectedShape").Id != new.Id:
+                if ends_of(connector)[k] != new.Id:
                     raise NotCarried("a connector on it could not be moved to the copy")
 
 

@@ -800,11 +800,53 @@ def _connectors(shapes):
             yield shape
 
 
-def _attached(connector, shape_id) -> bool:
-    """Whether either end of ``connector`` is glued to the shape ``shape_id``."""
+def _glued_ids(slide, connector) -> tuple:
+    """The ids of the shapes the two ends of ``connector`` are glued to, None
+    for an end that is not. PowerPoint does not name the shape a connector
+    in a group is glued to outside the group; a copy of the group does."""
+    try:
+        return animation_carry.glued_ids(connector)
+    except Exception:  # noqa: BLE001 - then read off a copy
+        pass
     ends = connector.ConnectorFormat
-    return ((ends.BeginConnected == -1 and ends.BeginConnectedShape.Id == shape_id)
-            or (ends.EndConnected == -1 and ends.EndConnectedShape.Id == shape_id))
+    glue = _glue_in_copy(slide, connector)
+    return tuple(glue.get(connector.Id, {}).get(end, (None, None))[0]
+                 if getattr(ends, f"{end}Connected") == -1 else None
+                 for end in ("Begin", "End"))
+
+
+def _glue_in_copy(slide, connector) -> dict:
+    """What the connectors in ``connector``'s top-level group are glued to,
+    read off a copy of the group: ``package_glue``. The user's clipboard is
+    put back."""
+    group = _outermost_group(slide, connector)
+    with kept_clipboard():
+        return _package_glue(_copied_package(group))
+
+
+def _package_glue(package) -> dict:
+    """Each connector in a copied package, by its shape id, to what its ends
+    are glued to: ``{"Begin": (shape id, connection site), "End": ...}``.
+    The ids are the slide's, and a site counts from 1, as COM counts them."""
+    a = "{%s}" % gvml_package.NS_A
+    root = ET.fromstring(package.parts[package.drawing_part()])
+    out = {}
+    for connector in root.iter(f"{a}cxnSp"):
+        props = connector.find(f"{a}nvCxnSpPr")
+        if props is None or props.find(f"{a}cNvPr") is None:
+            continue
+        ends = {}
+        for tag, end in (("stCxn", "Begin"), ("endCxn", "End")):
+            glue = props.find(f"{a}cNvCxnSpPr/{a}{tag}")
+            if glue is not None:
+                ends[end] = (int(glue.get("id")), int(glue.get("idx")) + 1)
+        out[int(props.find(f"{a}cNvPr").get("id"))] = ends
+    return out
+
+
+def _attached(slide, connector, shape_id) -> bool:
+    """Whether either end of ``connector`` is glued to the shape ``shape_id``."""
+    return shape_id in _glued_ids(slide, connector)
 
 
 def _why_excel(slide, shape) -> Optional[str]:
@@ -821,18 +863,10 @@ def _why_excel(slide, shape) -> Optional[str]:
         # it, so nothing is left to copy the animations from by then.
         if animation_carry.animated(slide, shape.Id):
             return "it fills a placeholder and is animated"
-        if any(_attached(c, shape.Id) for c in _connectors(slide.Shapes)):
+        if any(_attached(slide, c, shape.Id) for c in _connectors(slide.Shapes)):
             return "it fills a placeholder and has a connector on it"
         if ppt._get_target_window_impl() is None:
             return "it fills a placeholder, and the deck has no window to paste into it"
-    if shape.Child == -1:  # msoTrue
-        # The whole group is copied and pasted back. A connector inside it
-        # comes along; one outside it glued to a shape in it would be left
-        # pointing at the old group.
-        members = {item.Id for item in _group_items(_outermost_group(slide, shape))}
-        for connector in _connectors(slide.Shapes):
-            if connector.Id not in members and any(_attached(connector, m) for m in members):
-                return "a connector outside its group is glued to a shape in the group"
     # Its animations, the animations it starts and the connectors on it are
     # handed to the copy (animation_carry, #343).
     if slide.Comments.Count:
@@ -984,6 +1018,19 @@ def _top_level_place(slide, shape) -> int:
         if slide.Shapes(i).Id == shape.Id:
             return i
     raise _NotCarried(f"'{shape.Name}' is not among the slide's shapes")
+
+
+def _shape_by_id(slide, shape_id):
+    """The top-level shape on ``slide``, or the shape in a group, with that id."""
+    for i in range(1, slide.Shapes.Count + 1):
+        top = slide.Shapes(i)
+        if top.Id == shape_id:
+            return top
+        if top.Type == msoGroup:
+            for item in _group_items(top):
+                if item.Id == shape_id:
+                    return item
+    raise _NotCarried(f"no shape with id {shape_id} is on the slide")
 
 
 def _outermost_group(slide, shape):
@@ -1201,9 +1248,27 @@ def _replace_chart_data(app, pres, slide, shape, categories, series):
         lines = chart_type not in chart_defaults.FILLED_SURFACE_TYPES
         colours = _series_colours(shape.Chart, lines)
         old_id = outer.Id
-        animated = animation_carry.animated(slide, old_id)
-        connectors = [c for c in _connectors(slide.Shapes) if _attached(c, old_id)]
-        timeline_before = animation_carry.timeline(slide, old_id) if animated else None
+        # In a group, the connectors outside it glued to its items, and the
+        # animations clicking an item starts, go to the same item in the
+        # copy; the timeline names each item by its place.
+        item_ids = [item.Id for item in items]
+        glued = [[c for c in _connectors(slide.Shapes)
+                  if c.Id not in item_ids and _attached(slide, c, i)] for i in item_ids]
+        # A connector in the group glued to a shape outside it comes back
+        # unglued: each such end, to glue again.
+        outward = []
+        for k, item in enumerate(items):
+            if item.Connector == -1:
+                ends = item.ConnectorFormat
+                for end, to in zip(("Begin", "End"), _glued_ids(slide, item)):
+                    if to is not None and to not in item_ids:
+                        outward.append((k, end, _shape_by_id(slide, to),
+                                        getattr(ends, f"{end}ConnectionSite")))
+        animated = any(animation_carry.animated(slide, i) for i in [old_id, *item_ids])
+        connectors = [c for c in _connectors(slide.Shapes) if _attached(slide, c, old_id)]
+        old_names = {i: f"item {k + 1}" for k, i in enumerate(item_ids)}
+        timeline_before = (animation_carry.timeline(slide, old_id, names=old_names)
+                           if animated else None)
     except Exception as e:  # noqa: BLE001 - then it is not carried over
         raise _NotCarried(f"could not read what it has to take over ({e})") from e
     series = [dict(entry) for entry in series]
@@ -1257,10 +1322,21 @@ def _replace_chart_data(app, pres, slide, shape, categories, series):
                 break
         if place(new) != old_z + 1:
             raise _NotCarried("could not put it back in its stacking order")
-        if animated:
+        if animation_carry.animated(slide, old_id):
             animation_carry.copy_animations(slide, outer, new)
-        animation_carry.move_links(slide, outer, new, connectors, links)
-        if animated and animation_carry.timeline(slide, new.Id, leave_out=old_id) != timeline_before:
+        def ends_of(connector):
+            return _glued_ids(slide, connector)
+        animation_carry.move_links(slide, outer, new, connectors, links, ends_of)
+        new_items = _group_items(new) if grouped else []
+        for old_item, new_item, on_it in zip(items, new_items, glued):
+            animation_carry.move_links(slide, old_item, new_item, on_it, links, ends_of)
+        for k, end, to, site in outward:
+            getattr(new_items[k].ConnectorFormat, f"{end}Connect")(to, site)
+            if _glued_ids(slide, new_items[k])[("Begin", "End").index(end)] != to.Id:
+                raise _NotCarried("a connector in the group could not be glued again")
+        new_names = {item.Id: f"item {k + 1}" for k, item in enumerate(new_items)}
+        if animated and animation_carry.timeline(
+                slide, new.Id, leave_out=old_id, names=new_names) != timeline_before:
             raise _NotCarried("its animations did not come over as they were")
     except Exception as e:
         unmoved = animation_carry.put_back(links)
@@ -2290,8 +2366,7 @@ def register_tools(mcp):
         `previous_shape_id`). A chart in a group is swapped with its whole
         group, which keeps its items' names and tags; a chart that fills a
         placeholder goes back into it. A chart that sits on a slide with
-        comments, has animations that cannot be copied as they were, is in a
-        group that a connector outside it is glued to, or fills a placeholder
+        comments, has animations that cannot be copied as they were, or fills a placeholder
         and is animated or has a connector on it, is written through Excel as
         before, and so is a scatter chart whose categories are not numbers.
         In a chart combining chart types, columns and a line say, each series
