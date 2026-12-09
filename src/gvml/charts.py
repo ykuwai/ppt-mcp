@@ -33,6 +33,10 @@ class ChartTypeError(ValueError):
     """An ``XlChartType`` this writer has no template for."""
 
 
+class SeriesCountError(ValueError):
+    """A combo chart with a plot group that holds no series to fill."""
+
+
 @dataclass(frozen=True)
 class _Spec:
     kind: str                 # element name without "Chart": bar, line, pie...
@@ -802,7 +806,7 @@ def _next_colour(ser: ET.Element, index: int) -> ET.Element:
 
 
 def set_data(chart_xml_bytes: bytes, categories: Sequence, series: Sequence[dict]) -> bytes:
-    """Rewrite the series of the first plot, and nothing else.
+    """Rewrite the chart's series, and nothing else.
 
     Each new series takes over the ``c:ser`` at its position (so a colour or a
     label setting on series 2 stays with series 2); series past the old count
@@ -810,6 +814,16 @@ def set_data(chart_xml_bytes: bytes, categories: Sequence, series: Sequence[dict
     way a new series does (``_next_colour``). The
     ``c:externalData`` pointer is dropped, because the workbook it points at
     would no longer say what the chart says; the caller drops the part.
+
+    A combo chart holds more than one plot group, columns and a line, say.
+    Its series are taken in the order the plot area holds them, the order
+    ``read_chart`` reports, and each new series goes into the group of the
+    old one at its place. Series past the old count join the last group, as
+    a series added in Excel takes the type of the last one. With fewer, the
+    last ones go; a group left with none goes too, and so do the axes no
+    group uses any more, so a line on a secondary axis takes its axis with
+    it. A group that holds no series to start with raises
+    ``SeriesCountError``.
     """
     if not series:
         raise ValueError("a chart needs at least one series")
@@ -830,16 +844,52 @@ def set_data(chart_xml_bytes: bytes, categories: Sequence, series: Sequence[dict
     plots = _plots(plot_area)
     if not plots:
         raise PackageError("chart1.xml has no plot to put series into")
-    plot = plots[0]
-    old = plot.findall(f"{_C}ser")
-    if not old:
+    held = [plot.findall(f"{_C}ser") for plot in plots]
+    if not held[0]:
         raise PackageError("the chart's first plot holds no series to take as a template")
-    kind = _local(plot.tag)
-    if kind == "bubbleChart":
-        for s in series:
-            if "sizes" not in s:
-                raise ValueError(f"series '{s.get('name', '')}' has no sizes for its bubbles")
+    if len(plots) > 1:
+        if not all(held):
+            raise SeriesCountError("a plot group of this combo chart holds no series")
+        shares, at = [], 0
+        for old in held:
+            shares.append(list(series[at:at + len(old)]))
+            at += len(old)
+        shares[-1].extend(series[at:])
+    else:
+        shares = [list(series)]
+    for plot, entries in zip(plots, shares):
+        if _local(plot.tag) == "bubbleChart":
+            for s in entries:
+                if "sizes" not in s:
+                    raise ValueError(f"series '{s.get('name', '')}' has no sizes for its bubbles")
 
+    first = 0
+    for plot, old, entries in zip(plots, held, shares):
+        if not entries:
+            plot_area.remove(plot)
+            continue
+        _write_series(plot, old, entries, first, categories)
+        first += len(entries)
+    if len(_plots(plot_area)) < len(plots):
+        used = {a.get("val") for p in _plots(plot_area) for a in p.findall(f"{_C}axId")}
+        for axis in [c for c in plot_area if _local(c.tag) in ("catAx", "valAx", "dateAx", "serAx")]:
+            axis_id = axis.find(f"{_C}axId")
+            if axis_id is not None and axis_id.get("val") not in used:
+                plot_area.remove(axis)
+
+    _remove(root, "externalData")
+    return dump(root)
+
+
+def _write_series(plot: ET.Element, old: List[ET.Element], entries: Sequence[dict],
+                  first: int, categories: Sequence) -> None:
+    """Put ``entries`` into ``plot`` in place of ``old``, its series.
+
+    ``first`` is the number of the first entry across the whole chart: a
+    series' ``c:idx`` and its column in the sheet count across plot groups.
+    """
+    n = len(categories)
+    kind = _local(plot.tag)
     insert_at = list(plot).index(old[0])
     for ser in old:
         plot.remove(ser)
@@ -847,13 +897,11 @@ def set_data(chart_xml_bytes: bytes, categories: Sequence, series: Sequence[dict
     for name in ("dPt", "dLbls", "trendline", "errBars"):
         _remove(template, name)
 
-    for i, s in enumerate(series):
-        ser = _copy.deepcopy(old[i]) if i < len(old) else _next_colour(_copy.deepcopy(template), i)
+    for place, s in enumerate(entries):
+        i = first + place
+        ser = _copy.deepcopy(old[place]) if place < len(old) else _next_colour(_copy.deepcopy(template), i)
         _fill_ser(ser, i, s, categories, kind)
-        plot.insert(insert_at + i, ser)
-
-    _remove(root, "externalData")
-    return dump(root)
+        plot.insert(insert_at + place, ser)
 
 
 def _fill_ser(ser: ET.Element, i: int, s: dict, categories: Sequence, kind: str) -> None:
