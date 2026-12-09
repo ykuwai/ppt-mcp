@@ -17,6 +17,7 @@ import json
 import logging
 import sys
 import time
+import xml.etree.ElementTree as ET
 from typing import Literal, Optional, Union
 
 # pythoncom does not exist on macOS, and this module has to stay importable
@@ -816,9 +817,22 @@ def _why_excel(slide, shape) -> Optional[str]:
     except Exception:  # noqa: BLE001 - not linked as far as can be told
         pass
     if shape.Type == msoPlaceholder:
-        return "it fills a placeholder"
+        # Its copy goes back into the placeholder once the old one has left
+        # it, so nothing is left to copy the animations from by then.
+        if animation_carry.animated(slide, shape.Id):
+            return "it fills a placeholder and is animated"
+        if any(_attached(c, shape.Id) for c in _connectors(slide.Shapes)):
+            return "it fills a placeholder and has a connector on it"
+        if ppt._get_target_window_impl() is None:
+            return "it fills a placeholder, and the deck has no window to paste into it"
     if shape.Child == -1:  # msoTrue
-        return "it is in a group"
+        # The whole group is copied and pasted back. A connector inside it
+        # comes along; one outside it glued to a shape in it would be left
+        # pointing at the old group.
+        members = {item.Id for item in _group_items(_outermost_group(slide, shape))}
+        for connector in _connectors(slide.Shapes):
+            if connector.Id not in members and any(_attached(connector, m) for m in members):
+                return "a connector outside its group is glued to a shape in the group"
     # Its animations, the animations it starts and the connectors on it are
     # handed to the copy (animation_carry, #343).
     if slide.Comments.Count:
@@ -839,10 +853,12 @@ def _shape_state(shape) -> dict:
     state["Tags"] = [(shape.Tags.Name(i), shape.Tags.Value(i))
                      for i in range(1, shape.Tags.Count + 1)]
     actions = []
-    for when in (1, 2):  # ppMouseClick, ppMouseOver
-        action = shape.ActionSettings(when)
-        link = action.Hyperlink
-        actions.append((action.Action, link.Address, link.SubAddress))
+    if shape.Type != msoGroup:
+        # A group takes no click actions: PowerPoint refuses even to read them.
+        for when in (1, 2):  # ppMouseClick, ppMouseOver
+            action = shape.ActionSettings(when)
+            link = action.Hyperlink
+            actions.append((action.Action, link.Address, link.SubAddress))
     state["Actions"] = actions
     return state
 
@@ -937,6 +953,194 @@ def _new_chart_bytes(chart_bytes, chart_type, categories, series) -> bytes:
     return gvml_charts.set_data(chart_bytes, categories, series)
 
 
+def _group_items(group) -> list:
+    return [group.GroupItems(i) for i in range(1, group.GroupItems.Count + 1)]
+
+
+def _top_level_place(slide, shape) -> int:
+    """Where ``shape`` stands among the slide's top-level shapes, from the
+    back. ``ZOrderPosition`` counts a group's items too, so a group moved one
+    step back jumps past another group's items and is never where it was."""
+    for i in range(1, slide.Shapes.Count + 1):
+        if slide.Shapes(i).Id == shape.Id:
+            return i
+    raise _NotCarried(f"'{shape.Name}' is not among the slide's shapes")
+
+
+def _outermost_group(slide, shape):
+    """The top-level group on ``slide`` that ``shape`` sits in, found by its
+    items rather than ``ParentGroup``, which the Mac's VBA add-in does not
+    pass on."""
+    for i in range(1, slide.Shapes.Count + 1):
+        top = slide.Shapes(i)
+        if top.Type == msoGroup and any(item.Id == shape.Id for item in _group_items(top)):
+            return top
+    raise _NotCarried("the group the chart is in could not be found on the slide")
+
+
+def _chart_part_of(package, index):
+    """The chart part of the ``index``-th chart in the copied drawing, in
+    document order, which is the order of a group's items."""
+    drawing_part = package.drawing_part()
+    root = ET.fromstring(package.parts[drawing_part])
+    ids = [el.get(f"{{{gvml_package.NS_R}}}id") for el in root.iter(f"{{{gvml_package.NS_C}}}chart")]
+    if index >= len(ids):
+        raise _NotCarried(f"the group's copy holds {len(ids)} charts, not the chart at {index + 1}")
+    targets = {rel.id: rel.target for rel in package.relationships(drawing_part)}
+    part = targets.get(ids[index])
+    if part is None or part not in package.parts:
+        raise _NotCarried("the group's copy does not hold the chart's part")
+    return part
+
+
+def _empty_placeholder(slide, ph_type, known_ids):
+    """The placeholder of ``ph_type`` that a chart's leaving uncovered: one
+    that holds nothing and was not on the slide before."""
+    for i in range(1, slide.Shapes.Count + 1):
+        candidate = slide.Shapes(i)
+        if (candidate.Type == msoPlaceholder and candidate.Id not in known_ids
+                and not candidate.HasChart
+                and candidate.PlaceholderFormat.Type == ph_type):
+            return candidate
+    return None
+
+
+def _paste_into_placeholder(slide, window, ph_type, known_ids, raw, attempts=10, wait=0.1):
+    """Paste the package ``raw`` into the empty placeholder of ``ph_type``,
+    the way pasting with it selected does by hand, and answer the chart that
+    landed in it. The caller keeps the user's clipboard."""
+    empty = _empty_placeholder(slide, ph_type, known_ids)
+    if empty is None:
+        raise _NotCarried("the placeholder it filled did not come back empty")
+    ids = _shape_ids(slide)
+    clipboard.empty()
+    clipboard.put(GVML_FORMAT, raw)
+    last = None
+    for attempt in range(attempts):
+        if attempt:
+            _wait_pumping(wait)
+        try:
+            empty.Select()
+            window.View.Paste()
+        except Exception as e:  # noqa: BLE001 - tried again, then raised
+            last = e
+        for i in range(1, slide.Shapes.Count + 1):
+            landed = slide.Shapes(i)
+            if landed.Id not in ids and landed.HasChart:
+                if landed.Type != msoPlaceholder:
+                    raise _NotCarried("the chart was pasted beside the placeholder, not into it")
+                return landed
+    raise _NotCarried(f"could not paste the chart into its placeholder ({last})")
+
+
+def _shape_ids(slide) -> set:
+    return {slide.Shapes(i).Id for i in range(1, slide.Shapes.Count + 1)}
+
+
+def _replace_placeholder_chart(slide, shape, categories, series):
+    """Swap the data of a chart that fills a placeholder, without Excel.
+
+    A pasted chart lands beside a placeholder, not in it. So the chart
+    leaves the placeholder first, which shows it empty again, and the copy
+    with the new data is pasted into it with it selected, in the deck's own
+    window, as pasting does by hand. The chart stays a placeholder of the
+    layout. It then takes the old one's name, alternative text, tags and
+    click actions. Should anything fail once the old chart has gone, the
+    original is pasted back into the placeholder the same way, and
+    ``_NotCarried`` raised; should that fail too, the error says so.
+    The gate keeps animated charts and charts with connectors on Excel,
+    since their effects are copied from the old chart, gone by then.
+    """
+    window = ppt._get_target_window_impl()
+    if window is None:
+        raise _NotCarried("the deck has no window to paste into the placeholder")
+    try:
+        state = _shape_state(shape)
+        chart_type = shape.Chart.ChartType
+        lines = chart_type not in chart_defaults.FILLED_SURFACE_TYPES
+        colours = _series_colours(shape.Chart, lines)
+        ph_type = shape.PlaceholderFormat.Type
+        old_z = shape.ZOrderPosition
+        old_name = shape.Name
+    except Exception as e:  # noqa: BLE001 - then it is not carried over
+        raise _NotCarried(f"could not read what it has to take over ({e})") from e
+    try:
+        # The copy goes into the placeholder with it selected, and PowerPoint
+        # selects only in the window in front. Asked now, while the chart is
+        # still where it was, rather than once it has left.
+        shape.Select()
+    except Exception as e:  # noqa: BLE001 - then Excel, nothing changed
+        raise _NotCarried(
+            "the deck's window is not the one in front, so the placeholder cannot be "
+            f"selected to paste into ({e})") from e
+    series = [dict(entry) for entry in series]
+    with kept_clipboard() as lost:
+        package = _copied_package(shape)
+        original = package.to_bytes()
+        chart_part = package.chart_part()
+        chart_bytes = package.chart()
+        if chart_bytes is None:
+            raise _NotCarried("its copy holds no chart part")
+        package.parts[chart_part] = _new_chart_bytes(chart_bytes, chart_type, categories, series)
+        workbook = gvml_charts.external_data_id(chart_bytes)
+        if workbook is not None:
+            package.remove_relationship(chart_part, workbook)
+        strip_package_ids(package)
+        raw = package.to_bytes()
+
+        known = _shape_ids(slide)
+        shape.Delete()
+        new = None
+        try:
+            new = _paste_into_placeholder(slide, window, ph_type, known, raw)
+            problem, renamed = _check_chart_data(new.Chart, categories, series)
+            if problem:
+                raise _NotCarried(f"the copy does not show the data ({problem})")
+            now = _series_colours(new.Chart, lines)
+            if now[:len(colours)] != colours[:len(now)]:
+                raise _NotCarried("its series came back in other colours")
+            failed = _carry_over(state, new)
+            if failed:
+                raise _NotCarried(f"could not carry over {', '.join(failed)}")
+        except Exception as e:
+            if new is not None:
+                try:
+                    new.Delete()
+                except Exception:  # noqa: BLE001 - the error names it below
+                    pass
+            try:
+                back = _paste_into_placeholder(slide, window, ph_type, known, original)
+            except Exception as again:  # noqa: BLE001 - then beside it, so it is not lost
+                try:
+                    back = _paste_from(lambda: clipboard.put(GVML_FORMAT, original), slide)
+                    _carry_over(state, back)
+                except Exception as last:  # noqa: BLE001 - named in the error
+                    raise RuntimeError(
+                        f"The chart's copy could not be finished ({e}), and the original "
+                        f"'{old_name}' could not be put back ({again}; {last}). It has left "
+                        "the slide: undo in PowerPoint (Ctrl+Z) brings it back.") from e
+                raise RuntimeError(
+                    f"The chart's copy could not be finished ({e}), and the original could not "
+                    f"go back into its placeholder ({again}), so it is back on the slide as "
+                    f"'{back.Name}' in its old place, outside the placeholder. Nothing was "
+                    "written.") from e
+            back.Name = old_name
+            not_carried = e if isinstance(e, _NotCarried) else _NotCarried(str(e))
+            # The original is a new shape now; the caller writes through Excel
+            # to it, not to the one that left.
+            not_carried.shape = back
+            raise not_carried from e
+    # The new chart is left selected, as pasting it by hand leaves it.
+    warnings = [w for w in (renamed,) if w]
+    if new.ZOrderPosition != old_z:
+        warnings.append(f"The chart is at stacking position {new.ZOrderPosition}, not {old_z}.")
+    if lost:
+        warnings.append(
+            "The chart went through the clipboard, and what was on it before "
+            f"was put back without these formats: {', '.join(lost)}.")
+    return new, warnings
+
+
 def _replace_chart_data(app, pres, slide, shape, categories, series):
     """Swap a chart's data without Excel, by replacing the chart (#299).
 
@@ -952,14 +1156,32 @@ def _replace_chart_data(app, pres, slide, shape, categories, series):
     in the same series colours. Anything short of that removes the copy,
     leaves the old chart as it was, and raises ``_NotCarried``. Answers the
     new shape.
+
+    A chart in a group cannot be pasted back into its group, so the whole
+    top-level group is copied, the chart's part in the copy given the new
+    data, and the group pasted back: the group takes the old one's place,
+    state and animations, and its items their names and tags. Answers the
+    chart in the new group.
     """
     try:
-        state = _shape_state(shape)
-        old_z = shape.ZOrderPosition
+        grouped = shape.Child == -1  # msoTrue
+        outer = _outermost_group(slide, shape) if grouped else shape
+        items = _group_items(outer) if grouped else []
+        at = next(i for i, item in enumerate(items) if item.Id == shape.Id) if grouped else 0
+        chart_at = sum(1 for item in items[:at] if item.HasChart)
+        item_states = [(item.Name, _shape_state_tags(item)) for item in items]
+        state = _shape_state(outer)
+        if grouped:
+            def place(s):
+                return _top_level_place(slide, s)
+        else:
+            def place(s):
+                return s.ZOrderPosition
+        old_z = place(outer)
         chart_type = shape.Chart.ChartType
         lines = chart_type not in chart_defaults.FILLED_SURFACE_TYPES
         colours = _series_colours(shape.Chart, lines)
-        old_id = shape.Id
+        old_id = outer.Id
         animated = animation_carry.animated(slide, old_id)
         connectors = [c for c in _connectors(slide.Shapes) if _attached(c, old_id)]
         timeline_before = animation_carry.timeline(slide, old_id) if animated else None
@@ -970,9 +1192,9 @@ def _replace_chart_data(app, pres, slide, shape, categories, series):
     links = []
     try:
         with kept_clipboard() as lost:
-            package = _copied_package(shape)
-            chart_part = package.chart_part()
-            chart_bytes = package.chart()
+            package = _copied_package(outer)
+            chart_part = _chart_part_of(package, chart_at) if grouped else package.chart_part()
+            chart_bytes = package.parts.get(chart_part) if chart_part else None
             if chart_bytes is None:
                 raise _NotCarried("its copy holds no chart part")
             new_bytes = _new_chart_bytes(chart_bytes, chart_type, categories, series)
@@ -983,29 +1205,42 @@ def _replace_chart_data(app, pres, slide, shape, categories, series):
             strip_package_ids(package)
             raw = package.to_bytes()
             new = _paste_from(lambda: clipboard.put(GVML_FORMAT, raw), slide)
-        if not new.HasChart:
+        if grouped:
+            if new.Type != msoGroup or new.GroupItems.Count != len(items):
+                raise _NotCarried("what was pasted back is not the group as it was")
+            new_chart = new.GroupItems(at + 1)
+        else:
+            new_chart = new
+        if not new_chart.HasChart:
             raise _NotCarried("what was pasted back is not a chart")
-        problem, renamed = _check_chart_data(new.Chart, categories, series)
+        problem, renamed = _check_chart_data(new_chart.Chart, categories, series)
         if problem:
             raise _NotCarried(f"the copy does not show the data ({problem})")
-        now = _series_colours(new.Chart, lines)
+        now = _series_colours(new_chart.Chart, lines)
         if now[:len(colours)] != colours[:len(now)]:
             raise _NotCarried("its series came back in other colours")
         failed = _carry_over(state, new)
+        for (name, tags), item in zip(item_states, _group_items(new) if grouped else []):
+            try:
+                item.Name = name
+                for key, value in tags:
+                    item.Tags.Add(key, value)
+            except Exception:  # noqa: BLE001 - reported
+                failed.append(f"the name or tags of '{name}' in the group")
         if failed:
             raise _NotCarried(f"could not carry over {', '.join(failed)}")
         # Just above the old chart, which then leaves its place to it. A step
         # that does not move it ends the loop, rather than looping for good.
-        while new.ZOrderPosition > old_z + 1:
-            before = new.ZOrderPosition
+        while place(new) > old_z + 1:
+            before = place(new)
             new.ZOrder(3)  # msoSendBackward
-            if new.ZOrderPosition >= before:
+            if place(new) >= before:
                 break
-        if new.ZOrderPosition != old_z + 1:
+        if place(new) != old_z + 1:
             raise _NotCarried("could not put it back in its stacking order")
         if animated:
-            animation_carry.copy_animations(slide, shape, new)
-        animation_carry.move_links(slide, shape, new, connectors, links)
+            animation_carry.copy_animations(slide, outer, new)
+        animation_carry.move_links(slide, outer, new, connectors, links)
         if animated and animation_carry.timeline(slide, new.Id, leave_out=old_id) != timeline_before:
             raise _NotCarried("its animations did not come over as they were")
     except Exception as e:
@@ -1014,7 +1249,7 @@ def _replace_chart_data(app, pres, slide, shape, categories, series):
             raise RuntimeError(
                 f"The chart's copy could not be finished ({e}), and what was pointed at "
                 f"the copy could not all be pointed back ({'; '.join(unmoved)}). Both "
-                f"charts are on the slide: '{shape.Name}' (id {old_id}) is the old one, "
+                f"charts are on the slide: '{outer.Name}' (id {old_id}) is the old one, "
                 f"id {new.Id} the copy.") from e
         if isinstance(e, animation_carry.NotCarried):
             e = _NotCarried(str(e))
@@ -1029,14 +1264,14 @@ def _replace_chart_data(app, pres, slide, shape, categories, series):
             raise e
         raise _NotCarried(str(e)) from e
     try:
-        shape.Delete()
+        outer.Delete()
     except Exception as e:
         unmoved = animation_carry.put_back(links)
         if unmoved:
             raise RuntimeError(
                 f"The old chart could not be removed ({e}), and what was pointed at its "
                 f"copy could not all be pointed back ({'; '.join(unmoved)}). Both charts "
-                f"are on the slide: '{shape.Name}' (id {old_id}) is the old one, id "
+                f"are on the slide: '{outer.Name}' (id {old_id}) is the old one, id "
                 f"{new.Id} the copy.") from e
         try:
             new.Delete()
@@ -1046,13 +1281,13 @@ def _replace_chart_data(app, pres, slide, shape, categories, series):
                 f"shape '{new.Name}' (id {new.Id}), which is the copy.") from e
         raise _NotCarried(f"the old chart could not be removed ({e})") from e
     warnings = [w for w in (renamed,) if w]
-    if new.ZOrderPosition != old_z:
-        warnings.append(f"The chart is at stacking position {new.ZOrderPosition}, not {old_z}.")
+    if place(new) != old_z:
+        warnings.append(f"The chart is at stacking position {place(new)}, not {old_z}.")
     if lost:
         warnings.append(
             "The chart went through the clipboard, and what was on it before "
             f"was put back without these formats: {', '.join(lost)}.")
-    return new, warnings
+    return new_chart, warnings
 
 
 def _set_chart_data_impl(slide_index, shape_name_or_index, categories, series):
@@ -1080,8 +1315,12 @@ def _set_chart_data_impl(slide_index, shape_name_or_index, categories, series):
     if reason is None:
         old_id = shape.Id
         try:
-            new, warnings = _replace_chart_data(app, pres, slide, shape, categories, series)
+            if shape.Type == msoPlaceholder:
+                new, warnings = _replace_placeholder_chart(slide, shape, categories, series)
+            else:
+                new, warnings = _replace_chart_data(app, pres, slide, shape, categories, series)
         except _NotCarried as e:
+            shape = getattr(e, "shape", None) or shape
             reason = f"swapping it without Excel failed: {e}"
             logger.warning("Setting chart data through Excel, since %s", reason)
         else:
@@ -2029,11 +2268,14 @@ def register_tools(mcp):
         one's formatting, name, place, size and stacking order, its animations
         in their places, the animations clicking it starts, and the connectors
         on it. The copy has a new shape id, given as `shape_id` (the old one as
-        `previous_shape_id`). A chart that is grouped, in a placeholder, sits
-        on a slide with comments, has animations that cannot be copied as
-        they were, or combines more than one chart type (a stock chart with
-        volume aside), is written through Excel as before, and so is a scatter chart whose categories
-        are not numbers. A bubble chart cannot go through Excel, which would
+        `previous_shape_id`). A chart in a group is swapped with its whole
+        group, which keeps its items' names and tags; a chart that fills a
+        placeholder goes back into it. A chart that sits on a slide with
+        comments, has animations that cannot be copied as they were, combines
+        more than one chart type (a stock chart with volume aside), is in a
+        group that a connector outside it is glued to, or fills a placeholder
+        and is animated or has a connector on it, is written through Excel as
+        before, and so is a scatter chart whose categories are not numbers. A bubble chart cannot go through Excel, which would
         drop its sizes, so such a call, or one with a series that has no
         'sizes', is refused. `method` says which was used, and `reason` why
         Excel was.
