@@ -835,7 +835,6 @@ def set_data(chart_xml_bytes: bytes, categories: Sequence, series: Sequence[dict
     if not old:
         raise PackageError("the chart's first plot holds no series to take as a template")
     kind = _local(plot.tag)
-    xy = kind in ("scatterChart", "bubbleChart")
     if kind == "bubbleChart":
         for s in series:
             if "sizes" not in s:
@@ -850,28 +849,72 @@ def set_data(chart_xml_bytes: bytes, categories: Sequence, series: Sequence[dict
 
     for i, s in enumerate(series):
         ser = _copy.deepcopy(old[i]) if i < len(old) else _next_colour(_copy.deepcopy(template), i)
-        col = _bubble_columns(i)[0] if kind == "bubbleChart" else _column(i + 1)
-        _insert_ordered(ser, _val("idx", i), _SER_ORDER)
-        _insert_ordered(ser, _val("order", i), _SER_ORDER)
-        tx = _el("tx")
-        tx.append(_cache_el(False, f"Sheet1!${col}$1", [s["name"]]))
-        _insert_ordered(ser, tx, _SER_ORDER)
-        if xy:
-            _remove(ser, "cat")
-            _remove(ser, "val")
-            _set_ref(ser, "xVal", True, f"Sheet1!$A$2:$A${n + 1}", categories)
-            _set_ref(ser, "yVal", True, f"Sheet1!${col}$2:${col}${n + 1}", s["values"])
-            if kind == "bubbleChart":
-                size_col = _bubble_columns(i)[1]
-                _set_ref(ser, "bubbleSize", True, f"Sheet1!${size_col}$2:${size_col}${n + 1}", s["sizes"])
-        else:
-            _remove(ser, "xVal")
-            _remove(ser, "yVal")
-            _remove(ser, "bubbleSize")
-            _set_ref(ser, "cat", False, f"Sheet1!$A$2:$A${n + 1}", categories)
-            _set_ref(ser, "val", True, f"Sheet1!${col}$2:${col}${n + 1}", s["values"])
+        _fill_ser(ser, i, s, categories, kind)
         plot.insert(insert_at + i, ser)
 
+    _remove(root, "externalData")
+    return dump(root)
+
+
+def _fill_ser(ser: ET.Element, i: int, s: dict, categories: Sequence, kind: str) -> None:
+    """Give ``ser`` the name, categories and values of ``s``, as the chart's
+    ``i``-th series, in the columns a workbook made from it would use."""
+    n = len(categories)
+    col = _bubble_columns(i)[0] if kind == "bubbleChart" else _column(i + 1)
+    _insert_ordered(ser, _val("idx", i), _SER_ORDER)
+    _insert_ordered(ser, _val("order", i), _SER_ORDER)
+    tx = _el("tx")
+    tx.append(_cache_el(False, f"Sheet1!${col}$1", [s["name"]]))
+    _insert_ordered(ser, tx, _SER_ORDER)
+    if kind in ("scatterChart", "bubbleChart"):
+        _remove(ser, "cat")
+        _remove(ser, "val")
+        _set_ref(ser, "xVal", True, f"Sheet1!$A$2:$A${n + 1}", categories)
+        _set_ref(ser, "yVal", True, f"Sheet1!${col}$2:${col}${n + 1}", s["values"])
+        if kind == "bubbleChart":
+            size_col = _bubble_columns(i)[1]
+            _set_ref(ser, "bubbleSize", True, f"Sheet1!${size_col}$2:${size_col}${n + 1}", s["sizes"])
+    else:
+        _remove(ser, "xVal")
+        _remove(ser, "yVal")
+        _remove(ser, "bubbleSize")
+        _set_ref(ser, "cat", False, f"Sheet1!$A$2:$A${n + 1}", categories)
+        _set_ref(ser, "val", True, f"Sheet1!${col}$2:${col}${n + 1}", s["values"])
+
+
+def set_stock_data(chart_xml_bytes: bytes, categories: Sequence, series: Sequence[dict]) -> bytes:
+    """Rewrite the series of a stock chart, every plot of it, in place.
+
+    A stock chart's series mean their place: high, low, close, with open
+    before them and volume first on the kinds that have them. Volume is a
+    column plot of its own, ahead of the stock plot. So the series keep
+    their number, and the new ones fill the old ones' places in order,
+    across the plots, each keeping its formatting. A different count is
+    refused, since it would make another kind of chart.
+    """
+    root = load(chart_xml_bytes)
+    plot_area = _plot_area(root)
+    plots = _plots(plot_area)
+    if not any(_local(p.tag) == "stockChart" for p in plots):
+        raise PackageError("chart1.xml has no stock plot")
+    old = [ser for p in plots for ser in p.findall(f"{_C}ser")]
+    if len(series) != len(old):
+        raise ValueError(
+            f"the stock chart has {len(old)} series, and {len(series)} were given; "
+            "a stock chart's series mean their place, so it takes as many as it has"
+        )
+    n = len(categories)
+    for s in series:
+        if len(s.get("values", [])) != n:
+            raise ValueError(
+                f"series '{s.get('name', '')}' has {len(s.get('values', []))} "
+                f"values for {n} categories"
+            )
+    i = 0
+    for plot in plots:
+        for ser in plot.findall(f"{_C}ser"):
+            _fill_ser(ser, i, series[i], categories, _local(plot.tag))
+            i += 1
     _remove(root, "externalData")
     return dump(root)
 

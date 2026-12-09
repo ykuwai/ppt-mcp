@@ -344,6 +344,10 @@ def _set_chart_data_impl(slide_index, shape_name_or_index, categories, series):
             raise ValueError("each series needs a 'name' and a 'values' list")
 
     def edit(chart_bytes):
+        if "stockChart" in _gvml_charts.plot_kinds(chart_bytes):
+            # Its series mean their place, across its plots: volume first,
+            # in a column plot of its own, then high, low and close (#323).
+            return _gvml_charts.set_stock_data(chart_bytes, categories, series), None
         return _gvml_charts.set_data(chart_bytes, categories, series), None
 
     def verify(readback, _state):
