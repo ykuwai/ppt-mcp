@@ -773,6 +773,13 @@ class _NotCarried(Exception):
     """The new chart could not be made to stand in for the old one."""
 
 
+# A chart in a placeholder goes back into it by pasting with the placeholder
+# selected, which needs a window. A window opened for the swap closes the
+# deck with it, unsaved changes and all (measured 2026-12-07), so this one is
+# refused rather than written through Excel (#323).
+_NO_WINDOW = "it fills a placeholder, and the deck has no window to paste into it"
+
+
 def _excel_needed(slide, shape) -> Optional[str]:
     """Why a chart's data has to go through Excel, or None when it need not.
 
@@ -862,7 +869,7 @@ def _why_excel(slide, shape) -> Optional[str]:
         pass
     if shape.Type == msoPlaceholder:
         if ppt._get_target_window_impl() is None:
-            return "it fills a placeholder, and the deck has no window to paste into it"
+            return _NO_WINDOW
     # Its animations, the animations it starts and the connectors on it are
     # handed to the copy (animation_carry, #343).
     if slide.Comments.Count:
@@ -1590,6 +1597,13 @@ def _set_chart_data_impl(slide_index, shape_name_or_index, categories, series):
                 result["warning"] = " ".join(warnings)
             return result
 
+    if reason == _NO_WINDOW:
+        raise RuntimeError(
+            f"The chart '{shape.Name}' fills a placeholder, and its deck was opened without "
+            "a window, so its data could only go through Excel, which loses data or "
+            "stops PowerPoint now and then on Windows. Save the deck, close it, and open "
+            "it again with ppt_open_presentation with_window true; then set the data. "
+            "Nothing was changed.")
     if shape.Chart.ChartType in chart_defaults.BUBBLE_TYPES:
         # The Excel way writes names and values only, so the sizes would be
         # dropped without a word.
