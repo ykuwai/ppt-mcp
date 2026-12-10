@@ -25,6 +25,8 @@ PASTED = {
     1, 76, 77, 57, 58, 59, 51, 52, 53, 4, 63, 64, 65, 66, 67, -4151, 81, 82,
     5, 69, -4120, 80, -4169, 74, 75, 72, 73, 15, 87,
     54, -4102, -4101,
+    -4100, 55, 56, 60, 61, 62, *range(92, 113),   # 3-D, cylinder, cone, pyramid
+    -4098, 78, 79, 70, 68, 71, 83, 84, 85, 86,    # 3-D area and pie, of-pie, surface
 }
 
 
@@ -41,8 +43,8 @@ def test_the_types_pasted():
     assert chart_defaults.CHART_TYPES == PASTED
 
 
-def test_the_rest_still_go_through_addchart2():
-    for chart_type in (-4100, 70, 88, 83, 99, 60, 102):
+def test_only_stock_charts_still_go_through_addchart2():
+    for chart_type in (88, 89, 90, 91):
         assert chart_type not in chart_defaults.CHART_TYPES
         with pytest.raises(ValueError, match="not written without Excel"):
             chart_defaults.chart_xml(chart_type)
@@ -239,3 +241,86 @@ def test_an_added_series_takes_its_colour_and_leaves_the_rest():
     colours = [e for e in added.iter() if e.tag == f"{{{a}}}schemeClr"]
     assert [e.get("val") for e in colours] == ["accent2", "lt1"]
     assert colours[0].find(f"{{{a}}}alpha").get("val") == "50000"
+
+
+# What AddChart2 writes for the kinds added in #323, as recorded on Windows
+# (PowerPoint 16): the plot, how its bars are shaped, and the axes it has.
+@pytest.mark.parametrize("chart_type, bar_dir, grouping, shape", [
+    (-4100, "col", "standard", "box"), (55, "col", "stacked", "box"),
+    (56, "col", "percentStacked", "box"), (60, "bar", "clustered", "box"),
+    (61, "bar", "stacked", "box"), (62, "bar", "percentStacked", "box"),
+    (92, "col", "clustered", "cylinder"), (95, "bar", "clustered", "cylinder"),
+    (98, "col", "standard", "cylinder"), (99, "col", "clustered", "cone"),
+    (101, "col", "percentStacked", "cone"), (104, "bar", "percentStacked", "cone"),
+    (105, "col", "standard", "cone"), (106, "col", "clustered", "pyramid"),
+    (110, "bar", "stacked", "pyramid"), (112, "col", "standard", "pyramid"),
+])
+def test_three_d_bars(chart_type, bar_dir, grouping, shape):
+    root = chart(chart_type)
+    p = plot(root)
+    assert p.tag == C + "bar3DChart"
+    assert [p.find(f"{C}{n}").get("val") for n in ("barDir", "grouping", "shape")] == [bar_dir, grouping, shape]
+    ids = [a.get("val") for a in p.findall(f"{C}axId")]
+    axes = [a.tag[len(C):] for a in root.find(f"{C}chart/{C}plotArea") if a.tag.endswith("Ax")]
+    if grouping == "standard":
+        # Series one behind the other: a depth axis.
+        assert axes == ["catAx", "valAx", "serAx"] and "0" not in ids
+    else:
+        # Side by side or stacked: none, and AddChart2 names it 0.
+        assert axes == ["catAx", "valAx"] and ids[2] == "0"
+    cat_pos = root.find(f"{C}chart/{C}plotArea/{C}catAx/{C}axPos").get("val")
+    assert cat_pos == ("l" if bar_dir == "bar" else "b")
+    assert root.find(f"{C}chart/{C}view3D/{C}rAngAx").get("val") == "1"
+
+
+@pytest.mark.parametrize("chart_type, grouping", [(-4098, "standard"), (78, "stacked"), (79, "percentStacked")])
+def test_three_d_areas(chart_type, grouping):
+    root = chart(chart_type)
+    p = plot(root)
+    assert p.tag == C + "area3DChart" and p.find(f"{C}grouping").get("val") == grouping
+    assert chart_defaults.sample(chart_type)["categories"][0] == datetime.date(2002, 1, 5)
+    assert root.find(f"{C}chart/{C}plotArea/{C}valAx/{C}crossBetween").get("val") == "midCat"
+    assert root.find(f"{C}chart/{C}dispBlanksAs").get("val") == "zero"
+    assert (root.find(f"{C}chart/{C}plotArea/{C}serAx") is not None) is (grouping == "standard")
+
+
+@pytest.mark.parametrize("chart_type, second", [(68, "pie"), (71, "bar")])
+def test_of_pie(chart_type, second):
+    root = chart(chart_type)
+    p = plot(root)
+    assert p.tag == C + "ofPieChart"
+    assert p.find(f"{C}ofPieType").get("val") == second
+    assert p.find(f"{C}varyColors").get("val") == "1"
+    assert root.find(f"{C}chart/{C}plotArea/{C}catAx") is None
+    assert chart_defaults.STYLES[chart_type] == 333
+
+
+def test_the_exploded_3d_pie():
+    p = plot(chart(70))
+    assert p.tag == C + "pie3DChart"
+    assert p.find(f"{C}ser/{C}explosion").get("val") == "25"
+
+
+@pytest.mark.parametrize("chart_type, tag, wireframe, rot_x", [
+    (83, "surface3DChart", "0", "15"), (84, "surface3DChart", "1", "15"),
+    (85, "surfaceChart", "0", "90"), (86, "surfaceChart", "1", "90"),
+])
+def test_surfaces(chart_type, tag, wireframe, rot_x):
+    root = chart(chart_type)
+    p = plot(root)
+    assert p.tag == C + tag and p.find(f"{C}wireframe").get("val") == wireframe
+    assert root.find(f"{C}chart/{C}view3D/{C}rotX").get("val") == rot_x
+    axes = [a.tag[len(C):] for a in root.find(f"{C}chart/{C}plotArea") if a.tag.endswith("Ax")]
+    assert axes == ["catAx", "valAx", "serAx"]
+    labels = root.find(f"{C}chart/{C}plotArea/{C}valAx/{C}tickLblPos").get("val")
+    assert labels == ("none" if rot_x == "90" else "nextTo"), "a contour's value axis is a point"
+
+
+def test_every_type_s_data_is_swapped_without_excel():
+    # Filled surfaces and stock charts too (#323).
+    assert chart_defaults.SWAPPED_TYPES == PASTED | {88, 89, 90, 91}
+
+
+def test_each_stock_kind_names_its_series_in_order():
+    assert chart_defaults.STOCK_ROLES[88] == ("high", "low", "close")
+    assert chart_defaults.STOCK_ROLES[91] == ("volume", "open", "high", "low", "close")

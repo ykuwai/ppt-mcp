@@ -634,8 +634,92 @@ class TestChartTypeIsSwappedUnderTheData:
         }
 
     def test_a_kind_without_a_template_is_named(self):
-        with pytest.raises(charts.ChartTypeError, match="-4100"):
-            charts.set_type(chart_bytes(), -4100)
+        with pytest.raises(charts.ChartTypeError, match="88"):
+            charts.set_type(chart_bytes(), 88)
+
+
+def bar_line_bytes():
+    """Columns for the first two series and a line for the third, the way
+    PowerPoint holds a combo chart: one plot group per type."""
+    root = charts.load(charts.chart_xml(51).encode())
+    c = "{%s}" % charts.NS_C
+    bar = root.find(f"{c}chart/{c}plotArea/{c}barChart")
+    third = bar.findall(f"{c}ser")[2]
+    bar.remove(third)
+    line = ET.fromstring(
+        f'<c:lineChart xmlns:c="{charts.NS_C}"><c:grouping val="standard"/>'
+        '<c:varyColors val="0"/><c:marker val="1"/><c:axId val="10"/><c:axId val="20"/></c:lineChart>')
+    line.insert(2, third)
+    area = root.find(f"{c}chart/{c}plotArea")
+    area.insert(list(area).index(bar) + 1, line)
+    return charts.dump(root)
+
+
+class TestComboChartData:
+    """Each new series goes into the plot group of the old one at its place."""
+
+    def test_the_fixture_is_a_combo_chart(self):
+        assert charts.plot_kinds(bar_line_bytes()) == ["barChart", "lineChart"]
+
+    def test_every_group_takes_its_share(self):
+        out = charts.set_data(bar_line_bytes(), ["Q1", "Q2"], [
+            {"name": "A", "values": [1, 2]},
+            {"name": "B", "values": [3, 4]},
+            {"name": "C", "values": [5, 6]},
+        ])
+        assert charts.read_chart(out)["series"] == [
+            {"name": "A", "values": [1.0, 2.0]},
+            {"name": "B", "values": [3.0, 4.0]},
+            {"name": "C", "values": [5.0, 6.0]},
+        ]
+        root = charts.load(out)
+        c = "{%s}" % charts.NS_C
+        area = root.find(f"{c}chart/{c}plotArea")
+        bar, line = area.find(f"{c}barChart"), area.find(f"{c}lineChart")
+        assert [s.find(f"{c}tx").find(f".//{c}v").text for s in bar.findall(f"{c}ser")] == ["A", "B"]
+        line_ser = line.find(f"{c}ser")
+        assert line_ser.find(f"{c}idx").get("val") == "2"
+        assert line_ser.find(f"{c}val/{c}numRef/{c}f").text == "Sheet1!$D$2:$D$3"
+        assert line_ser.find(f"{c}cat/{c}strRef/{c}strCache/{c}pt/{c}v").text == "Q1"
+
+    def kinds_and_names(self, out):
+        c = "{%s}" % charts.NS_C
+        area = charts.load(out).find(f"{c}chart/{c}plotArea")
+        return {p.tag.split("}")[1]: [s.find(f"{c}tx").find(f".//{c}v").text for s in p.findall(f"{c}ser")]
+                for p in area if p.tag.endswith("Chart")}
+
+    def test_more_series_join_the_last_group(self):
+        series = [{"name": f"S{i}", "values": [i]} for i in range(5)]
+        out = charts.set_data(bar_line_bytes(), ["Q1"], series)
+        assert self.kinds_and_names(out) == {"barChart": ["S0", "S1"], "lineChart": ["S2", "S3", "S4"]}
+        c = "{%s}" % charts.NS_C
+        assert [s.get("val") for s in charts.load(out).iter(f"{c}idx")][-5:] == ["0", "1", "2", "3", "4"]
+
+    def test_fewer_series_drop_the_group_left_empty(self):
+        series = [{"name": f"S{i}", "values": [i]} for i in range(2)]
+        out = charts.set_data(bar_line_bytes(), ["Q1"], series)
+        assert self.kinds_and_names(out) == {"barChart": ["S0", "S1"]}
+
+    def test_a_secondary_axis_goes_with_its_group(self):
+        series = [{"name": f"S{i}", "values": [i]} for i in range(2)]
+        out = charts.set_data(combo_bytes(), ["Q1"], series)
+        assert self.kinds_and_names(out) == {"barChart": ["S0", "S1"]}
+        assert charts.read_axis(out, "secondary_value") is None
+        c = "{%s}" % charts.NS_C
+        area = charts.load(out).find(f"{c}chart/{c}plotArea")
+        assert [e.tag.split("}")[1] for e in area] == ["layout", "barChart", "catAx", "valAx"]
+
+    def test_with_as_many_the_secondary_axis_stays(self):
+        series = [{"name": f"S{i}", "values": [i]} for i in range(3)]
+        out = charts.set_data(combo_bytes(), ["Q1"], series)
+        assert charts.read_axis(out, "secondary_value") is not None
+
+    def test_a_group_with_no_series_is_refused(self):
+        xml = charts.chart_xml(51).replace(
+            "</c:barChart>", "</c:barChart><c:lineChart><c:grouping val=\"standard\"/>"
+            "<c:varyColors val=\"0\"/><c:axId val=\"10\"/><c:axId val=\"20\"/></c:lineChart>")
+        with pytest.raises(charts.SeriesCountError, match="holds no series"):
+            charts.set_data(xml.encode(), ["Q1"], [{"name": "S", "values": [1]}] * 3)
 
 
 class TestPlotKinds:
@@ -647,7 +731,8 @@ class TestPlotKinds:
         assert charts.plot_count(xml.encode()) == 2
 
     def test_a_kind_gvml_cannot_add_takes_new_data(self):
-        """3-D area has no template here, and its series are rewritten all the same."""
+        """A plot made elsewhere has its series rewritten all the same: an area
+        chart renamed 3-D, without the 3-D view a template would give it."""
         xml = charts.chart_xml(1).replace("c:areaChart>", "c:area3DChart>").encode()
         out = charts.set_data(xml, ["x", "y"], [{"name": "S", "values": [5, 6]}])
         assert charts.plot_kinds(out) == ["area3DChart"]
@@ -1335,3 +1420,39 @@ class TestNodeEdits:
         _, path = fixture_path()
         with pytest.raises(ValueError, match="out of range \\(shape has 9 nodes\\)"):
             call(path)
+
+
+class TestStockData:
+    """A stock chart's series mean their place (#323)."""
+
+    def stock(self, volume):
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from test_chart_data_swap import stock_xml
+
+        return stock_xml(volume).encode()
+
+    def test_the_series_fill_the_plots_in_order(self):
+        out = charts.set_stock_data(self.stock(True), ["d1", "d2"], [
+            {"name": n, "values": [i, i + 1]} for i, n in enumerate(("Volume", "High", "Low", "Close"))])
+        root = ET.fromstring(out)
+        bar, stock = [p for p in root.find(f"{C}chart/{C}plotArea") if p.tag.endswith("Chart")]
+        assert [s.find(f"{C}tx").findtext(f".//{C}v") for s in bar.findall(f"{C}ser")] == ["Volume"]
+        assert [s.find(f"{C}tx").findtext(f".//{C}v") for s in stock.findall(f"{C}ser")] == ["High", "Low", "Close"]
+        idx = [s.find(f"{C}idx").get("val") for p in (bar, stock) for s in p.findall(f"{C}ser")]
+        assert idx == ["0", "1", "2", "3"], "numbered across the plots, as a workbook's columns"
+        assert stock.find(f"{C}ser/{C}val//{C}f").text == "Sheet1!$C$2:$C$3"
+        assert charts.external_data_id(out) is None
+
+    def test_another_count_is_refused(self):
+        with pytest.raises(ValueError, match="has 3 series, and 2 were given"):
+            charts.set_stock_data(self.stock(False), ["d1"], [
+                {"name": "H", "values": [1]}, {"name": "L", "values": [1]}])
+
+    def test_values_must_match_the_categories(self):
+        with pytest.raises(ValueError, match="1 values for 2 categories"):
+            charts.set_stock_data(self.stock(False), ["d1", "d2"], [
+                {"name": n, "values": [1]} for n in ("H", "L", "C")])
+
+    def test_a_chart_without_a_stock_plot_is_not_one(self):
+        with pytest.raises(charts.PackageError, match="no stock plot"):
+            charts.set_stock_data(charts.chart_xml(4).encode(), ["d1"], [{"name": "S", "values": [1]}])

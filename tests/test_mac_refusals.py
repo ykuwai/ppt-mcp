@@ -351,9 +351,9 @@ class TestChartArgumentsRefusedByName:
         with _no_powerpoint():
             with pytest.raises(ValueError, match="Unknown chart type 'pei'"):
                 _change_chart_type_impl(1, "Q3 Revenue", "pei")
-            result = _change_chart_type_impl(1, "Q3 Revenue", -4100)
+            result = _change_chart_type_impl(1, "Q3 Revenue", 88)
 
-        assert result["error"] == "ppt_change_chart_type cannot draw chart_type -4100 on macOS"
+        assert result["error"] == "ppt_change_chart_type cannot draw chart_type 88 on macOS"
         assert "success" not in result
 
 

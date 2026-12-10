@@ -9,9 +9,8 @@ chart has no workbook; PowerPoint builds one from the chart's numbers the
 first time its data is opened.
 
 The chart gets the sample data, legend and style ``AddChart2`` gives a chart
-of its type, read off PowerPoint for each type. Types gvml has no template
-for (cone, cylinder, pyramid, stock, surface and the other 3-D kinds) are
-still added with ``AddChart2``.
+of its type, read off PowerPoint for each type. Stock charts, the one kind
+gvml has no template for, are still added with ``AddChart2``.
 """
 
 from __future__ import annotations
@@ -29,32 +28,39 @@ CATEGORY_TYPES = frozenset({
     65, 66, 67,             # line with markers, stacked, 100% stacked
     -4151, 81, 82,          # radar, with markers, filled
 })
-PIE_TYPES = frozenset({5, 69, -4120, 80})        # pie, exploded, doughnut, exploded
-THREE_D_TYPES = frozenset({54, -4102, -4101})     # 3-D column, pie and line
+PIE_TYPES = frozenset({
+    5, 69, -4120, 80,       # pie, exploded, doughnut, exploded
+    -4102, 70,              # 3-D pie, exploded
+    68, 71,                 # pie of pie, bar of pie
+})
 XY_TYPES = frozenset({-4169, 74, 75, 72, 73})     # scatter and its line and smooth kinds
 SMOOTH_TYPES = frozenset({72, 73})
 BUBBLE_TYPES = frozenset({15, 87})                # bubble, with a 3-D effect
 # Every type pasted rather than added with AddChart2: those gvml writes.
 CHART_TYPES = frozenset(_gvml.supported_types())
+# A stock chart's series mean their place: what each one is, in order. The
+# kinds with volume plot it as columns of their own, ahead of the rest.
+STOCK_ROLES: dict[int, tuple] = {
+    88: ("high", "low", "close"),
+    89: ("open", "high", "low", "close"),
+    90: ("volume", "high", "low", "close"),
+    91: ("volume", "open", "high", "low", "close"),
+}
+STOCK_TYPES = frozenset(STOCK_ROLES)
+# 3-D surface and contour: their colours are their bands', and the swap
+# keeps every band's format, where Excel was seen to drop one.
+FILLED_SURFACE_TYPES = frozenset({83, 85})
 # Every type whose data is swapped without Excel. Swapping rewrites the
 # series of the chart's own XML, so it needs no template, only series that
-# are categories and values. Stock charts stay on Excel: the place of each of
-# their series says what it is (high, low, close). Filled surface charts
-# (contour and 3-D surface) stay too: PowerPoint colours their bands anew from
-# the values, so the copy never shows the old colours.
-STOCK_TYPES = frozenset({88, 89, 90, 91})
-SWAPPED_TYPES = CHART_TYPES | frozenset({
-    -4100, 55, 56,          # 3-D column, 3-D stacked and 100% stacked column
-    60, 61, 62,             # 3-D bar, stacked, 100% stacked
-    -4098, 78, 79,          # 3-D area, stacked, 100% stacked
-    70, 68, 71,             # exploded 3-D pie, pie of pie, bar of pie
-    *range(92, 113),        # cylinder, cone and pyramid columns and bars
-    84, 86,                 # wireframe surface, wireframe contour
-})
+# are categories and values; a stock chart's keep their places.
+SWAPPED_TYPES = CHART_TYPES | STOCK_TYPES
 
 # AddChart2 gives these five dates and two series, not four categories and
 # three; a radar chart also puts its legend at the top.
-AREA_TYPES = frozenset({1, 76, 77})
+AREA_TYPES = frozenset({
+    1, 76, 77,              # area, stacked, 100% stacked
+    -4098, 78, 79,          # 3-D area, stacked, 100% stacked
+})
 RADAR_TYPES = frozenset({-4151, 81, 82})
 # Pie of pie and bar of pie: COM gives each series one point more than its
 # data, the "Other" slice that sums the points moved to the second plot.
@@ -73,6 +79,11 @@ STYLES: dict[int, int] = {
     -4169: 240, 74: 240, 75: 240, 72: 240, 73: 240,
     15: 269, 87: 269,
     54: 286, -4102: 262, -4101: 307,
+    -4100: 286, 55: 286, 56: 286, 60: 286, 61: 286, 62: 286,
+    **{t: 286 for t in range(92, 113)},     # cylinder, cone, pyramid
+    -4098: 276, 78: 276, 79: 276,
+    70: 262, 68: 333, 71: 333,
+    83: 307, 84: 307, 85: 307, 86: 307,
 }
 
 # The sample data AddChart2 puts in a new chart, by the language of Office.
@@ -126,7 +137,7 @@ def sample(chart_type: int, lang: str = "en") -> dict:
     table = SAMPLES.get(lang, SAMPLES["en"])
     if chart_type in AREA_TYPES | RADAR_TYPES:
         return table["area"]
-    if chart_type in PIE_TYPES or chart_type == -4102:
+    if chart_type in PIE_TYPES:
         return table["pie"]
     if chart_type in XY_TYPES:
         return table["xy"]

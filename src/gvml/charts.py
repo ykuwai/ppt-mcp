@@ -33,6 +33,10 @@ class ChartTypeError(ValueError):
     """An ``XlChartType`` this writer has no template for."""
 
 
+class SeriesCountError(ValueError):
+    """A combo chart with a plot group that holds no series to fill."""
+
+
 @dataclass(frozen=True)
 class _Spec:
     kind: str                 # element name without "Chart": bar, line, pie...
@@ -45,6 +49,17 @@ class _Spec:
     smooth: bool = False      # scatter
     radar_style: str = ""     # radar: "filled"; otherwise from ``markers``
     bubble_3d: bool = False   # bubble
+    shape: str = "box"        # bar3D: box, cone, cylinder, pyramid
+    of_pie: str = ""          # ofPie: "pie" or "bar", what the second plot is
+    wireframe: bool = False   # surface
+    top_view: bool = False    # surface: seen from above (a contour chart)
+
+    @property
+    def series_axis(self) -> bool:
+        """Whether the plot has a depth (series) axis: a 3-D kind that sets
+        its series one behind the other rather than side by side."""
+        return self.kind in ("surface", "surface3D") or (
+            self.kind in ("bar3D", "area3D", "line3D") and self.grouping == "standard")
 
 
 # XlChartType -> what to write. The integers are Excel's and match
@@ -82,6 +97,32 @@ SPECS: Dict[int, _Spec] = {
     54: _Spec("bar3D", "col", "clustered", three_d=True),
     -4102: _Spec("pie3D", three_d=True),
     -4101: _Spec("line3D", grouping="standard", three_d=True),
+    # The other 3-D columns and bars, and the cone, cylinder and pyramid ones:
+    # one plot, bar3DChart, told apart by direction, grouping and shape, as
+    # AddChart2 writes them (recorded on Windows, PowerPoint 16).
+    -4100: _Spec("bar3D", "col", "standard", three_d=True),
+    55: _Spec("bar3D", "col", "stacked", three_d=True),
+    56: _Spec("bar3D", "col", "percentStacked", three_d=True),
+    60: _Spec("bar3D", "bar", "clustered", three_d=True),
+    61: _Spec("bar3D", "bar", "stacked", three_d=True),
+    62: _Spec("bar3D", "bar", "percentStacked", three_d=True),
+    **{t: _Spec("bar3D", bar_dir, grouping, three_d=True, shape=shape)
+       for shape, first in (("cylinder", 92), ("cone", 99), ("pyramid", 106))
+       for t, bar_dir, grouping in (
+           (first, "col", "clustered"), (first + 1, "col", "stacked"),
+           (first + 2, "col", "percentStacked"), (first + 3, "bar", "clustered"),
+           (first + 4, "bar", "stacked"), (first + 5, "bar", "percentStacked"),
+           (first + 6, "col", "standard"))},
+    -4098: _Spec("area3D", grouping="standard", three_d=True),
+    78: _Spec("area3D", grouping="stacked", three_d=True),
+    79: _Spec("area3D", grouping="percentStacked", three_d=True),
+    70: _Spec("pie3D", explosion=25, three_d=True),
+    68: _Spec("ofPie", of_pie="pie"),
+    71: _Spec("ofPie", of_pie="bar"),
+    83: _Spec("surface3D", three_d=True),
+    84: _Spec("surface3D", three_d=True, wireframe=True),
+    85: _Spec("surface", three_d=True, top_view=True),
+    86: _Spec("surface", three_d=True, top_view=True, wireframe=True),
 }
 
 # What PowerPoint puts in a new chart, so a chart made here and one made on
@@ -192,10 +233,10 @@ def _series_xml(spec: _Spec, i: int, series: dict, categories: Sequence, n: int,
         return head + marker + cat + val + ("<c:smooth val=\"0\"/>" if kind == "line" else "") + "</c:ser>"
     if kind == "line3D":
         return head + cat + val + "</c:ser>"
-    if kind in ("pie", "pie3D", "doughnut"):
+    if kind in ("pie", "pie3D", "doughnut", "ofPie"):
         explosion = f'<c:explosion val="{spec.explosion}"/>' if spec.explosion else ""
         return head + explosion + cat + val + "</c:ser>"
-    if kind == "area":
+    if kind in ("area", "area3D", "surface", "surface3D"):
         return head + cat + val + "</c:ser>"
     if kind == "scatter":
         line = "" if spec.lines else '<c:spPr><a:ln w="19050"><a:noFill/></a:ln></c:spPr>'
@@ -217,7 +258,7 @@ def _series_xml(spec: _Spec, i: int, series: dict, categories: Sequence, n: int,
 
 def _axes(spec: _Spec) -> str:
     kind = spec.kind
-    if kind in ("pie", "pie3D", "doughnut"):
+    if kind in ("pie", "pie3D", "doughnut", "ofPie"):
         return ""
     cat_ax = (
         '<c:catAx><c:axId val="10"/><c:scaling><c:orientation val="minMax"/></c:scaling>'
@@ -241,7 +282,18 @@ def _axes(spec: _Spec) -> str:
             '<c:crossAx val="20"/><c:crosses val="autoZero"/><c:crossBetween val="midCat"/></c:valAx>'
         )
         return x_ax + val_ax
-    if kind == "line3D":
+    if kind in ("area3D", "surface", "surface3D"):
+        # The values sit on the category lines, not between them, as
+        # AddChart2 writes these kinds.
+        val_ax = val_ax.replace('<c:crossBetween val="between"/>', '<c:crossBetween val="midCat"/>')
+    if spec.top_view:
+        # Seen from above, the value axis is a point; AddChart2 hides its labels.
+        val_ax = val_ax.replace('<c:tickLblPos val="nextTo"/>', '<c:tickLblPos val="none"/>')
+    if kind == "bar3D" and spec.bar_dir == "bar":
+        # Categories up the side, values along the bottom.
+        cat_ax = cat_ax.replace('<c:axPos val="b"/>', '<c:axPos val="l"/>')
+        val_ax = val_ax.replace('<c:axPos val="l"/>', '<c:axPos val="b"/>')
+    if spec.series_axis:
         ser_ax = (
             '<c:serAx><c:axId val="30"/><c:scaling><c:orientation val="minMax"/></c:scaling>'
             '<c:delete val="0"/><c:axPos val="b"/><c:majorTickMark val="out"/>'
@@ -261,10 +313,16 @@ def _plot(spec: _Spec, series_xml: str) -> str:
             f'<c:barChart><c:barDir val="{spec.bar_dir}"/><c:grouping val="{spec.grouping}"/>'
             f'<c:varyColors val="0"/>{series_xml}<c:gapWidth val="150"/>{overlap}{ax}</c:barChart>'
         )
+    if spec.series_axis:
+        ax += '<c:axId val="30"/>'
+    elif kind in ("bar3D", "area3D"):
+        # A 3-D kind that sets its series side by side or stacked has no
+        # depth axis, and AddChart2 names the missing one 0.
+        ax += '<c:axId val="0"/>'
     if kind == "bar3D":
         return (
             f'<c:bar3DChart><c:barDir val="{spec.bar_dir}"/><c:grouping val="{spec.grouping}"/>'
-            f'<c:varyColors val="0"/>{series_xml}<c:gapWidth val="150"/><c:shape val="box"/>{ax}</c:bar3DChart>'
+            f'<c:varyColors val="0"/>{series_xml}<c:gapWidth val="150"/><c:shape val="{spec.shape}"/>{ax}</c:bar3DChart>'
         )
     if kind == "line":
         return (
@@ -274,7 +332,7 @@ def _plot(spec: _Spec, series_xml: str) -> str:
     if kind == "line3D":
         return (
             f'<c:line3DChart><c:grouping val="{spec.grouping}"/><c:varyColors val="0"/>'
-            f'{series_xml}{ax}<c:axId val="30"/></c:line3DChart>'
+            f'{series_xml}{ax}</c:line3DChart>'
         )
     if kind == "pie":
         return f'<c:pieChart><c:varyColors val="1"/>{series_xml}<c:firstSliceAng val="0"/></c:pieChart>'
@@ -285,10 +343,20 @@ def _plot(spec: _Spec, series_xml: str) -> str:
             f'<c:doughnutChart><c:varyColors val="1"/>{series_xml}'
             '<c:firstSliceAng val="0"/><c:holeSize val="75"/></c:doughnutChart>'
         )
-    if kind == "area":
+    if kind in ("area", "area3D"):
         return (
-            f'<c:areaChart><c:grouping val="{spec.grouping}"/><c:varyColors val="0"/>'
-            f'{series_xml}{ax}</c:areaChart>'
+            f'<c:{kind}Chart><c:grouping val="{spec.grouping}"/><c:varyColors val="0"/>'
+            f'{series_xml}{ax}</c:{kind}Chart>'
+        )
+    if kind == "ofPie":
+        return (
+            f'<c:ofPieChart><c:ofPieType val="{spec.of_pie}"/><c:varyColors val="1"/>{series_xml}'
+            '<c:gapWidth val="100"/><c:secondPieSize val="75"/><c:serLines/></c:ofPieChart>'
+        )
+    if kind in ("surface", "surface3D"):
+        return (
+            f'<c:{kind}Chart><c:wireframe val="{1 if spec.wireframe else 0}"/>'
+            f'{series_xml}{ax}</c:{kind}Chart>'
         )
     if kind == "scatter":
         return (
@@ -313,7 +381,7 @@ def _plot(spec: _Spec, series_xml: str) -> str:
 def default_data(type_int: int):
     """The categories and series a new chart of this type starts with."""
     spec = SPECS[type_int]
-    if spec.kind in ("pie", "pie3D", "doughnut"):
+    if spec.kind in ("pie", "pie3D", "doughnut", "ofPie"):
         return list(DEFAULT_PIE_CATEGORIES), [dict(s) for s in DEFAULT_PIE_SERIES]
     if spec.kind == "scatter":
         return list(DEFAULT_XY_X), [dict(s) for s in DEFAULT_XY_SERIES]
@@ -367,8 +435,12 @@ def chart_xml(
     if spec.three_d:
         if spec.kind == "pie3D":
             view3d = '<c:view3D><c:rotX val="30"/><c:rotY val="0"/><c:rAngAx val="0"/></c:view3D>'
-        elif spec.kind == "line3D":
-            # In perspective, as AddChart2 makes a 3-D line chart.
+        elif spec.top_view:
+            # A contour chart is a surface seen from straight above, flat.
+            view3d = ('<c:view3D><c:rotX val="90"/><c:rotY val="0"/><c:rAngAx val="0"/>'
+                      '<c:perspective val="0"/></c:view3D>')
+        elif spec.kind in ("line3D", "area3D", "surface3D"):
+            # In perspective, as AddChart2 makes these kinds.
             view3d = '<c:view3D><c:rotX val="15"/><c:rotY val="20"/><c:rAngAx val="0"/></c:view3D>'
         else:
             view3d = '<c:view3D><c:rotX val="15"/><c:rotY val="20"/><c:rAngAx val="1"/></c:view3D>'
@@ -388,8 +460,14 @@ def chart_xml(
         + axes
         + "</c:plotArea>"
         + legend
-        + '<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart></c:chartSpace>'
+        + f'<c:plotVisOnly val="1"/><c:dispBlanksAs val="{_blanks(spec)}"/></c:chart></c:chartSpace>'
     )
+
+
+def _blanks(spec: _Spec) -> str:
+    """How an empty cell is drawn: as zero for a 3-D area or a surface, whose
+    plot cannot break, as AddChart2 writes them; as a gap otherwise."""
+    return "zero" if spec.kind in ("area3D", "surface", "surface3D") else "gap"
 
 
 # ---------------------------------------------------------------------------
@@ -728,7 +806,7 @@ def _next_colour(ser: ET.Element, index: int) -> ET.Element:
 
 
 def set_data(chart_xml_bytes: bytes, categories: Sequence, series: Sequence[dict]) -> bytes:
-    """Rewrite the series of the first plot, and nothing else.
+    """Rewrite the chart's series, and nothing else.
 
     Each new series takes over the ``c:ser`` at its position (so a colour or a
     label setting on series 2 stays with series 2); series past the old count
@@ -736,6 +814,16 @@ def set_data(chart_xml_bytes: bytes, categories: Sequence, series: Sequence[dict
     way a new series does (``_next_colour``). The
     ``c:externalData`` pointer is dropped, because the workbook it points at
     would no longer say what the chart says; the caller drops the part.
+
+    A combo chart holds more than one plot group, columns and a line, say.
+    Its series are taken in the order the plot area holds them, the order
+    ``read_chart`` reports, and each new series goes into the group of the
+    old one at its place. Series past the old count join the last group, as
+    a series added in Excel takes the type of the last one. With fewer, the
+    last ones go; a group left with none goes too, and so do the axes no
+    group uses any more, so a line on a secondary axis takes its axis with
+    it. A group that holds no series to start with raises
+    ``SeriesCountError``.
     """
     if not series:
         raise ValueError("a chart needs at least one series")
@@ -756,17 +844,52 @@ def set_data(chart_xml_bytes: bytes, categories: Sequence, series: Sequence[dict
     plots = _plots(plot_area)
     if not plots:
         raise PackageError("chart1.xml has no plot to put series into")
-    plot = plots[0]
-    old = plot.findall(f"{_C}ser")
-    if not old:
+    held = [plot.findall(f"{_C}ser") for plot in plots]
+    if not held[0]:
         raise PackageError("the chart's first plot holds no series to take as a template")
-    kind = _local(plot.tag)
-    xy = kind in ("scatterChart", "bubbleChart")
-    if kind == "bubbleChart":
-        for s in series:
-            if "sizes" not in s:
-                raise ValueError(f"series '{s.get('name', '')}' has no sizes for its bubbles")
+    if len(plots) > 1:
+        if not all(held):
+            raise SeriesCountError("a plot group of this combo chart holds no series")
+        shares, at = [], 0
+        for old in held:
+            shares.append(list(series[at:at + len(old)]))
+            at += len(old)
+        shares[-1].extend(series[at:])
+    else:
+        shares = [list(series)]
+    for plot, entries in zip(plots, shares):
+        if _local(plot.tag) == "bubbleChart":
+            for s in entries:
+                if "sizes" not in s:
+                    raise ValueError(f"series '{s.get('name', '')}' has no sizes for its bubbles")
 
+    first = 0
+    for plot, old, entries in zip(plots, held, shares):
+        if not entries:
+            plot_area.remove(plot)
+            continue
+        _write_series(plot, old, entries, first, categories)
+        first += len(entries)
+    if len(_plots(plot_area)) < len(plots):
+        used = {a.get("val") for p in _plots(plot_area) for a in p.findall(f"{_C}axId")}
+        for axis in [c for c in plot_area if _local(c.tag) in ("catAx", "valAx", "dateAx", "serAx")]:
+            axis_id = axis.find(f"{_C}axId")
+            if axis_id is not None and axis_id.get("val") not in used:
+                plot_area.remove(axis)
+
+    _remove(root, "externalData")
+    return dump(root)
+
+
+def _write_series(plot: ET.Element, old: List[ET.Element], entries: Sequence[dict],
+                  first: int, categories: Sequence) -> None:
+    """Put ``entries`` into ``plot`` in place of ``old``, its series.
+
+    ``first`` is the number of the first entry across the whole chart: a
+    series' ``c:idx`` and its column in the sheet count across plot groups.
+    """
+    n = len(categories)
+    kind = _local(plot.tag)
     insert_at = list(plot).index(old[0])
     for ser in old:
         plot.remove(ser)
@@ -774,30 +897,72 @@ def set_data(chart_xml_bytes: bytes, categories: Sequence, series: Sequence[dict
     for name in ("dPt", "dLbls", "trendline", "errBars"):
         _remove(template, name)
 
-    for i, s in enumerate(series):
-        ser = _copy.deepcopy(old[i]) if i < len(old) else _next_colour(_copy.deepcopy(template), i)
-        col = _bubble_columns(i)[0] if kind == "bubbleChart" else _column(i + 1)
-        _insert_ordered(ser, _val("idx", i), _SER_ORDER)
-        _insert_ordered(ser, _val("order", i), _SER_ORDER)
-        tx = _el("tx")
-        tx.append(_cache_el(False, f"Sheet1!${col}$1", [s["name"]]))
-        _insert_ordered(ser, tx, _SER_ORDER)
-        if xy:
-            _remove(ser, "cat")
-            _remove(ser, "val")
-            _set_ref(ser, "xVal", True, f"Sheet1!$A$2:$A${n + 1}", categories)
-            _set_ref(ser, "yVal", True, f"Sheet1!${col}$2:${col}${n + 1}", s["values"])
-            if kind == "bubbleChart":
-                size_col = _bubble_columns(i)[1]
-                _set_ref(ser, "bubbleSize", True, f"Sheet1!${size_col}$2:${size_col}${n + 1}", s["sizes"])
-        else:
-            _remove(ser, "xVal")
-            _remove(ser, "yVal")
-            _remove(ser, "bubbleSize")
-            _set_ref(ser, "cat", False, f"Sheet1!$A$2:$A${n + 1}", categories)
-            _set_ref(ser, "val", True, f"Sheet1!${col}$2:${col}${n + 1}", s["values"])
-        plot.insert(insert_at + i, ser)
+    for place, s in enumerate(entries):
+        i = first + place
+        ser = _copy.deepcopy(old[place]) if place < len(old) else _next_colour(_copy.deepcopy(template), i)
+        _fill_ser(ser, i, s, categories, kind)
+        plot.insert(insert_at + place, ser)
 
+
+def _fill_ser(ser: ET.Element, i: int, s: dict, categories: Sequence, kind: str) -> None:
+    """Give ``ser`` the name, categories and values of ``s``, as the chart's
+    ``i``-th series, in the columns a workbook made from it would use."""
+    n = len(categories)
+    col = _bubble_columns(i)[0] if kind == "bubbleChart" else _column(i + 1)
+    _insert_ordered(ser, _val("idx", i), _SER_ORDER)
+    _insert_ordered(ser, _val("order", i), _SER_ORDER)
+    tx = _el("tx")
+    tx.append(_cache_el(False, f"Sheet1!${col}$1", [s["name"]]))
+    _insert_ordered(ser, tx, _SER_ORDER)
+    if kind in ("scatterChart", "bubbleChart"):
+        _remove(ser, "cat")
+        _remove(ser, "val")
+        _set_ref(ser, "xVal", True, f"Sheet1!$A$2:$A${n + 1}", categories)
+        _set_ref(ser, "yVal", True, f"Sheet1!${col}$2:${col}${n + 1}", s["values"])
+        if kind == "bubbleChart":
+            size_col = _bubble_columns(i)[1]
+            _set_ref(ser, "bubbleSize", True, f"Sheet1!${size_col}$2:${size_col}${n + 1}", s["sizes"])
+    else:
+        _remove(ser, "xVal")
+        _remove(ser, "yVal")
+        _remove(ser, "bubbleSize")
+        _set_ref(ser, "cat", False, f"Sheet1!$A$2:$A${n + 1}", categories)
+        _set_ref(ser, "val", True, f"Sheet1!${col}$2:${col}${n + 1}", s["values"])
+
+
+def set_stock_data(chart_xml_bytes: bytes, categories: Sequence, series: Sequence[dict]) -> bytes:
+    """Rewrite the series of a stock chart, every plot of it, in place.
+
+    A stock chart's series mean their place: high, low, close, with open
+    before them and volume first on the kinds that have them. Volume is a
+    column plot of its own, ahead of the stock plot. So the series keep
+    their number, and the new ones fill the old ones' places in order,
+    across the plots, each keeping its formatting. A different count is
+    refused, since it would make another kind of chart.
+    """
+    root = load(chart_xml_bytes)
+    plot_area = _plot_area(root)
+    plots = _plots(plot_area)
+    if not any(_local(p.tag) == "stockChart" for p in plots):
+        raise PackageError("chart1.xml has no stock plot")
+    old = [ser for p in plots for ser in p.findall(f"{_C}ser")]
+    if len(series) != len(old):
+        raise ValueError(
+            f"the stock chart has {len(old)} series, and {len(series)} were given; "
+            "a stock chart's series mean their place, so it takes as many as it has"
+        )
+    n = len(categories)
+    for s in series:
+        if len(s.get("values", [])) != n:
+            raise ValueError(
+                f"series '{s.get('name', '')}' has {len(s.get('values', []))} "
+                f"values for {n} categories"
+            )
+    i = 0
+    for plot in plots:
+        for ser in plot.findall(f"{_C}ser"):
+            _fill_ser(ser, i, series[i], categories, _local(plot.tag))
+            i += 1
     _remove(root, "externalData")
     return dump(root)
 
@@ -1297,12 +1462,6 @@ _KIND_WORDS = {
     "radarChart": "radar", "stockChart": "stock", "surfaceChart": "surface",
     "surface3DChart": "3-D surface",
 }
-# XlChartType integers SPECS has no template for, but whose plot is known.
-_EXTRA_PLOTS = {70: ("pie3DChart", None), 68: ("ofPieChart", None), 71: ("ofPieChart", None),
-                -4100: ("bar3DChart", None), 55: ("bar3DChart", None), 56: ("bar3DChart", None),
-                60: ("bar3DChart", None), 61: ("bar3DChart", None), 62: ("bar3DChart", None),
-                -4098: ("area3DChart", None), 78: ("area3DChart", None), 79: ("area3DChart", None)}
-
 
 def plot_of_type(type_int) -> Optional[tuple]:
     """``(plot element name, grouping)`` of an ``XlChartType``, or None."""
@@ -1313,7 +1472,7 @@ def plot_of_type(type_int) -> Optional[tuple]:
     spec = SPECS.get(type_int)
     if spec is not None:
         return spec.kind + "Chart", spec.grouping if spec.kind == "bar" else None
-    return _EXTRA_PLOTS.get(type_int)
+    return None
 
 
 def label_positions(kind: str, grouping: Optional[str] = None) -> Optional[List[str]]:
