@@ -138,7 +138,8 @@ _WRITE_CHECKS = (
     "The tools that add, copy, move, resize or retext a shape, or fill a placeholder, "
     "check what they touched and report any problem in their result under "
     "`layout_issues`, each with a `fix` naming the call and its values: act on them "
-    "before moving on."
+    "before moving on. In `ppt_run_steps` they are checked once, after the steps, "
+    "and reported in its answer's own `layout_issues`."
     if CHECK_EACH_WRITE else
     "This server's write tools do not check what they touched (PPT_LAYOUT_CHECKS=off), "
     "so run `ppt_check_layout` on a slide after each few changes to it, and act on "
@@ -1331,55 +1332,52 @@ async def ppt_run_steps(steps: list[dict], presentation: str | None = None,
     steps again, the failed one fixed, with start_from set to that number
     to run it and the rest without doing the earlier ones twice. A step
     left out that way has no result here: a reference to it is an error
-    naming it, so write its value from the earlier answer instead.
+    naming it, so write its value from the earlier answer instead. The
+    shapes the steps touch are checked once, after them, and what is wrong
+    is in the answer's own layout_issues, not in each step's result.
     """
     if not isinstance(start_from, int) or not 1 <= start_from <= max(len(steps), 1):
         raise ToolError(
             f"start_from {start_from!r} is not a step: give a number from 1 to "
             f"{len(steps)}, the step to run first.")
+    from ppt_com import layout_check
+
     report, results, images, failed = [], [], [], []
-    for number, step in enumerate(steps, start=1):
-        step = step if isinstance(step, dict) else {}
-        tool = step.get("tool")
-        if number < start_from:
-            report.append({"step": number, "tool": tool,
-                           "skipped": "before start_from"})
-            results.append(_SKIPPED)
-            continue
-        try:
-            params = _resolve_refs(step.get("params") or {}, results)
-            blocks = await _run(tool, params, step.get("presentation", presentation))
-        except Exception as exc:  # noqa: BLE001 - reported per step
-            report.append({"step": number, "tool": tool, "error": str(exc)})
-            results.append(None)
-            failed.append((number, tool, str(exc)))
-            if stop_on_error:
+    # The writes' layout checks wait for the end of the batch (Deferred), and
+    # are run first before a step in _CHECK_FIRST.
+    pending, deferring = layout_check.deferred_checks()
+    found = {}
+    deck = presentation
+
+    def check_now():
+        for key, value in pending.check().items():
+            if key == "layout_issues":
+                found.setdefault(key, []).extend(value)
+            else:
+                found[key] = value
+
+    try:
+        for number, step in enumerate(steps, start=1):
+            step = step if isinstance(step, dict) else {}
+            tool = step.get("tool")
+            if number < start_from:
+                report.append({"step": number, "tool": tool,
+                               "skipped": "before start_from"})
+                results.append(_SKIPPED)
+                continue
+            target = step.get("presentation", presentation)
+            if tool in _CHECK_FIRST or target != deck:
+                check_now()
+                deck = target
+            if not await _run_step(number, step, tool, target, results, report,
+                                   images, failed, pending) and stop_on_error:
                 break
-            continue
-        text = _text_of(blocks)
-        try:
-            data = json.loads(text) if text else {}
-        except ValueError:
-            data = {"text": text}
-        if isinstance(data, dict) and data.get("error"):
-            # Most tools answer a failure with {"error": ...} rather than
-            # raising it (#249), so that answer fails the step too: it stops
-            # the run, and a reference to it says the step has no result.
-            entry = {"step": number, "tool": tool, "error": data["error"]}
-            details = {k: v for k, v in data.items() if k != "error"}
-            if details:
-                entry["details"] = details
-            report.append(entry)
-            results.append(None)
-            failed.append((number, tool, str(data["error"])))
-            if stop_on_error:
-                break
-            continue
-        report.append({"step": number, "tool": tool, "result": data})
-        images += [b for b in blocks if getattr(b, "type", "") == "image"]
-        results.append(data)
+        check_now()
+    finally:
+        layout_check.stop_deferring(deferring)
     skipped = start_from - 1
     summary = {"steps": report, "ran": len(report) - skipped, "of": len(steps)}
+    summary.update(found)
     if skipped:
         summary["skipped"] = skipped
     if failed and stop_on_error:
@@ -1396,6 +1394,56 @@ async def ppt_run_steps(steps: list[dict], presentation: str | None = None,
                 f"with start_from {number}.")
     summary = json.dumps(summary, ensure_ascii=False)
     return [summary, *images] if images else summary
+
+
+# Steps before which a batch's waiting layout checks are run: the slides they
+# name could move, or the deck change, or the shapes go into a group, inside
+# which the check on the Mac does not look.
+_CHECK_FIRST = frozenset({
+    "ppt_add_slide", "ppt_delete_slide", "ppt_duplicate_slide", "ppt_copy_slide",
+    "ppt_move_slide", "ppt_manage_section", "ppt_activate_presentation",
+    "ppt_create_presentation", "ppt_open_presentation", "ppt_close_presentation",
+    "ppt_group_shapes",
+})
+
+
+async def _run_step(number, step, tool, target, results, report, images, failed,
+                    pending) -> bool:
+    """One step of ppt_run_steps, its answer added to the lists; whether it
+    succeeded."""
+    try:
+        params = _resolve_refs(step.get("params") or {}, results)
+        blocks = await _run(tool, params, target)
+    except Exception as exc:  # noqa: BLE001 - reported per step
+        report.append({"step": number, "tool": tool, "error": str(exc)})
+        results.append(None)
+        failed.append((number, tool, str(exc)))
+        return False
+    text = _text_of(blocks)
+    try:
+        data = json.loads(text) if text else {}
+    except ValueError:
+        data = {"text": text}
+    if isinstance(data, dict) and data.get("error"):
+        # Most tools answer a failure with {"error": ...} rather than
+        # raising it (#249), so that answer fails the step too: it stops
+        # the run, and a reference to it says the step has no result.
+        entry = {"step": number, "tool": tool, "error": data["error"]}
+        details = {k: v for k, v in data.items() if k != "error"}
+        if details:
+            entry["details"] = details
+        report.append(entry)
+        results.append(None)
+        failed.append((number, tool, str(data["error"])))
+        return False
+    if tool == "ppt_check_layout":
+        # It checked the slide, or the deck, after the writes before it;
+        # checking them again at the end would only repeat its findings.
+        pending.covered((params or {}).get("slide_index"))
+    report.append({"step": number, "tool": tool, "result": data})
+    images += [b for b in blocks if getattr(b, "type", "") == "image"]
+    results.append(data)
+    return True
 
 if CATALOG_MODE:
     try:
