@@ -26,6 +26,7 @@ import json
 import logging
 import os
 import shutil
+import time
 from typing import Optional
 
 from appscript import k, mactypes
@@ -133,6 +134,15 @@ def _local_path(full_name) -> Optional[str]:
     return text if text.startswith("/") else None
 
 
+#: How long ppt_open_presentation waits for a file it handed to PowerPoint.
+OPEN_WAIT = 60.0
+
+
+def _same_file(full_name: str, path: str) -> bool:
+    return (full_name.startswith("/")
+            and os.path.realpath(full_name) == os.path.realpath(path))
+
+
 def _open_and_find(app, path: str):
     """Open a file and return the presentation that appeared.
 
@@ -140,24 +150,43 @@ def _open_and_find(app, path: str):
     rather than by matching the path that was asked for. Symlinks and the
     ``/System/Volumes/Data`` prefix make two spellings of the same file look
     different, and that mismatch would be silent.
-    """
-    before = set(_full_names(app))
-    ppt.open_presentation(path)
 
+    PowerPoint opens the file after ``ppt.open_presentation`` returns (it is
+    handed over the way Finder does it, see there), so the deck is waited for.
+    A file already open is answered at once.
+    """
     presentations = elements(app.presentations)
     names = _full_names(app)
-    fresh = [i for i, name in enumerate(names) if name not in before]
-    if fresh:
-        return presentations[fresh[-1]]
+    for pres, name in zip(presentations, names):
+        if _same_file(name, path):
+            return pres
+    before = set(names)
+    ppt.open_presentation(path)
 
-    # Nothing new appeared. Either the file was already open, which is the
-    # ordinary idempotent case, or PowerPoint said nothing and did nothing.
+    deadline = time.monotonic() + OPEN_WAIT
+    while True:
+        # Two questions, so a deck can appear between them (seen as PowerPoint
+        # starts): they are used only when they agree.
+        presentations = elements(app.presentations)
+        names = _full_names(app)
+        fresh = [i for i, name in enumerate(names) if name not in before]
+        if fresh and len(presentations) == len(names):
+            return presentations[fresh[-1]]
+        if time.monotonic() > deadline:
+            break
+        time.sleep(0.25)
+
+    # Nothing new appeared. Either the file was already open under another
+    # spelling, or PowerPoint did nothing it could tell.
     basename = os.path.basename(path)
     for pres in presentations:
         if pres.name() == basename:
             return pres
     raise RuntimeError(
-        f"PowerPoint reported no error but did not open {path}."
+        f"{path} was handed to PowerPoint, but it is not among the open "
+        f"presentations after {OPEN_WAIT:.0f} s. PowerPoint may be showing a "
+        "dialog about the file (a repair, macros): answer it in PowerPoint and "
+        "call ppt_open_presentation again."
     )
 
 
