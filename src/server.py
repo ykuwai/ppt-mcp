@@ -503,7 +503,7 @@ Standard 16:9 slide = 960 × 540 pt. Always ensure sufficient contrast between t
 
 **Placeholders.** Titles go in the title placeholder, so `ppt_get_all_text`, the outline and the title checks see them. On a "Title and Content" layout the body is an Object placeholder: `placeholder_type: "body"` does not find it; use `"object"` or the `placeholder_index` from `ppt_list_placeholders`.
 
-**Steps.** In `ppt_run_steps`, a failing step stops the run, and the steps before it have already landed: send the same steps again, the failed one fixed, with `start_from` set to the `resume_from` the answer gives, or shapes are added twice. A `$prev.key` reference must be the whole string value.
+**Steps.** In `ppt_run_steps`, a failing step stops the run, and the steps before it have already landed: send the same steps again, the failed one fixed, with `start_from` set to the `resume_from` the answer gives, or shapes are added twice. A `$prev.key` reference must be the whole string value. Params most steps share (the `slide_index`, a `font_name`, a `font_size`, a colour) go once in `defaults`, not into each step: every step whose tool takes one gets it, unless it gives its own.
 """ + _skills.instructions_note()
     + _MACOS_NOTE,
 )
@@ -1316,9 +1316,48 @@ async def ppt_run(tool: str, params: dict | None = None, presentation: str | Non
     (optional, as on every tool). Answers exactly what the tool answers."""
     return await _run(tool, params, presentation)
 
+def _accepted(tool) -> frozenset:
+    """The names a tool's params take; none for a tool that is not there."""
+    target = mcp._registered_tool(tool) if isinstance(tool, str) else None
+    if target is None or tool in _CATALOG_TOOLS:
+        return frozenset()
+    params = ((target.parameters or {}).get("properties") or {}).get("params") or {}
+    return frozenset((params.get("properties") or {}).keys())
+
+
+def _check_defaults(defaults, steps) -> None:
+    """Refuse defaults no step can take: a name misspelled, or meant for a
+    tool that is not in the steps, would otherwise do nothing, unnoticed."""
+    if not isinstance(defaults, dict):
+        raise ToolError("defaults is an object of params, such as "
+                        "{\"slide_index\": 2, \"font_name\": \"Arial\"}.")
+    tools = [s.get("tool") for s in steps if isinstance(s, dict)]
+    taken = frozenset().union(*(_accepted(t) for t in tools)) if tools else frozenset()
+    unused = sorted(k for k in defaults if k not in taken)
+    if unused:
+        import difflib
+        hints = []
+        for name in unused:
+            close = difflib.get_close_matches(name, sorted(taken), n=1)
+            hints.append(f"'{name}'" + (f" (did you mean '{close[0]}'?)" if close else ""))
+        raise ToolError(
+            f"No step's tool takes {', '.join(hints)} from defaults, so it would "
+            "change nothing. Check the name with ppt_describe, or drop it. Nothing "
+            "was run.")
+
+
+def _with_defaults(tool, params, defaults):
+    """The step's params over the defaults its tool takes."""
+    if not defaults:
+        return params
+    accepted = _accepted(tool)
+    return {**{k: v for k, v in defaults.items() if k in accepted}, **(params or {})}
+
+
 @mcp.tool(name="ppt_run_steps")
 async def ppt_run_steps(steps: list[dict], presentation: str | None = None,
-                        stop_on_error: bool = True, start_from: int = 1):
+                        stop_on_error: bool = True, start_from: int = 1,
+                        defaults: dict | None = None):
     """Run several PowerPoint tools in order, in one call.
 
     Each step is {"tool": name, "params": {...}}. A value "$prev.key" is
@@ -1332,11 +1371,18 @@ async def ppt_run_steps(steps: list[dict], presentation: str | None = None,
     to run it and the rest without doing the earlier ones twice. A step
     left out that way has no result here: a reference to it is an error
     naming it, so write its value from the earlier answer instead.
+
+    defaults are params given once for every step: each step whose tool
+    takes one gets it, unless the step gives its own. {"slide_index": 3,
+    "font_name": "Arial", "font_size": 14} saves writing them into each
+    step. A default no step's tool takes is refused before anything runs.
     """
     if not isinstance(start_from, int) or not 1 <= start_from <= max(len(steps), 1):
         raise ToolError(
             f"start_from {start_from!r} is not a step: give a number from 1 to "
             f"{len(steps)}, the step to run first.")
+    if defaults is not None:
+        _check_defaults(defaults, steps)
     report, results, images, failed = [], [], [], []
     for number, step in enumerate(steps, start=1):
         step = step if isinstance(step, dict) else {}
@@ -1347,7 +1393,8 @@ async def ppt_run_steps(steps: list[dict], presentation: str | None = None,
             results.append(_SKIPPED)
             continue
         try:
-            params = _resolve_refs(step.get("params") or {}, results)
+            params = _resolve_refs(_with_defaults(tool, step.get("params") or {}, defaults),
+                                   results)
             blocks = await _run(tool, params, step.get("presentation", presentation))
         except Exception as exc:  # noqa: BLE001 - reported per step
             report.append({"step": number, "tool": tool, "error": str(exc)})
