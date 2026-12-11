@@ -269,6 +269,91 @@ def _character_runs(text_range):
     return runs
 
 
+# Characters ppt_get_text reads one at a time before it reads the shape's
+# runs through the VBA bridge instead. The run read costs about 0.26 s
+# whatever the text, a character about 8.5 ms (16.114, measured 2026-12-11).
+_BY_RUN_AFTER = 30
+
+
+def _runs_by_bridge_impl(slide_index, z, name):
+    """A shape's runs as ``_character_runs`` gives them, read through the VBA
+    bridge, or None when the shape there is not ``name``.
+
+    VBA's ``TextRange.Runs`` gives each stretch of one formatting, and the
+    bridge runs a batch of calls in one event, so the whole text is read in
+    about twenty bridge calls rather than an Apple Event a character. Runs
+    VBA keeps apart for what is not compared here (a highlight, a language)
+    are joined, as the characters would be.
+    """
+    from backend import vba
+
+    call = vba.current()
+    bridge = call.app._b
+    shape = call.pres.Slides(slide_index).Shapes(z)
+    if shape.Name != name:
+        return None
+    text_range = shape.TextFrame.TextRange
+    every = text_range.Runs()
+    count = every.Count
+
+    def get(handles, *members):
+        if not handles:
+            return [[] for _ in members]
+        flat = bridge.run([(h._h, "g", m) for h in handles for m in members])
+        return [flat[i::len(members)] for i in range(len(members))]
+
+    runs = bridge.run([(text_range._h, "c", "Runs", j) for j in range(1, count + 1)]) if count else []
+    texts, starts, fonts = get(runs, "Text", "Start", "Font")
+    names, far_east, sizes, bolds, italics, underlines, colours = get(
+        fonts, "Name", "NameFarEast", "Size", "Bold", "Italic", "Underline", "Color")
+    (rgbs,) = get(colours, "RGB")
+    out = []
+    for text, start, name_, east, size, bold, italic, underline, rgb in zip(
+            texts, starts, names, far_east, sizes, bolds, italics, underlines, rgbs):
+        if not isinstance(text, str) or not text:
+            continue
+        colour = (f"#{rgb & 0xFF:02X}{(rgb >> 8) & 0xFF:02X}{(rgb >> 16) & 0xFF:02X}"
+                  if isinstance(rgb, int) else None)
+        key = (bold in (True, -1), italic in (True, -1), underline in (True, -1),
+               name_ if isinstance(name_, str) else None,
+               east if isinstance(east, str) else None,
+               float(size) if isinstance(size, (int, float)) else None, colour)
+        if out and out[-1]["_key"] == key:
+            out[-1]["text"] += text
+            out[-1]["length"] += len(text)
+            continue
+        out.append({
+            "_key": key, "text": text, "start": start, "length": len(text),
+            "font_name": key[3], "font_name_fareast": key[4], "font_size": key[5],
+            "bold": key[0], "italic": key[1], "underline": key[2], "color_hex": colour,
+        })
+    for run in out:
+        del run["_key"]
+    return out
+
+
+def _runs_by_bridge(slide_index, slide, shape, text):
+    """``_runs_by_bridge_impl`` for a shape read by Apple Event, or None to
+    read it a character at a time: text too short for the run read to pay,
+    a name the slide holds more than once, or no bridge."""
+    from backend import vba
+
+    if len(text) <= _BY_RUN_AFTER or not vba.ENABLED:
+        return None
+    try:
+        name = shape.name()
+        names = slide.shapes.name.get()
+        if not isinstance(names, list) or names.count(name) != 1:
+            return None
+        z = names.index(name) + 1
+        if vba.active():
+            return _runs_by_bridge_impl(slide_index, z, name)
+        return vba.run(_runs_by_bridge_impl, slide_index, z, name)
+    except Exception:  # noqa: BLE001 - read by character instead
+        logger.debug("Runs through the VBA bridge failed", exc_info=True)
+        return None
+
+
 def _uniform_run(text_range):
     """Describe a range as one run, reading its formatting as a whole.
 
@@ -1086,7 +1171,7 @@ def _get_text_impl(slide_index: int, shape_name_or_index, measure=False) -> dict
         })
     result["paragraphs"] = paragraphs
 
-    runs = _character_runs(tr)
+    runs = _runs_by_bridge(slide_index, slide, shape, result["text"]) or _character_runs(tr)
     if runs is None:
         runs = _uniform_run(tr)
         result["runs_note"] = (
