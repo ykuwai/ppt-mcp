@@ -195,6 +195,35 @@ def test_a_span_found_by_search_text_is_where_powerpoint_finds_it():
     assert span(tr, "TB", 2, 3, None, 1) == (2, 3) and tr.finds == []
 
 
+class WidthBlindRange(TextRange):
+    """A Find that, as an East Asian PowerPoint may, takes full-width letters
+    for their half-width forms."""
+
+    WIDE = str.maketrans("ＡＢＣＤＥＦＧＨＩＪＫＬＭＮＯＰＱＲＳＴＵＶＷＸＹＺ",
+                         "ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+
+    def Find(self, what, after, match_case, whole_words):
+        self.finds.append((after, whole_words))
+        hay = self.Text.translate(self.WIDE)
+        at = hay.find(what, after)
+        return None if at < 0 else Found(self, at + 1, len(what))
+
+
+def test_text_found_is_the_text_asked_for_exactly():
+    # Full-width ＡＢＣ is passed over for ABC, which the text search before
+    # Find did too: only the exact text counts.
+    span = text_mod._text_span
+    assert span(WidthBlindRange("ＡＢＣ and ABC"), "TB", None, None, "ABC", 1) == (9, 3)
+    assert span(WidthBlindRange("ABC ＡＢＣ ABC"), "TB", None, None, "ABC", 2) == (9, 3)
+    with pytest.raises(text_mod.TextNotFound, match="not found in shape 'TB'"):
+        span(WidthBlindRange("only ＡＢＣ here"), "TB", None, None, "ABC", 1)
+
+
+def test_a_paragraph_break_is_searched_as_powerpoint_holds_it():
+    # A caller's \n is PowerPoint's \r, as the text tools write it.
+    assert text_mod._text_span(TextRange("One\rTwo"), "TB", None, None, "One\nTwo", 1) == (1, 7)
+
+
 def test_a_search_that_finds_too_few_is_refused():
     with pytest.raises(ValueError, match="not found in shape 'TB'"):
         text_mod._text_span(TextRange("ACME"), "TB", None, None, "acme", 1)

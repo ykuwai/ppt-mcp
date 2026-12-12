@@ -1524,7 +1524,7 @@ def _set_text_impl(slide_index: int, shape_name_or_index, text,
             "text_length": tr.Length,
             "start": start,
             "replaced_length": length,
-            "written_length": len(text),
+            "written_length": _utf16_length(text),
         }
 
     tr.Text = text
@@ -2001,12 +2001,16 @@ def _resolve_span(full_text, shape_name, start, length, search_text, occurrence)
     return pos + 1, len(search_text)
 
 
+class TextNotFound(ValueError):
+    """search_text is not in the shape, or not that many times."""
+
+
 def _not_found(search_text, shape_name, found, occurrence):
     if found == 0:
-        raise ValueError(
+        raise TextNotFound(
             f"search_text '{search_text}' not found in shape '{shape_name}'"
         )
-    raise ValueError(
+    raise TextNotFound(
         f"search_text '{search_text}' has only {found} occurrence(s) "
         f"in shape '{shape_name}', but occurrence={occurrence} was requested"
     )
@@ -2021,17 +2025,28 @@ def _text_span(text_range, shape_name, start, length, search_text, occurrence):
     Start and Length are PowerPoint's own and nothing is counted here. On the
     Mac ``text_range`` is the VBA bridge's, and this is the same code. A span
     given as start and length is the caller's, in PowerPoint's units.
+
+    A match counts only when its text is ``search_text`` exactly: Find may
+    match what only looks alike (full-width ＡＢＣ for ABC, in an East Asian
+    PowerPoint), and that is passed over, as the text search before it did.
     """
     if search_text is None:
         return start, length
+    wanted = _for_powerpoint(search_text)
     after = 0
-    match = None
-    for found in range(occurrence):
-        match = text_range.Find(search_text, after, msoTrue, msoFalse)
-        if match is None:
+    found = 0
+    while True:
+        match = text_range.Find(wanted, after, msoTrue, msoFalse)
+        if match is None or match.Start <= after:
             _not_found(search_text, shape_name, found, occurrence)
-        after = match.Start + match.Length - 1
-    return match.Start, match.Length
+        if match.Text == wanted:
+            found += 1
+            if found == occurrence:
+                return match.Start, match.Length
+            after = match.Start + match.Length - 1
+        else:
+            # Only alike: the exact text may still start inside it.
+            after = match.Start
 
 
 def _unit_span(full_text, shape_name, start, length, search_text, occurrence):

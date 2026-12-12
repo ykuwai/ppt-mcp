@@ -1091,15 +1091,16 @@ def _set_text_impl(slide_index: int, shape_name_or_index, text,
 
     if start is not None or search_text is not None:
         full_text = _text_of(tr)
+        said = []
         [(start, length)] = _powerpoint_spans(
-            slide_index, shape, full_text, [(start, length, search_text, occurrence)])
+            slide_index, shape, full_text, [(start, length, search_text, occurrence)], said)
         result = {
             "status": "success",
             "slide_index": slide_index,
             "shape_name": name,
             "start": start,
             "replaced_length": length,
-            "written_length": len(text),
+            "written_length": _utf16_length(text),
         }
         if not _insert_or_replace(tr, full_text, start, length, text):
             # The frame is rewritten whole, which is the one case where a
@@ -1113,6 +1114,8 @@ def _set_text_impl(slide_index: int, shape_name_or_index, text,
                 "whole text frame was rewritten and any mixed formatting "
                 "inside it is now uniform."
             ]
+        if said:
+            result["warnings"] = result.get("warnings", []) + said
         result["text"] = _text_of(tr)
         result["text_length"] = tr.text_length()
         return result
@@ -1364,18 +1367,20 @@ def _spans_by_bridge_impl(slide_index, z, name, spans):
     return [_text_span(text_range, name, *span) for span in spans]
 
 
-def _powerpoint_spans(slide_index, shape, full_text, spans):
+def _powerpoint_spans(slide_index, shape, full_text, spans, said=None):
     """Each ``(start, length, search_text, occurrence)`` as PowerPoint counts
     it: 1-based, in UTF-16 code units, where an emoji is two.
 
     Text is found by PowerPoint through the VBA bridge, with the code Windows
-    runs, so its place is PowerPoint's own. With no bridge, or a name the
-    slide holds more than once, it is counted from the text instead, Apple
-    Events' characters being UTF-16 code units too. A search that finds
-    nothing is refused either way.
+    runs, so its place is PowerPoint's own. With the bridge off, or a name
+    the slide holds more than once, it is counted from the text instead,
+    Apple Events' characters being UTF-16 code units too. A bridge that was
+    wanted and failed is counted from the text as well, and said in ``said``
+    (the result's warnings). A search that finds nothing is refused either
+    way.
     """
     from backend import vba
-    from ppt_com.text import _unit_span
+    from ppt_com.text import TextNotFound, _unit_span
 
     name = shape.name()
     if vba.ENABLED and any(span[2] is not None for span in spans):
@@ -1388,10 +1393,16 @@ def _powerpoint_spans(slide_index, shape, full_text, spans):
                          else vba.run(_spans_by_bridge_impl, slide_index, z, name, spans))
                 if found is not None:
                     return [tuple(span) for span in found]
-        except ValueError:
+        except TextNotFound:
             raise
-        except Exception:  # noqa: BLE001 - counted from the text instead
-            logger.debug("Find through the VBA bridge failed", exc_info=True)
+        except Exception as e:  # noqa: BLE001 - counted from the text, and said
+            logger.warning("Find through the VBA bridge failed: %s", e)
+            if said is not None:
+                said.append(
+                    f"The text was found by counting it here, not by PowerPoint's own "
+                    f"search through the VBA add-in, which failed ({e}). The two agree "
+                    "on plain text; check the result if the text has emoji or characters "
+                    "PowerPoint joins.")
     return [_unit_span(full_text, name, *span) for span in spans]
 
 
@@ -1465,18 +1476,19 @@ def _format_text_ranges_impl(slide_index, shape_name_or_index, base, ranges) -> 
     name = shape.name()
     full_text = _text_of(tr)
 
+    said = []
     spans = _powerpoint_spans(slide_index, shape, full_text, [
         (spec.get("start"), spec.get("length"),
          spec.get("search_text"), spec.get("occurrence", 1))
         for spec in ranges
-    ])
+    ], said)
 
     from ppt_com.text import _check_format_spec
 
     for spec in ([base] if base else []) + list(ranges):
         _check_format_spec(spec)
 
-    warnings, unsupported, applied = [], [], []
+    warnings, unsupported, applied = list(said), [], []
     if base:
         _, base_warnings, base_unsupported = _format_span(
             shape, tr, full_text, 1, _utf16_length(full_text), base)
@@ -1511,8 +1523,9 @@ def _format_text_range_impl(slide_index, shape_name_or_index, start, length,
                             char_spacing=None) -> dict:
     shape, tr = _text_frame_of(slide_index, shape_name_or_index)
     full_text = _text_of(tr)
+    said = []
     [(start, length)] = _powerpoint_spans(
-        slide_index, shape, full_text, [(start, length, search_text, occurrence)])
+        slide_index, shape, full_text, [(start, length, search_text, occurrence)], said)
 
     entry, warnings, unsupported = _format_span(
         shape, tr, full_text, start, length, {
@@ -1528,6 +1541,7 @@ def _format_text_range_impl(slide_index, shape_name_or_index, start, length,
     if unsupported:
         result["partial"] = True
         result["unsupported"] = unsupported
+    warnings = said + warnings
     if warnings:
         result["warnings"] = warnings
     return result

@@ -133,3 +133,34 @@ def test_formatted_text_is_the_span_powerpoint_formatted():
 
     assert _units_slice(TEXT, 14, 4) == "BOLD"
     assert _units_slice(TEXT, 4, 2) == "\U0001F600"
+
+
+@pytest.mark.parametrize("failure", ["unavailable", "bad_answer"])
+def test_a_bridge_that_fails_is_counted_from_the_text_and_said(deck, monkeypatch, failure):
+    # Counted from the text, never quietly: the result's warnings say the
+    # bridge failed. A ValueError of the bridge's own is not "not found".
+    from backend import vba
+    from ppt_mac.text import _powerpoint_spans
+
+    deck(["Body"], TextRange(TEXT))
+
+    def broken(impl, *args):
+        if failure == "unavailable":
+            raise vba.VbaUnavailable("the add-in did not load")
+        raise ValueError("Expecting value: line 1 column 1")
+
+    monkeypatch.setattr(vba, "run", broken)
+    said = []
+    assert _powerpoint_spans(1, _Shape("Body"), TEXT, [(None, None, "BOLD", 1)], said) == [(14, 4)]
+    assert len(said) == 1 and "VBA add-in, which failed" in said[0]
+
+
+def test_a_bridge_that_finds_nothing_says_nothing_more(deck):
+    from ppt_com.text import TextNotFound
+    from ppt_mac.text import _powerpoint_spans
+
+    deck(["Body"], TextRange(TEXT))
+    said = []
+    with pytest.raises(TextNotFound):
+        _powerpoint_spans(1, _Shape("Body"), TEXT, [(None, None, "bold", 1)], said)
+    assert said == []

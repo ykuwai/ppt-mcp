@@ -112,7 +112,11 @@ class FakeTextRange:
         at = 2 * After
         while (at := hay.find(needle, at)) >= 0 and at % 2:
             at += 1
-        return None if at < 0 else SimpleNamespace(Start=at // 2 + 1, Length=len(needle) // 2)
+        if at < 0:
+            return None
+        units = self.Text.encode("utf-16-le")[at:at + len(needle)]
+        return SimpleNamespace(Start=at // 2 + 1, Length=len(needle) // 2,
+                               Text=units.decode("utf-16-le"))
 
     def Paragraphs(self):
         return type("C", (), {"Count": self._text.count(CR) + 1})()
