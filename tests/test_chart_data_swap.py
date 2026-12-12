@@ -963,3 +963,134 @@ class TestAPlaceholderChartInADeckBehind:
         with pytest.raises(RuntimeError, match="could not be put back"):
             charts._replace_placeholder_chart(None, shape, CATS, SERIES)
         assert events == ["swap failed"]
+
+
+class TestAGroupsGlueIsCopiedOnce:
+    """Each connector asked about copied its whole group, and a chart in a
+    group asks about every connector for every item (review of #414)."""
+
+    def setup(self, charts, monkeypatch):
+        import contextlib
+
+        copies = []
+        groups = {1: SimpleNamespace(Id=50), 2: SimpleNamespace(Id=50), 3: SimpleNamespace(Id=60)}
+
+        @contextlib.contextmanager
+        def kept():
+            yield []
+
+        monkeypatch.setattr(charts, "kept_clipboard", kept)
+        monkeypatch.setattr(charts, "_outermost_group", lambda slide, c: groups[c.Id])
+        monkeypatch.setattr(charts, "_copied_package", lambda group: copies.append(group.Id) or group)
+        monkeypatch.setattr(charts, "_package_glue", lambda package: {"of": package.Id})
+        return copies
+
+    def test_while_reading_each_group_is_copied_once(self, charts, monkeypatch):
+        copies = self.setup(charts, monkeypatch)
+        with charts._glue_read_once():
+            seen = [charts._glue_in_copy(None, SimpleNamespace(Id=i)) for i in (1, 2, 3, 1)]
+        assert copies == [50, 60]
+        assert seen == [{"of": 50}, {"of": 50}, {"of": 60}, {"of": 50}]
+
+    def test_outside_it_each_read_is_fresh(self, charts, monkeypatch):
+        """A connector glued again is read again, to check it was moved."""
+        copies = self.setup(charts, monkeypatch)
+        with charts._glue_read_once():
+            charts._glue_in_copy(None, SimpleNamespace(Id=1))
+        charts._glue_in_copy(None, SimpleNamespace(Id=1))
+        charts._glue_in_copy(None, SimpleNamespace(Id=2))
+        assert copies == [50, 50, 50]
+
+
+class TestAPlaceholderChartsCopyThatFails:
+    """A copy that cannot be made goes to Excel with nothing changed, as it
+    does for a chart outside a placeholder (review of #415)."""
+
+    def run(self, charts, monkeypatch, copy=None, new_bytes=None):
+        import contextlib
+
+        @contextlib.contextmanager
+        def kept():
+            yield []
+
+        events = []
+        shape = SimpleNamespace(
+            Id=5, Name="Chart 1", ZOrderPosition=2,
+            Chart=SimpleNamespace(ChartType=51),
+            PlaceholderFormat=SimpleNamespace(Type=7),
+            Select=lambda: events.append("select"),
+            Delete=lambda: events.append("delete"),
+            Duplicate=lambda: events.append("duplicate"))
+        slide = SimpleNamespace(Shapes=SimpleNamespace(Count=0))
+        package = SimpleNamespace(to_bytes=lambda: b"", chart_part=lambda: "chart1.xml",
+                                  chart=lambda: b"<c/>", parts={})
+        monkeypatch.setattr(charts, "kept_clipboard", kept)
+        monkeypatch.setattr(charts, "_shape_state", lambda s: {})
+        monkeypatch.setattr(charts, "_series_colours", lambda chart, lines=True: [])
+        monkeypatch.setattr(charts.animation_carry, "animated", lambda slide, i: False)
+        monkeypatch.setattr(charts, "_connectors", lambda shapes: [])
+        monkeypatch.setattr(charts, "_copied_package", copy or (lambda s: package))
+        monkeypatch.setattr(charts, "_new_chart_bytes", new_bytes or (lambda *a: b"<c/>"))
+        with pytest.raises(charts._NotCarried, match="its copy could not be made") as caught:
+            charts._replace_placeholder_chart_in(slide, shape, CATS, SERIES, None)
+        assert events == ["select"]
+        return caught.value
+
+    def test_no_package_on_the_clipboard(self, charts, monkeypatch):
+        def copy(shape):
+            raise RuntimeError("Copying the chart put no Art::GVML ClipFormat on the clipboard")
+
+        error = self.run(charts, monkeypatch, copy=copy)
+        assert "no Art::GVML ClipFormat" in str(error)
+
+    def test_new_data_that_cannot_be_written(self, charts, monkeypatch):
+        def new_bytes(*a):
+            raise RuntimeError("bad chart part")
+
+        self.run(charts, monkeypatch, new_bytes=new_bytes)
+
+
+class TestTheEndsOfAConnectorInAGroup:
+    """A connector in a group came back unglued at its end on the chart when
+    its other end was glued outside the group (2026-12-11)."""
+
+    class Ends:
+        def __init__(self, begin=None, end=None, sites=(4, 2)):
+            self.glued = {"Begin": begin, "End": end}
+            self.BeginConnectionSite, self.EndConnectionSite = sites
+            self.calls = []
+
+        def BeginConnect(self, shape, site):
+            self.calls.append(("Begin", shape.Id, site))
+            self.glued["Begin"] = shape.Id
+
+        def EndConnect(self, shape, site):
+            self.calls.append(("End", shape.Id, site))
+            self.glued["End"] = shape.Id
+
+    def items(self, ends, chart_id=2, link_id=4):
+        chart = SimpleNamespace(Id=chart_id, Connector=0)
+        link = SimpleNamespace(Id=link_id, Connector=-1, ConnectorFormat=ends)
+        return [chart, link]
+
+    def test_an_end_on_the_chart_is_read_by_its_place_in_the_group(self, charts, monkeypatch):
+        outside = SimpleNamespace(Id=3)
+        monkeypatch.setattr(charts, "_glued_ids", lambda slide, c: (2, 3))
+        monkeypatch.setattr(charts, "_shape_by_id", lambda slide, i: outside)
+        ends = charts._ends_in_group(None, self.items(self.Ends()))
+        assert ends == [(1, "Begin", 0, 4), (1, "End", outside, 2)]
+
+    def test_both_ends_are_glued_again_in_the_copy(self, charts, monkeypatch):
+        outside = SimpleNamespace(Id=3)
+        new_ends = self.Ends()
+        new_items = self.items(new_ends, chart_id=12, link_id=14)
+        monkeypatch.setattr(charts, "_glued_ids", lambda slide, c: (
+            c.ConnectorFormat.glued["Begin"], c.ConnectorFormat.glued["End"]))
+        charts._glue_again(None, [(1, "Begin", 0, 4), (1, "End", outside, 2)], new_items)
+        assert new_ends.calls == [("Begin", 12, 4), ("End", 3, 2)]
+
+    def test_an_end_that_does_not_take_is_not_carried(self, charts, monkeypatch):
+        new_items = self.items(self.Ends(), chart_id=12, link_id=14)
+        monkeypatch.setattr(charts, "_glued_ids", lambda slide, c: (None, None))
+        with pytest.raises(charts._NotCarried, match="could not be glued again"):
+            charts._glue_again(None, [(1, "Begin", 0, 4)], new_items)

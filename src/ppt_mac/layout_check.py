@@ -30,6 +30,7 @@ need, as ``ppt_get_text`` rebuilds runs. That costs about a millisecond a
 character, and it is the only read that tells mixed formatting apart.
 """
 
+import contextvars
 import logging
 
 from appscript import k
@@ -159,7 +160,100 @@ def _theme_flag(index):
     return index not in (k.no_theme_color, k.theme_color_unset)
 
 
-def _run_styles(text_range) -> list:
+# While a slide is read: its number, and the run styles of its shapes by
+# their place in it (``_styles_by_run``), filled on the first shape asked for.
+_SLIDE_STYLES: contextvars.ContextVar = contextvars.ContextVar("_slide_styles", default=None)
+# The shape being read: its place in the slide and its name.
+_SHAPE_Z: contextvars.ContextVar = contextvars.ContextVar("_shape_z", default=None)
+
+
+# Characters a slide's read goes through one by one before the rest of its
+# shapes are read by run instead. The run read costs about 0.26 s whatever
+# the text (twenty bridge calls), a character about 8.5 ms (16.114, measured
+# 2026-12-11): a short label is cheaper one character at a time.
+_BY_RUN_AFTER = 30
+
+
+def _styles_of(styles) -> list:
+    """``_run_styles``' answer from a set of style tuples."""
+    return [
+        {"color_hex": colour, "size": size, "bold": bold, "font": name, "theme": theme}
+        for colour, size, bold, theme, name in sorted(
+            styles, key=lambda s: (s[0] or "", s[1] or 0, s[4] or ""))
+    ]
+
+
+def _styles_by_run_impl(slide_index) -> dict:
+    """The run styles of every shape on a slide that holds text, by its place
+    in the slide with its name, read through the VBA bridge.
+
+    The Apple Event way reads each character's font with an event of its own,
+    about 8 ms each (``character_fonts``): most of a layout check's time on a
+    slide with text. VBA's ``TextRange.Runs`` gives each stretch of one
+    formatting, as exactly, and the bridge runs a whole batch of calls in one
+    event. So the slide is read a level at a time, every shape at once: about
+    ten events for the slide, however much text it holds.
+    """
+    from backend import vba
+
+    call = vba.current()
+    bridge = call.app._b
+    shapes = call.pres.Slides(slide_index).Shapes
+
+    def get(handles, *members):
+        """Each of ``members`` of each handle, in one batch: one list per member."""
+        if not handles:
+            return [[] for _ in members]
+        flat = bridge.run([(h._h, "g", m) for h in handles for m in members])
+        return [flat[i::len(members)] for i in range(len(members))]
+
+    count = shapes.Count
+    items = bridge.run([(shapes._h, "c", "Item", i) for i in range(1, count + 1)]) if count else []
+    shape_names, has_text = get(items, "Name", "HasTextFrame")
+    zs = [z for z, flag in enumerate(has_text, start=1) if flag in (True, -1)]
+    (frames,) = get([items[z - 1] for z in zs], "TextFrame")
+    (ranges,) = get(frames, "TextRange")
+    every = bridge.run([(r._h, "c", "Runs") for r in ranges]) if ranges else []
+    (counts,) = get(every, "Count")
+    owners, asks = [], []
+    for z, text_range, n in zip(zs, ranges, counts):
+        owners += [z] * n
+        asks += [(text_range._h, "c", "Runs", j) for j in range(1, n + 1)]
+    runs = bridge.run(asks) if asks else []
+    texts, fonts = get(runs, "Text", "Font")
+    names, sizes, bolds, colours = get(fonts, "Name", "Size", "Bold", "Color")
+    rgbs, themes = get(colours, "RGB", "ObjectThemeColor")
+    found = {z: set() for z in zs}
+    for z, text, name, size, bold, rgb, theme in zip(owners, texts, names, sizes, bolds, rgbs, themes):
+        if not isinstance(text, str) or not text.strip():
+            continue
+        found[z].add((
+            f"#{rgb & 0xFF:02X}{(rgb >> 8) & 0xFF:02X}{(rgb >> 16) & 0xFF:02X}" if isinstance(rgb, int) else None,
+            round(size, 1) if isinstance(size, (int, float)) else None,
+            bold in (True, -1),
+            theme > 0 if isinstance(theme, int) else None,
+            name if isinstance(name, str) else None,
+        ))
+    return {z: (shape_names[z - 1], _styles_of(styles)) for z, styles in found.items()}
+
+
+def _styles_by_run(slide_index):
+    """``_styles_by_run_impl`` through the bridge, or None when it cannot be
+    used; each character is then read by Apple Event, as before."""
+    from backend import vba
+
+    if not vba.ENABLED:
+        return None
+    try:
+        if vba.active():
+            return _styles_by_run_impl(slide_index)
+        return vba.run(_styles_by_run_impl, slide_index)
+    except Exception:  # noqa: BLE001 - read by character instead
+        logger.debug("Run styles through the VBA bridge failed", exc_info=True)
+        return None
+
+
+def _run_styles(text_range, chars=0) -> list:
     """The distinct colour, size and weight the visible characters use.
 
     Read character by character (``ppt_mac.text.character_fonts``). The
@@ -170,6 +264,18 @@ def _run_styles(text_range) -> list:
     will not answer per character, nothing is guessed.
     """
     from ppt_mac.text import character_fonts
+
+    slide, shape = _SLIDE_STYLES.get(), _SHAPE_Z.get()
+    if slide is not None and shape is not None:
+        read = slide.setdefault("by character", 0)
+        if "styles" not in slide and read + chars > _BY_RUN_AFTER:
+            slide["styles"] = _styles_by_run(slide["index"])
+        z, name = shape
+        known = (slide.get("styles") or {}).get(z)
+        # The two sides count the slide's shapes alike; the name makes sure.
+        if known is not None and known[0] == name:
+            return known[1]
+        slide["by character"] = read + chars
 
     characters = character_fonts(text_range)
     if not characters:
@@ -187,11 +293,7 @@ def _run_styles(text_range) -> list:
             _theme_flag(font["font_color_theme_index"]),
             name if isinstance(name, str) else None,
         ))
-    return [
-        {"color_hex": colour, "size": size, "bold": bold, "font": name, "theme": theme}
-        for colour, size, bold, theme, name in sorted(
-            styles, key=lambda s: (s[0] or "", s[1] or 0, s[4] or ""))
-    ]
+    return _styles_of(styles)
 
 
 def _text_facts(shape, full):
@@ -235,7 +337,7 @@ def _text_facts(shape, full):
         except Exception:
             pass
     if full:
-        facts["runs"] = _run_styles(tr)
+        facts["runs"] = _run_styles(tr, len(content) if isinstance(content, str) else 0)
         caps = _value(_record(tr.font).get(k.caps_type))
         facts["all_caps"] = {k.all_caps: True, k.no_caps: False}.get(caps)
         if has_right_to_left(content):
@@ -315,10 +417,13 @@ def _read_appearance(facts, shape, full):
         except Exception:
             logger.debug("Cannot read the fill of '%s'", facts["name"], exc_info=True)
     if facts.get("_has_text_frame"):
+        token = _SHAPE_Z.set((facts.get("z"), facts.get("name")))
         try:
             facts["text"] = _text_facts(shape, full)
         except Exception:
             logger.debug("Cannot read the text of '%s'", facts["name"], exc_info=True)
+        finally:
+            _SHAPE_Z.reset(token)
     from ppt_com.layout_check import _is_line
     if _is_line(facts):
         facts["arrows"] = _arrow_facts(shape)
@@ -498,19 +603,23 @@ def _slide_facts_impl(slide_indices, navigate, detail, template_cache=None):
         follows = _value(own.get(k.follow_master_background))
         shows = _value(own.get(k.display_master_shapes))
         records = [r if isinstance(r, dict) else {} for r in records]
-        shapes = read_shapes(
-            refs,
-            lambda ref, z, records=records: _geometry_facts(ref, records[z - 1], z),
-            _read_appearance,
-            detail,
-        )
+        styles_token = _SLIDE_STYLES.set({"index": slide_index})
+        try:
+            shapes = read_shapes(
+                refs,
+                lambda ref, z, records=records: _geometry_facts(ref, records[z - 1], z),
+                _read_appearance,
+                detail,
+            )
+        finally:
+            _SLIDE_STYLES.reset(styles_token)
         for shape in shapes:
             shape.pop("_has_text_frame", None)
         template, area = _template_facts(
             slide, None if shows is None else bool(shows), template_cache,
             None if detail is None else [s for s in shapes if s["name"] in detail])
         drawn = _saved_layout(pres, slide_index, template_cache) if detail is None else None
-        inner = _saved_groups(slide_index, template_cache) if detail is None else []
+        inner = _inside_groups(slide_index, shapes, template_cache) if detail is None else []
         if drawn and shows is not False:
             from ppt_com.layout_check import _TEMPLATE_Z
 
@@ -754,15 +863,228 @@ def _saved_layout(pres, slide_index, cache):
         return None
 
 
+def _inside_groups(slide_index, shapes, cache):
+    """The shapes inside the slide's groups: from the saved file, where their
+    words and fonts are, and through the VBA bridge, where they are drawn.
+
+    Either can be missing. The file is used only while it holds what is on
+    screen, which a deck being edited does not; the bridge needs the add-in.
+    With neither, nothing inside a group is checked.
+    """
+    saved = _saved_groups(slide_index, cache)
+    groups = [(s["z"], s["name"]) for s in shapes if s.get("type") == msoGroup]
+    drawn = _members_by_bridge(slide_index, groups) if groups else None
+    if not drawn:
+        return saved
+    if not saved:
+        return drawn
+    return _with_drawn(saved, drawn)
+
+
+# What the bridge reads of a member and the saved file does not have.
+_DRAWN = ("z", "type", "left", "top", "width", "height", "rotation", "connector",
+          "fill", "line_visible")
+_DRAWN_TEXT = ("left", "top", "width", "height", "margins", "word_wrap", "autofit",
+               "orientation", "vertical_anchor")
+
+
+def _with_drawn(saved, drawn):
+    """The saved members, with where the bridge says each is drawn.
+
+    The file names a member by every group it is in ("Group 5/Group 4/Box"),
+    and the bridge by the outermost only ("Group 5/Box"). The file lists only
+    the members with a text body, the bridge every one (a picture, an icon, a
+    line too), both in stacking order. So each of the file's members is
+    looked for, in turn, among the bridge's members with a text frame that
+    come after the last one found, by its group and its own name. A group in
+    which one is not found keeps the file's facts alone.
+    """
+    def own(member):
+        return member["name"].rsplit("/", 1)[-1]
+
+    by_group = {}
+    for member in drawn:
+        by_group.setdefault(member["in_group"], []).append(member)
+    for group, members in by_group.items():
+        mine = [m for m in saved if m["in_group"] == group]
+        framed = iter(m for m in members if m.get("text") is not None)
+        pairs = []
+        for member in mine:
+            read = next((r for r in framed if own(r) == own(member)), None)
+            if read is None:
+                break
+            pairs.append((member, read))
+        else:
+            for member, read in pairs:
+                member.update({k: read[k] for k in _DRAWN})
+                if member.get("text") and read.get("text"):
+                    member["text"].update({k: read["text"][k] for k in _DRAWN_TEXT})
+                    # What is drawn, colours from the shape's style included,
+                    # which the file leaves to the theme.
+                    if read["text"]["runs"]:
+                        member["text"]["runs"] = read["text"]["runs"]
+            continue
+        logger.debug("The members of '%s' do not pair up; read from the file only", group)
+    return saved
+
+
+def _members_by_bridge_impl(slide_index, groups):
+    """Every shape inside the slide's groups, read through the VBA bridge.
+
+    Apple Events answer no members of a group; VBA's ``GroupItems`` does,
+    every shape at every depth. They are read a level at a time, all at once,
+    as ``ppt_com.layout_check._inner_facts`` reads them one by one: about
+    twenty bridge calls for the slide, however many members its groups have.
+    """
+    from backend import vba
+    from ppt_com.text import AUTO_SIZE_NAMES, ORIENTATION_NAMES, VERTICAL_ANCHOR_NAMES
+
+    call = vba.current()
+    bridge = call.app._b
+    shapes = call.pres.Slides(slide_index).Shapes
+
+    def get(handles, *members):
+        if not handles:
+            return [[] for _ in members]
+        flat = bridge.run([(h._h, "g", m) for h in handles for m in members])
+        return [flat[i::len(members)] for i in range(len(members))]
+
+    def calls(handles, member, counts):
+        """``member(j)`` of each handle, for j up to its count."""
+        asks = [(h._h, "c", member, j) for h, n in zip(handles, counts) for j in range(1, n + 1)]
+        return bridge.run(asks) if asks else []
+
+    def true(value):
+        return value in (True, -1)
+
+    def number(value):
+        return round(value, 2) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+
+    outer = bridge.run([(shapes._h, "c", "Item", z) for z, _ in groups])
+    group_names, = get(outer, "Name")
+    if [name for _, name in groups] != group_names:
+        return None
+    (every,) = get(outer, "GroupItems")
+    (counts,) = get(every, "Count")
+    items = calls(every, "Item", counts)
+    owners = [(z, name, j) for (z, name), n in zip(groups, counts) for j in range(1, n + 1)]
+    (names, types, lefts, tops, widths, heights, rotations, visibles, connectors,
+     has_text, fills, lines) = get(items, "Name", "Type", "Left", "Top", "Width", "Height",
+                                   "Rotation", "Visible", "Connector", "HasTextFrame",
+                                   "Fill", "Line")
+    fill_visible, fill_types, fore, transparency = get(fills, "Visible", "Type", "ForeColor",
+                                                       "Transparency")
+    (rgbs,) = get(fore, "RGB")
+    (line_visible,) = get(lines, "Visible")
+    framed = [i for i, flag in enumerate(has_text) if true(flag)]
+    frames, frames2 = get([items[i] for i in framed], "TextFrame", "TextFrame2")
+    (auto_sizes,) = get(frames2, "AutoSize")
+    (ranges, left_m, right_m, top_m, bottom_m, wraps, anchors,
+     orientations) = get(frames, "TextRange", "MarginLeft", "MarginRight", "MarginTop",
+                         "MarginBottom", "WordWrap", "VerticalAnchor", "Orientation")
+    (texts,) = get(ranges, "Text")
+    worded = [n for n, text in enumerate(texts) if isinstance(text, str) and text.strip()]
+    bounds = get([ranges[n] for n in worded], "BoundLeft", "BoundTop", "BoundWidth", "BoundHeight")
+    bound_of = {n: [b[m] for b in bounds] for m, n in enumerate(worded)}
+    styles_of = _member_styles(bridge, get, calls, [ranges[n] for n in worded])
+
+    from ppt_com.layout_check import _CONTENT_KEPT
+
+    text_of = {}
+    for n, i in enumerate(framed):
+        text = texts[n] if isinstance(texts[n], str) else ""
+        left, top, width, height = bound_of.get(n, [None] * 4)
+        text_of[i] = {
+            "chars": len(text.strip()), "content": text[:_CONTENT_KEPT],
+            "left": number(left), "top": number(top),
+            "width": number(width), "height": number(height),
+            "alignment": None,
+            "runs": styles_of[worded.index(n)] if n in worded else [],
+            "margins": {"left": number(left_m[n]), "right": number(right_m[n]),
+                        "top": number(top_m[n]), "bottom": number(bottom_m[n])},
+            "word_wrap": None if wraps[n] == -2 else true(wraps[n]),
+            "autofit": AUTO_SIZE_NAMES.get(auto_sizes[n]),
+            "orientation": ORIENTATION_NAMES.get(orientations[n]),
+            "vertical_anchor": VERTICAL_ANCHOR_NAMES.get(anchors[n]),
+        }
+    found = []
+    for i, ((z, group, order), name) in enumerate(zip(owners, names)):
+        if types[i] == msoGroup:
+            continue
+        rgb = rgbs[i]
+        found.append({
+            "name": f"{group}/{name}", "z": z + order / 1000, "type": types[i],
+            "left": number(lefts[i]), "top": number(tops[i]),
+            "width": number(widths[i]), "height": number(heights[i]),
+            "rotation": number(rotations[i]), "visible": true(visibles[i]),
+            "connector": true(connectors[i]), "placeholder_type": None,
+            "fill": {"visible": true(fill_visible[i]), "solid": fill_types[i] == msoFillSolid,
+                     "color_hex": (f"#{rgb & 0xFF:02X}{(rgb >> 8) & 0xFF:02X}{(rgb >> 16) & 0xFF:02X}"
+                                   if isinstance(rgb, int) else None),
+                     "transparency": number(transparency[i])},
+            "line_visible": true(line_visible[i]),
+            # The outermost group only: VBA answers every member of it, at
+            # any depth, and ParentGroup names that group too. The saved file
+            # names the groups in between, when it is current.
+            "text": text_of.get(i), "in_group": group, "groups": [group],
+            # PowerPoint for Mac's tools do not reach inside a group.
+            "reachable": False,
+        })
+    return found
+
+
+def _member_styles(bridge, get, calls, ranges):
+    """Each text range's run styles, as ``_styles_of`` gives a shape's."""
+    every = bridge.run([(r._h, "c", "Runs") for r in ranges]) if ranges else []
+    (counts,) = get(every, "Count")
+    runs = calls(ranges, "Runs", counts)
+    owners = [n for n, count in enumerate(counts) for _ in range(count)]
+    texts, fonts = get(runs, "Text", "Font")
+    names, sizes, bolds, colours = get(fonts, "Name", "Size", "Bold", "Color")
+    rgbs, themes = get(colours, "RGB", "ObjectThemeColor")
+    found = [set() for _ in ranges]
+    for n, text, name, size, bold, rgb, theme in zip(owners, texts, names, sizes, bolds,
+                                                    rgbs, themes):
+        if not isinstance(text, str) or not text.strip():
+            continue
+        found[n].add((
+            f"#{rgb & 0xFF:02X}{(rgb >> 8) & 0xFF:02X}{(rgb >> 16) & 0xFF:02X}"
+            if isinstance(rgb, int) else None,
+            round(size, 1) if isinstance(size, (int, float)) else None,
+            bold in (True, -1),
+            theme > 0 if isinstance(theme, int) else None,
+            name if isinstance(name, str) else None,
+        ))
+    return [[{"color_hex": colour, "size": size, "bold": bold, "theme": theme, "font": name}
+             for colour, size, bold, theme, name in sorted(
+                 styles, key=lambda s: (s[0] or "", s[1] or 0, s[4] or ""))]
+            for styles in found]
+
+
+def _members_by_bridge(slide_index, groups):
+    """``_members_by_bridge_impl`` through the bridge, or None when it cannot
+    be used."""
+    from backend import vba
+
+    if not vba.ENABLED:
+        return None
+    try:
+        if vba.active():
+            return _members_by_bridge_impl(slide_index, groups)
+        return vba.run(_members_by_bridge_impl, slide_index, groups)
+    except Exception:  # noqa: BLE001 - the file's facts, or none, as before
+        logger.debug("Reading inside the groups through the VBA bridge failed", exc_info=True)
+        return None
+
+
 def _saved_groups(slide_index, cache):
     """The text inside the slide's groups, from the deck's own file.
 
     A group answers no members over Apple Events, so what is inside it is
     read from the saved file, while it holds what is on screen: its words,
     fonts and paragraph directions, enough for the checks on those. Where
-    PowerPoint draws them is not in the file, so whether they fit is not
-    known here. ``_saved_layout`` has already decided whether the file can
-    be used.
+    PowerPoint draws them is not in the file: ``_members_by_bridge`` reads
+    that. ``_saved_layout`` has already decided whether the file can be used.
     """
     from utils.package import group_texts
 

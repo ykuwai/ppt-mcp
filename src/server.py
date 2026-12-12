@@ -138,7 +138,8 @@ _WRITE_CHECKS = (
     "The tools that add, copy, move, resize or retext a shape, or fill a placeholder, "
     "check what they touched and report any problem in their result under "
     "`layout_issues`, each with a `fix` naming the call and its values: act on them "
-    "before moving on."
+    "before moving on. In `ppt_run_steps` they are checked once, after the steps, "
+    "and reported in its answer's own `layout_issues`."
     if CHECK_EACH_WRITE else
     "This server's write tools do not check what they touched (PPT_LAYOUT_CHECKS=off), "
     "so run `ppt_check_layout` on a slide after each few changes to it, and act on "
@@ -503,7 +504,7 @@ Standard 16:9 slide = 960 × 540 pt. Always ensure sufficient contrast between t
 
 **Placeholders.** Titles go in the title placeholder, so `ppt_get_all_text`, the outline and the title checks see them. On a "Title and Content" layout the body is an Object placeholder: `placeholder_type: "body"` does not find it; use `"object"` or the `placeholder_index` from `ppt_list_placeholders`.
 
-**Steps.** In `ppt_run_steps`, a failing step stops the run, and the steps before it have already landed: send the same steps again, the failed one fixed, with `start_from` set to the `resume_from` the answer gives, or shapes are added twice. A `$prev.key` reference must be the whole string value.
+**Steps.** In `ppt_run_steps`, a failing step stops the run, and the steps before it have already landed: send the same steps again, the failed one fixed, with `start_from` set to the `resume_from` the answer gives, or shapes are added twice. A `$prev.key` reference must be the whole string value. Params most steps share (the `slide_index`, a `font_name`, a `font_size`, a colour) go once in `defaults`, not into each step: every step whose tool takes one gets it, unless it gives its own.
 """ + _skills.instructions_note()
     + _MACOS_NOTE,
 )
@@ -1316,9 +1317,71 @@ async def ppt_run(tool: str, params: dict | None = None, presentation: str | Non
     (optional, as on every tool). Answers exactly what the tool answers."""
     return await _run(tool, params, presentation)
 
+def _accepted(tool) -> frozenset:
+    """The names a tool's params take; none for a tool that is not there."""
+    target = mcp._registered_tool(tool) if isinstance(tool, str) else None
+    if target is None or tool in _CATALOG_TOOLS:
+        return frozenset()
+    params = ((target.parameters or {}).get("properties") or {}).get("params") or {}
+    return frozenset((params.get("properties") or {}).keys())
+
+
+def _check_defaults(defaults, steps) -> None:
+    """Refuse defaults no step can take: a name misspelled, or meant for a
+    tool that is not in the steps, would otherwise do nothing, unnoticed."""
+    if not isinstance(defaults, dict):
+        raise ToolError("defaults is an object of params, such as "
+                        "{\"slide_index\": 2, \"font_name\": \"Arial\"}.")
+    tools = [s.get("tool") for s in steps if isinstance(s, dict)]
+    taken = frozenset().union(*(
+        _accepted(t) - ({"slide_index"} if t in _EVERY_SLIDE_WITHOUT_INDEX else set())
+        for t in tools)) if tools else frozenset()
+    unused = sorted(k for k in defaults if k not in taken)
+    if unused:
+        import difflib
+        hints = []
+        for name in unused:
+            close = difflib.get_close_matches(name, sorted(taken), n=1)
+            hints.append(f"'{name}'" + (f" (did you mean '{close[0]}'?)" if close else ""))
+        raise ToolError(
+            f"No step's tool takes {', '.join(hints)} from defaults, so it would "
+            "change nothing. Check the name with ppt_describe, or drop it. Nothing "
+            "was run.")
+
+
+# Tools that, without a slide_index, work on every slide: a default one would
+# narrow them to one slide, unasked.
+_EVERY_SLIDE_WITHOUT_INDEX = frozenset({
+    "ppt_check_layout", "ppt_check_typography", "ppt_export_images",
+})
+
+# What names the slide in place of slide_index: a step that gives one of these
+# takes no default slide_index, which would make it name two.
+_INSTEAD_OF = {"slide_index": ("slide_indices", "layout_name")}
+
+
+def _with_defaults(tool, params, defaults):
+    """The step's params over the defaults its tool takes."""
+    if not defaults:
+        return params
+    params = params or {}
+    accepted = _accepted(tool)
+    given = {}
+    for key, value in defaults.items():
+        if key not in accepted or key in params:
+            continue
+        if key == "slide_index" and tool in _EVERY_SLIDE_WITHOUT_INDEX:
+            continue
+        if any(other in params for other in _INSTEAD_OF.get(key, ())):
+            continue
+        given[key] = value
+    return {**given, **params}
+
+
 @mcp.tool(name="ppt_run_steps")
 async def ppt_run_steps(steps: list[dict], presentation: str | None = None,
-                        stop_on_error: bool = True, start_from: int = 1):
+                        stop_on_error: bool = True, start_from: int = 1,
+                        defaults: dict | None = None):
     """Run several PowerPoint tools in order, in one call.
 
     Each step is {"tool": name, "params": {...}}. A value "$prev.key" is
@@ -1331,55 +1394,65 @@ async def ppt_run_steps(steps: list[dict], presentation: str | None = None,
     steps again, the failed one fixed, with start_from set to that number
     to run it and the rest without doing the earlier ones twice. A step
     left out that way has no result here: a reference to it is an error
-    naming it, so write its value from the earlier answer instead.
+    naming it, so write its value from the earlier answer instead. The
+    shapes the steps touch are checked once, after them, and what is wrong
+    is in the answer's own layout_issues, not in each step's result.
+
+    defaults are params given once for every step: each step whose tool
+    takes one gets it, unless the step gives its own. {"slide_index": 3,
+    "font_name": "Arial", "font_size": 14} saves writing them into each
+    step. A default no step's tool takes is refused before anything runs.
+    A default slide_index goes to no step that names its slides another
+    way (slide_indices, layout_name), nor to a check or an export, which
+    without one covers every slide.
     """
     if not isinstance(start_from, int) or not 1 <= start_from <= max(len(steps), 1):
         raise ToolError(
             f"start_from {start_from!r} is not a step: give a number from 1 to "
             f"{len(steps)}, the step to run first.")
+    if defaults is not None:
+        _check_defaults(defaults, steps)
+    from ppt_com import layout_check
+
     report, results, images, failed = [], [], [], []
-    for number, step in enumerate(steps, start=1):
-        step = step if isinstance(step, dict) else {}
-        tool = step.get("tool")
-        if number < start_from:
-            report.append({"step": number, "tool": tool,
-                           "skipped": "before start_from"})
-            results.append(_SKIPPED)
-            continue
-        try:
-            params = _resolve_refs(step.get("params") or {}, results)
-            blocks = await _run(tool, params, step.get("presentation", presentation))
-        except Exception as exc:  # noqa: BLE001 - reported per step
-            report.append({"step": number, "tool": tool, "error": str(exc)})
-            results.append(None)
-            failed.append((number, tool, str(exc)))
-            if stop_on_error:
+    # The writes' layout checks wait for the end of the batch (Deferred), and
+    # are run first before a step in _CHECK_FIRST.
+    pending, deferring = layout_check.deferred_checks()
+    found = {}
+    deck = presentation
+
+    async def check_now():
+        # On the deck the collected steps ran on, and off the event loop: it
+        # runs outside any step's call_tool, so nothing else binds their deck,
+        # and on the Mac it takes seconds.
+        for key, value in (await run_offloaded(_deferred_check, pending, deck)).items():
+            if key == "layout_issues":
+                found.setdefault(key, []).extend(value)
+            else:
+                found[key] = value
+
+    try:
+        for number, step in enumerate(steps, start=1):
+            step = step if isinstance(step, dict) else {}
+            tool = step.get("tool")
+            if number < start_from:
+                report.append({"step": number, "tool": tool,
+                               "skipped": "before start_from"})
+                results.append(_SKIPPED)
+                continue
+            target = step.get("presentation", presentation)
+            if tool in _CHECK_FIRST or target != deck:
+                await check_now()
+                deck = target
+            if not await _run_step(number, step, tool, target, results, report,
+                                   images, failed, pending, defaults) and stop_on_error:
                 break
-            continue
-        text = _text_of(blocks)
-        try:
-            data = json.loads(text) if text else {}
-        except ValueError:
-            data = {"text": text}
-        if isinstance(data, dict) and data.get("error"):
-            # Most tools answer a failure with {"error": ...} rather than
-            # raising it (#249), so that answer fails the step too: it stops
-            # the run, and a reference to it says the step has no result.
-            entry = {"step": number, "tool": tool, "error": data["error"]}
-            details = {k: v for k, v in data.items() if k != "error"}
-            if details:
-                entry["details"] = details
-            report.append(entry)
-            results.append(None)
-            failed.append((number, tool, str(data["error"])))
-            if stop_on_error:
-                break
-            continue
-        report.append({"step": number, "tool": tool, "result": data})
-        images += [b for b in blocks if getattr(b, "type", "") == "image"]
-        results.append(data)
+        await check_now()
+    finally:
+        layout_check.stop_deferring(deferring)
     skipped = start_from - 1
     summary = {"steps": report, "ran": len(report) - skipped, "of": len(steps)}
+    summary.update(found)
     if skipped:
         summary["skipped"] = skipped
     if failed and stop_on_error:
@@ -1396,6 +1469,68 @@ async def ppt_run_steps(steps: list[dict], presentation: str | None = None,
                 f"with start_from {number}.")
     summary = json.dumps(summary, ensure_ascii=False)
     return [summary, *images] if images else summary
+
+
+# Steps before which a batch's waiting layout checks are run: the slides they
+# name could move, or the deck change, or the shapes go into a group, inside
+# which the check on the Mac does not look. Undo, redo and a ribbon command
+# can do any of that.
+_CHECK_FIRST = frozenset({
+    "ppt_add_slide", "ppt_delete_slide", "ppt_duplicate_slide", "ppt_copy_slide",
+    "ppt_move_slide", "ppt_manage_section", "ppt_activate_presentation",
+    "ppt_create_presentation", "ppt_open_presentation", "ppt_close_presentation",
+    "ppt_group_shapes", "ppt_undo", "ppt_redo", "ppt_execute_mso",
+})
+
+
+def _deferred_check(pending, deck):
+    """``pending.check()`` with ``deck``, the presentation its steps named,
+    bound as a tool call binds its own (call_presentation)."""
+    token = call_presentation.set(deck.strip() or None if isinstance(deck, str) else None)
+    try:
+        return pending.check()
+    finally:
+        call_presentation.reset(token)
+
+
+async def _run_step(number, step, tool, target, results, report, images, failed,
+                    pending, defaults=None) -> bool:
+    """One step of ppt_run_steps, its answer added to the lists; whether it
+    succeeded."""
+    try:
+        params = _resolve_refs(_with_defaults(tool, step.get("params") or {}, defaults),
+                               results)
+        blocks = await _run(tool, params, target)
+    except Exception as exc:  # noqa: BLE001 - reported per step
+        report.append({"step": number, "tool": tool, "error": str(exc)})
+        results.append(None)
+        failed.append((number, tool, str(exc)))
+        return False
+    text = _text_of(blocks)
+    try:
+        data = json.loads(text) if text else {}
+    except ValueError:
+        data = {"text": text}
+    if isinstance(data, dict) and data.get("error"):
+        # Most tools answer a failure with {"error": ...} rather than
+        # raising it (#249), so that answer fails the step too: it stops
+        # the run, and a reference to it says the step has no result.
+        entry = {"step": number, "tool": tool, "error": data["error"]}
+        details = {k: v for k, v in data.items() if k != "error"}
+        if details:
+            entry["details"] = details
+        report.append(entry)
+        results.append(None)
+        failed.append((number, tool, str(data["error"])))
+        return False
+    if tool == "ppt_check_layout":
+        # It checked the slide, or the deck, after the writes before it;
+        # checking them again at the end would only repeat its findings.
+        pending.covered((params or {}).get("slide_index"))
+    report.append({"step": number, "tool": tool, "result": data})
+    images += [b for b in blocks if getattr(b, "type", "") == "image"]
+    results.append(data)
+    return True
 
 if CATALOG_MODE:
     try:

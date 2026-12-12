@@ -12,6 +12,7 @@ You MUST close it with wb.Close(False) in a finally block to prevent leaked
 Excel processes.
 """
 
+import contextlib
 import contextvars
 import json
 import logging
@@ -824,13 +825,39 @@ def _glued_ids(slide, connector) -> tuple:
                  for end in ("Begin", "End"))
 
 
+# Inside ``_glue_read_once``: each group's glue by the group's id, so a
+# group is copied once rather than once for each connector asked about.
+_glue_read: contextvars.ContextVar = contextvars.ContextVar("_glue_read", default=None)
+
+
+@contextlib.contextmanager
+def _glue_read_once():
+    """Read each group's glue off one copy for as long as this lasts.
+
+    Only for reading what a chart has before anything on the slide changes:
+    a connector glued again answers what it was glued to before. So the
+    reads that check a connector was moved stay outside it.
+    """
+    token = _glue_read.set({})
+    try:
+        yield
+    finally:
+        _glue_read.reset(token)
+
+
 def _glue_in_copy(slide, connector) -> dict:
     """What the connectors in ``connector``'s top-level group are glued to,
     read off a copy of the group: ``package_glue``. The user's clipboard is
-    put back."""
+    put back. Inside ``_glue_read_once`` a group is copied once."""
     group = _outermost_group(slide, connector)
+    read = _glue_read.get()
+    if read is not None and group.Id in read:
+        return read[group.Id]
     with kept_clipboard():
-        return _package_glue(_copied_package(group))
+        glue = _package_glue(_copied_package(group))
+    if read is not None:
+        read[group.Id] = glue
+    return glue
 
 
 def _package_glue(package) -> dict:
@@ -851,6 +878,41 @@ def _package_glue(package) -> dict:
                 ends[end] = (int(glue.get("id")), int(glue.get("idx")) + 1)
         out[int(props.find(f"{a}cNvPr").get("id"))] = ends
     return out
+
+
+def _ends_in_group(slide, items) -> list:
+    """Each glued end of each connector among a group's ``items``, to glue
+    again in the group's copy: ``(item index, "Begin" or "End", what it is
+    glued to, connection site)``, what being the index of an item of the
+    group or a shape outside it.
+
+    A connector in the group comes back unglued at an end glued to a shape
+    outside the group, and at its other end too when that is glued to the
+    chart (measured 2026-12-11). So every glued end is glued again.
+    """
+    item_ids = [item.Id for item in items]
+    ends_out = []
+    for k, item in enumerate(items):
+        if item.Connector != -1:
+            continue
+        ends = item.ConnectorFormat
+        for end, to in zip(("Begin", "End"), _glued_ids(slide, item)):
+            if to is not None:
+                ends_out.append((k, end, item_ids.index(to) if to in item_ids
+                                 else _shape_by_id(slide, to),
+                                 getattr(ends, f"{end}ConnectionSite")))
+    return ends_out
+
+
+def _glue_again(slide, ends, new_items) -> None:
+    """Glue the ends ``_ends_in_group`` read to the group's copy, an item
+    of the group by its place in it, and check each one took."""
+    for k, end, to, site in ends:
+        if isinstance(to, int):
+            to = new_items[to]
+        getattr(new_items[k].ConnectorFormat, f"{end}Connect")(to, site)
+        if _glued_ids(slide, new_items[k])[("Begin", "End").index(end)] != to.Id:
+            raise _NotCarried("a connector in the group could not be glued again")
 
 
 def _attached(slide, connector, shape_id) -> bool:
@@ -1236,7 +1298,8 @@ def _replace_placeholder_chart_in(slide, shape, categories, series, window):
         old_z = shape.ZOrderPosition
         old_name = shape.Name
         animated = animation_carry.animated(slide, shape.Id)
-        connectors = [c for c in _connectors(slide.Shapes) if _attached(slide, c, shape.Id)]
+        with _glue_read_once():
+            connectors = [c for c in _connectors(slide.Shapes) if _attached(slide, c, shape.Id)]
         timeline_before = animation_carry.timeline(slide, shape.Id) if animated else None
     except Exception as e:  # noqa: BLE001 - then it is not carried over
         raise _NotCarried(f"could not read what it has to take over ({e})") from e
@@ -1260,18 +1323,23 @@ def _replace_placeholder_chart_in(slide, shape, categories, series, window):
             f"selected to paste into ({e})") from e
     series = [dict(entry) for entry in series]
     with kept_clipboard() as lost:
-        package = _copied_package(shape)
-        original = package.to_bytes()
-        chart_part = package.chart_part()
-        chart_bytes = package.chart()
-        if chart_bytes is None:
-            raise _NotCarried("its copy holds no chart part")
-        package.parts[chart_part] = _new_chart_bytes(chart_bytes, chart_type, categories, series)
-        workbook = gvml_charts.external_data_id(chart_bytes)
-        if workbook is not None:
-            package.remove_relationship(chart_part, workbook)
-        strip_package_ids(package)
-        raw = package.to_bytes()
+        try:
+            package = _copied_package(shape)
+            original = package.to_bytes()
+            chart_part = package.chart_part()
+            chart_bytes = package.chart()
+            if chart_bytes is None:
+                raise _NotCarried("its copy holds no chart part")
+            package.parts[chart_part] = _new_chart_bytes(chart_bytes, chart_type, categories, series)
+            workbook = gvml_charts.external_data_id(chart_bytes)
+            if workbook is not None:
+                package.remove_relationship(chart_part, workbook)
+            strip_package_ids(package)
+            raw = package.to_bytes()
+        except _NotCarried:
+            raise
+        except Exception as e:  # noqa: BLE001 - then Excel, nothing changed yet
+            raise _NotCarried(f"its copy could not be made ({e})") from e
 
         stand_in = None
         if animated or connectors:
@@ -1416,20 +1484,12 @@ def _replace_chart_data(app, pres, slide, shape, categories, series):
         # animations clicking an item starts, go to the same item in the
         # copy; the timeline names each item by its place.
         item_ids = [item.Id for item in items]
-        glued = [[c for c in _connectors(slide.Shapes)
-                  if c.Id not in item_ids and _attached(slide, c, i)] for i in item_ids]
-        # A connector in the group glued to a shape outside it comes back
-        # unglued: each such end, to glue again.
-        outward = []
-        for k, item in enumerate(items):
-            if item.Connector == -1:
-                ends = item.ConnectorFormat
-                for end, to in zip(("Begin", "End"), _glued_ids(slide, item)):
-                    if to is not None and to not in item_ids:
-                        outward.append((k, end, _shape_by_id(slide, to),
-                                        getattr(ends, f"{end}ConnectionSite")))
+        with _glue_read_once():
+            glued = [[c for c in _connectors(slide.Shapes)
+                      if c.Id not in item_ids and _attached(slide, c, i)] for i in item_ids]
+            reglue = _ends_in_group(slide, items)
+            connectors = [c for c in _connectors(slide.Shapes) if _attached(slide, c, old_id)]
         animated = any(animation_carry.animated(slide, i) for i in [old_id, *item_ids])
-        connectors = [c for c in _connectors(slide.Shapes) if _attached(slide, c, old_id)]
         old_names = {i: f"item {k + 1}" for k, i in enumerate(item_ids)}
         timeline_before = (animation_carry.timeline(slide, old_id, names=old_names)
                            if animated else None)
@@ -1494,10 +1554,7 @@ def _replace_chart_data(app, pres, slide, shape, categories, series):
         new_items = _group_items(new) if grouped else []
         for old_item, new_item, on_it in zip(items, new_items, glued):
             animation_carry.move_links(slide, old_item, new_item, on_it, links, ends_of)
-        for k, end, to, site in outward:
-            getattr(new_items[k].ConnectorFormat, f"{end}Connect")(to, site)
-            if _glued_ids(slide, new_items[k])[("Begin", "End").index(end)] != to.Id:
-                raise _NotCarried("a connector in the group could not be glued again")
+        _glue_again(slide, reglue, new_items)
         new_names = {item.Id: f"item {k + 1}" for k, item in enumerate(new_items)}
         if animated and animation_carry.timeline(
                 slide, new.Id, leave_out=old_id, names=new_names) != timeline_before:
