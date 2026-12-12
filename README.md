@@ -395,7 +395,7 @@ A client sends the description of every tool it lists with every request, and th
 |---|---|
 | `ppt_describe` | With no names, the list of all the tools, one line each. With names, their full description and arguments. |
 | `ppt_run` | Runs one tool: `{"tool": "ppt_add_textbox", "params": {...}}`. |
-| `ppt_run_steps` | Runs several in order, in one call. A step can use what an earlier one answered: `"$prev.shape_name"` is the previous step's `shape_name`, `"$2.shape_name"` the second step's. The first step that fails ends the run and says why, with `resume_from`: send the same steps again, that one fixed, with `start_from` set to it, and the steps that already landed are not run twice. |
+| `ppt_run_steps` | Runs several in order, in one call. A step can use what an earlier one answered: `"$prev.shape_name"` is the previous step's `shape_name`, `"$2.shape_name"` the second step's. The first step that fails ends the run and says why, with `resume_from`: send the same steps again, that one fixed, with `start_from` set to it, and the steps that already landed are not run twice. The shapes the steps touch are checked once, after the steps, and what is wrong is in the answer's own `layout_issues`. |
 
 The tools themselves are the same, with the same arguments, checks and answers, and `presentation` is passed the same way. The model asks `ppt_describe` before using a tool for the first time, which costs one call. Building the same 12-slide deck through Claude Code, the context peaked at 136k tokens in catalog mode against 206k with every tool listed, and the run cost a third less.
 

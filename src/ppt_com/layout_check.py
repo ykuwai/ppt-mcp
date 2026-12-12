@@ -20,6 +20,7 @@ PowerPoint and so both platforms answer the same way. ``_slide_facts_impl``
 reads a slide into plain dicts; everything after that is pure.
 """
 
+import contextvars
 import json
 import logging
 import math
@@ -6686,10 +6687,92 @@ def report_layout(result: dict, slide_index: int, shape_names) -> dict:
     return report_layouts(result, {slide_index: shape_names})
 
 
+class Deferred:
+    """The shapes the writes of one ppt_run_steps touched, to check once.
+
+    Each write checked the shapes it touched as it landed: a read of the
+    slide, about 30 Apple Events on the Mac, two or three times the write
+    itself on a short text (measured 2026-12-11). In a batch that writes a
+    slide in fifteen steps that was fifteen reads of it. Collected here
+    instead, they are checked once, after the steps, and a finding that a
+    later step already fixed is not reported.
+    """
+
+    def __init__(self):
+        self.touched = {}      # slide index -> shape names, or ALL
+        self.aspects = {}      # slide index -> {picture name: its own proportions}
+        self.pixels = {}       # slide index -> {picture name: its image's size}
+
+    ALL = object()
+
+    def add(self, touched, aspects=None, pixels=None):
+        for index, names in touched.items():
+            have = self.touched.setdefault(index, [])
+            if have is self.ALL:
+                continue
+            have += [n for n in names if n not in have]
+            self.aspects.setdefault(index, {}).update(aspects or {})
+            self.pixels.setdefault(index, {}).update(pixels or {})
+
+    def add_slides(self, slide_indices):
+        for index in slide_indices:
+            self.touched[index] = self.ALL
+
+    def covered(self, slide_index=None):
+        """Drop what a ppt_check_layout of ``slide_index`` (None: every
+        slide) has just checked, after the writes."""
+        if slide_index is None:
+            self.touched.clear()
+        else:
+            self.touched.pop(slide_index, None)
+
+    def check(self) -> dict:
+        """What is wrong with the collected shapes now: ``layout_issues``, or
+        ``layout_check_failed``; empty when nothing is. Empties the
+        collection."""
+        touched, aspects, pixels = self.touched, self.aspects, self.pixels
+        self.touched, self.aspects, self.pixels = {}, {}, {}
+        if not touched or not CHECK_EACH_WRITE:
+            return {}
+        issues = []
+        try:
+            for slide_index in sorted(touched):
+                names = touched[slide_index]
+                if names is self.ALL:
+                    facts = ppt.execute(_slide_facts_impl, [slide_index], False, [], None)
+                    names = [s["name"] for s in facts["slides"][0]["shapes"]]
+                if names:
+                    issues += _issues_for(slide_index, names, aspects.get(slide_index) or None,
+                                          pixels.get(slide_index) or None)
+        except Exception as e:  # noqa: BLE001 - the writes themselves succeeded
+            logger.debug("Layout check after a batch failed", exc_info=True)
+            return {"layout_check_failed": str(e)}
+        return {"layout_issues": issues} if issues else {}
+
+
+# Set while ppt_run_steps runs: the writes' checks wait for the end of it.
+_DEFERRED: contextvars.ContextVar = contextvars.ContextVar("_deferred_layout_checks", default=None)
+
+
+def deferred_checks():
+    """Collect the checks of the writes from here on; see ``Deferred``.
+    Answers the collection and the token to stop with."""
+    pending = Deferred()
+    return pending, _DEFERRED.set(pending)
+
+
+def stop_deferring(token) -> None:
+    _DEFERRED.reset(token)
+
+
 def report_slides(result: dict, slide_indices) -> dict:
     """report_layout for slides a write made whole, such as copies: every
     shape on each is checked as the write's own."""
     if not CHECK_EACH_WRITE or not isinstance(result, dict) or "error" in result:
+        return result
+    pending = _DEFERRED.get()
+    if pending is not None:
+        pending.add_slides(slide_indices)
         return result
     touched = {}
     try:
@@ -6720,6 +6803,12 @@ def report_layouts(result: dict, touched) -> dict:
         return result
     aspects = {result["shape_name"]: natural} if natural and result.get("shape_name") else None
     pixels = {result["shape_name"]: size} if size and result.get("shape_name") else None
+    pending = _DEFERRED.get()
+    if pending is not None and not any(
+            isinstance(s, int) for shapes in touched.values() for s in shapes):
+        # A position is checked now: a later step can move another shape to it.
+        pending.add(touched, aspects, pixels)
+        return result
     issues = []
     try:
         for slide_index in sorted(touched):
