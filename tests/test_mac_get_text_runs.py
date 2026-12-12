@@ -112,12 +112,20 @@ class Slide:
 
 
 def test_short_text_is_read_by_character(text, monkeypatch):
+    # With the bridge on: conftest turns it off, and with it off these
+    # would pass whatever the length and name checks did.
+    monkeypatch.setattr("backend.vba.ENABLED", True)
+    monkeypatch.setattr("backend.vba.active", lambda: False)
     monkeypatch.setattr("backend.vba.run", lambda *a: pytest.fail("bridge used"))
     shape = Handle(name=lambda: "Body")
     assert text._runs_by_bridge(1, Slide(["Body"]), shape, "Short label") is None
 
 
 def test_a_name_the_slide_holds_twice_is_read_by_character(text, monkeypatch):
+    # With the bridge on: conftest turns it off, and with it off these
+    # would pass whatever the length and name checks did.
+    monkeypatch.setattr("backend.vba.ENABLED", True)
+    monkeypatch.setattr("backend.vba.active", lambda: False)
     monkeypatch.setattr("backend.vba.run", lambda *a: pytest.fail("bridge used"))
     shape = Handle(name=lambda: "Body")
     assert text._runs_by_bridge(1, Slide(["Body", "Body"]), shape, LONG) is None
