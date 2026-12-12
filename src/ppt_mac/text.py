@@ -1403,7 +1403,10 @@ def _powerpoint_spans(slide_index, shape, full_text, spans, said=None):
                     f"search through the VBA add-in, which failed ({e}). The two agree "
                     "on plain text; check the result if the text has emoji or characters "
                     "PowerPoint joins.")
-    return [_unit_span(full_text, name, *span) for span in spans]
+    # Apple Events hand paragraph breaks over as PowerPoint holds them, \r,
+    # and a caller writes \n; one character for one, so no place moves.
+    caller_text = full_text.replace("\r", "\n")
+    return [_unit_span(caller_text, name, *span) for span in spans]
 
 
 def _format_span(shape, tr, full_text, start, length, spec) -> tuple:

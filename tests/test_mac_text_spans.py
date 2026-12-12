@@ -164,3 +164,14 @@ def test_a_bridge_that_finds_nothing_says_nothing_more(deck):
     with pytest.raises(TextNotFound):
         _powerpoint_spans(1, _Shape("Body"), TEXT, [(None, None, "bold", 1)], said)
     assert said == []
+
+
+def test_with_no_bridge_a_search_across_paragraphs_is_found(deck, monkeypatch):
+    # Apple Events give the text with \r between paragraphs; a caller's
+    # search_text has \n there.
+    from backend import vba
+    from ppt_mac.text import _powerpoint_spans
+
+    monkeypatch.setattr(vba, "ENABLED", False)
+    assert _powerpoint_spans(1, _Shape("Body"), "line one\rline two",
+                             [(None, None, "one\nline", 1)]) == [(6, 8)]
