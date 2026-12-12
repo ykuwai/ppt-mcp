@@ -76,6 +76,13 @@ def batch(monkeypatch):
     server._inline_schema_defs(srv)
     monkeypatch.setattr(server, "mcp", srv)
 
+    def deck_name():
+        from utils.com_wrapper import call_presentation
+
+        return call_presentation.get() or "Active.pptx"
+
+    monkeypatch.setattr(server, "_deck_name", deck_name, raising=False)
+
     def run(steps, **kwargs):
         out = anyio.run(lambda: server.ppt_run_steps(steps, **kwargs))
         return json.loads(out if isinstance(out, str) else out[0])
@@ -116,6 +123,18 @@ def test_a_step_that_moves_or_groups_shapes_has_them_checked_first(batch, tool):
 def test_a_step_on_another_deck_has_them_checked_first(batch):
     batch([W("A"), {**W("B"), "presentation": "Other"}, {**W("C"), "presentation": "Other"}])
     assert batch.checked == [(1, ["A"], None), (1, ["B", "C"], None)]
+
+
+def test_with_steps_on_two_decks_each_issue_names_its_deck(batch):
+    """#425: "slide 1, Long A, overflow" could be about either deck."""
+    report = batch([W("Long A"), {**W("Long B"), "presentation": "Other.pptx"}, W("Long C")])
+    assert [(f["shapes"], f["presentation"]) for f in report["layout_issues"]] == [
+        (["Long A"], "Active.pptx"), (["Long B"], "Other.pptx"), (["Long C"], "Active.pptx")]
+
+
+def test_with_steps_on_one_deck_the_issues_name_none(batch):
+    report = batch([W("Long A"), W("Long B")], presentation="Mine.pptx")
+    assert all("presentation" not in f for f in report["layout_issues"])
 
 
 def test_a_slide_ppt_check_layout_checked_is_not_checked_again(batch):
@@ -182,3 +201,16 @@ def test_undo_redo_and_ribbon_commands_have_the_waiting_checks_run_first(tool):
     import server
 
     assert tool in server._CHECK_FIRST
+
+
+def test_the_deck_is_named_as_presentation_takes_it(monkeypatch):
+    import sys
+
+    import server
+    from backend import ppt
+
+    pres = type("Pres", (), {"FullName": "C:\\decks\\A.pptx",
+                             "full_name": lambda self: "/decks/A.pptx"})()
+    monkeypatch.setattr(ppt, "_get_pres_impl", lambda: pres, raising=False)
+    want = "C:\\decks\\A.pptx" if sys.platform == "win32" else "/decks/A.pptx"
+    assert server._deck_name_impl() == want

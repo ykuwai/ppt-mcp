@@ -1396,7 +1396,9 @@ async def ppt_run_steps(steps: list[dict], presentation: str | None = None,
     left out that way has no result here: a reference to it is an error
     naming it, so write its value from the earlier answer instead. The
     shapes the steps touch are checked once, after them, and what is wrong
-    is in the answer's own layout_issues, not in each step's result.
+    is in the answer's own layout_issues, not in each step's result. When
+    the steps ran on more than one deck, each issue names its deck in
+    `presentation`, to pass with its fix.
 
     defaults are params given once for every step: each step whose tool
     takes one gets it, unless the step gives its own. {"slide_index": 3,
@@ -1418,16 +1420,19 @@ async def ppt_run_steps(steps: list[dict], presentation: str | None = None,
     # The writes' layout checks wait for the end of the batch (Deferred), and
     # are run first before a step in _CHECK_FIRST.
     pending, deferring = layout_check.deferred_checks()
-    found = {}
+    found, issues = {}, []
     deck = presentation
+    decks = set()
 
     async def check_now():
         # On the deck the collected steps ran on, and off the event loop: it
         # runs outside any step's call_tool, so nothing else binds their deck,
         # and on the Mac it takes seconds.
-        for key, value in (await run_offloaded(_deferred_check, pending, deck)).items():
+        checked = await run_offloaded(_deferred_check, pending, deck)
+        name = checked.pop("presentation", None)
+        for key, value in checked.items():
             if key == "layout_issues":
-                found.setdefault(key, []).extend(value)
+                issues.extend((name, issue) for issue in value)
             else:
                 found[key] = value
 
@@ -1441,6 +1446,7 @@ async def ppt_run_steps(steps: list[dict], presentation: str | None = None,
                 results.append(_SKIPPED)
                 continue
             target = step.get("presentation", presentation)
+            decks.add(target)
             if tool in _CHECK_FIRST or target != deck:
                 await check_now()
                 deck = target
@@ -1450,6 +1456,13 @@ async def ppt_run_steps(steps: list[dict], presentation: str | None = None,
         await check_now()
     finally:
         layout_check.stop_deferring(deferring)
+    if issues:
+        # Steps on more than one deck: each issue names its deck, the value
+        # to pass as `presentation` with its fix. "Slide 1, TextBox 2,
+        # off_slide" could otherwise be about either deck (#425).
+        found["layout_issues"] = [
+            {**issue, "presentation": name} if len(decks) > 1 and name else issue
+            for name, issue in issues]
     skipped = start_from - 1
     summary = {"steps": report, "ran": len(report) - skipped, "of": len(steps)}
     summary.update(found)
@@ -1488,9 +1501,30 @@ def _deferred_check(pending, deck):
     bound as a tool call binds its own (call_presentation)."""
     token = call_presentation.set(deck.strip() or None if isinstance(deck, str) else None)
     try:
-        return pending.check()
+        checked = pending.check()
+        if checked.get("layout_issues"):
+            try:
+                checked["presentation"] = _deck_name()
+            except Exception:  # noqa: BLE001 - the issues stand without it
+                logger.debug("Could not name the deck the issues are in", exc_info=True)
+        return checked
     finally:
         call_presentation.reset(token)
+
+
+def _deck_name():
+    from backend import ppt
+
+    return ppt.execute(_deck_name_impl)
+
+
+def _deck_name_impl():
+    """The deck a call is on, as `presentation` takes it: its full name, which
+    for a deck never saved is the name ppt_create_presentation gave."""
+    from backend import ppt
+
+    pres = ppt._get_pres_impl()
+    return pres.FullName if sys.platform == "win32" else pres.full_name()
 
 
 async def _run_step(number, step, tool, target, results, report, images, failed,
