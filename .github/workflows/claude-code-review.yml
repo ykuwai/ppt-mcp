@@ -63,6 +63,10 @@ jobs:
           EXECUTION_FILE: ${{ steps.claude-review.outputs.execution_file }}
           PR: ${{ github.event.pull_request.number }}
         run: |
+          if [ -z "$EXECUTION_FILE" ] || [ ! -f "$EXECUTION_FILE" ]; then
+            echo "::error::The review did not run, so there is nothing to post. The warning in the step above, Run Claude Code Review, says why."
+            exit 1
+          fi
           jq -r '[.[] | select(.type == "result")][-1].result // empty' "$EXECUTION_FILE" > review.md
           if [ ! -s review.md ]; then
             echo "::error::The review ended without any text to post."
@@ -106,6 +110,10 @@ jobs:
           # this the action needs the workflow's own short-lived token.
           allowed_non_write_users: '*'
           github_token: ${{ secrets.GITHUB_TOKEN }}
+          # The action skips a pull request from a fork unless told it may run
+          # on one (docs/security.md there). This job is only for those, and
+          # its condition above is the gate.
+          allow_fork_prs: "true"
           prompt: '/code-review high https://github.com/${{ github.repository }}/pull/${{ github.event.pull_request.number }}'
           # What the review needs, and no more: the pull request through gh, and
           # the base branch's files, read only. It posts nothing; the step
@@ -122,6 +130,10 @@ jobs:
           EXECUTION_FILE: ${{ steps.claude-review.outputs.execution_file }}
           PR: ${{ github.event.pull_request.number }}
         run: |
+          if [ -z "$EXECUTION_FILE" ] || [ ! -f "$EXECUTION_FILE" ]; then
+            echo "::error::The review did not run, so there is nothing to post. The warning in the step above, Run Claude Code Review, says why."
+            exit 1
+          fi
           jq -r '[.[] | select(.type == "result")][-1].result // empty' "$EXECUTION_FILE" > review.md
           if [ ! -s review.md ]; then
             echo "::error::The review ended without any text to post."
