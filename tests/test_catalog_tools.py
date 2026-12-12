@@ -626,3 +626,90 @@ class TestThroughTheServer:
         out = self.call(server, "ppt_describe", {"names": ["ppt_add_slide"], "presentation": "a.pptx"})
         assert "ppt_add_slide" in out["tools"]
 
+
+
+# ---------------------------------------------------------------------------
+# ppt_run_steps defaults
+# ---------------------------------------------------------------------------
+class TestRunStepsDefaults:
+    """Params given once for every step that takes them. Of the model's time
+    in 23 sessions building decks and documents, a quarter went to writing
+    batches of 8000 characters or more, about a third of each the same params
+    over again: font_name and font_size 75 times, slide_index 80 (2026-12-11).
+    """
+
+    def test_each_step_whose_tool_takes_a_default_gets_it(self, probes):
+        report, _ = steps(probes, [
+            {"tool": "ppt_echo", "params": {"value": 1}},
+            {"tool": "ppt_make", "params": {"name": "A"}},
+        ], defaults={"slide_index": 4})
+        assert report["steps"][0]["result"]["slide_index"] == 4
+        assert report["steps"][1]["result"]["shape_name"] == "A"
+
+    def test_a_steps_own_value_wins(self, probes):
+        report, _ = steps(probes, [
+            {"tool": "ppt_echo", "params": {"slide_index": 2}},
+            {"tool": "ppt_echo"},
+        ], defaults={"slide_index": 4, "value": "x"})
+        assert [s["result"]["slide_index"] for s in report["steps"]] == [2, 4]
+        assert [s["result"]["value"] for s in report["steps"]] == ["x", "x"]
+
+    def test_a_tool_without_params_runs_beside_them(self, probes):
+        report, _ = steps(probes, [{"tool": "ppt_bare"}, {"tool": "ppt_echo"}],
+                          defaults={"value": 3})
+        assert report["steps"][0]["result"] == {"ok": True}
+        assert report["steps"][1]["result"]["value"] == 3
+
+    def test_a_reference_in_a_default_is_read_for_each_step(self, probes):
+        report, _ = steps(probes, [
+            {"tool": "ppt_make", "params": {"name": "A"}},
+            {"tool": "ppt_echo"},
+            {"tool": "ppt_make", "params": {"name": "B"}},
+            {"tool": "ppt_echo"},
+        ], defaults={"value": "$prev.shape_name"})
+        assert [report["steps"][i]["result"]["value"] for i in (1, 3)] == ["A", "B"]
+
+    def test_a_default_no_step_takes_is_refused_before_anything_runs(self, probes, monkeypatch):
+        made = []
+        monkeypatch.setattr(probes, "_run", lambda *a: made.append(a))
+        with pytest.raises(Exception, match="slide_indx.*did you mean 'slide_index'"):
+            run(probes.ppt_run_steps, [{"tool": "ppt_echo"}], defaults={"slide_indx": 2})
+        assert made == []
+
+    def test_defaults_that_are_not_an_object_are_refused(self, probes):
+        with pytest.raises(Exception, match="defaults is an object"):
+            run(probes.ppt_run_steps, [{"tool": "ppt_echo"}], defaults=["slide_index"])
+
+    def test_the_catalog_schema_offers_them(self):
+        tool = _server().mcp._registered_tool("ppt_run_steps")
+        assert "defaults" in tool.parameters["properties"]
+
+
+class TestDefaultsKeepWhatAStepMeans:
+    """A default slide_index must not change what a step was written to do."""
+
+    @pytest.mark.parametrize("tool", ["ppt_check_layout", "ppt_check_typography",
+                                      "ppt_export_images"])
+    def test_a_check_or_export_without_a_slide_still_covers_every_slide(self, tool):
+        assert "slide_index" not in _server()._with_defaults(tool, {}, {"slide_index": 2})
+
+    def test_a_step_that_names_its_slides_another_way_takes_no_default_slide(self):
+        server = _server()
+        assert server._with_defaults("ppt_set_slide_background", {"slide_indices": [1, 3]},
+                                     {"slide_index": 2}) == {"slide_indices": [1, 3]}
+        assert "slide_index" not in server._with_defaults(
+            "ppt_add_textbox", {"layout_name": "Title Only", "text": "x"}, {"slide_index": 2})
+
+    def test_other_defaults_still_reach_a_check(self):
+        assert _server()._with_defaults("ppt_check_layout", {}, {"slide_index": 2}) == {}
+        assert _server()._with_defaults("ppt_add_textbox", {}, {"slide_index": 2}) == {
+            "slide_index": 2}
+
+    def test_a_default_slide_that_only_checks_could_take_is_refused(self, monkeypatch):
+        server = _server()
+        made = []
+        monkeypatch.setattr(server, "_run", lambda *a: made.append(a))
+        with pytest.raises(Exception, match="No step's tool takes 'slide_index'"):
+            run(server.ppt_run_steps, [{"tool": "ppt_check_layout"}],
+                defaults={"slide_index": 2})
+        assert made == []
