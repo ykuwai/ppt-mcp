@@ -108,6 +108,19 @@ EXPORT_STAGING_DIR = os.path.expanduser(
 #: Files Launch Services would make an untitled deck from, instead of opening.
 TEMPLATE_EXTENSIONS = (".potx", ".potm", ".pot")
 
+#: Slide show files: handed over by Launch Services or AppleScript's open,
+#: PowerPoint for Mac starts the show full screen, with no window to edit
+#: through, and ending the show closes the deck (16.115.3, 2026-12-12).
+SHOW_EXTENSIONS = (".ppsx", ".ppsm", ".pps")
+
+
+def _open_for_editing(path):
+    """VBA's Presentations.Open, which opens a slide show file for editing in
+    a window of its own, as COM does on Windows. Run through the add-in."""
+    from backend import vba
+
+    vba.current().app.Presentations.Open(path, 0, 0, -1)
+
 
 class AppleEventError(RuntimeError):
     """An Apple Event failure carrying its OSError number."""
@@ -1191,6 +1204,25 @@ class PowerPointAppleEventWrapper:
 
     # -- verbs PowerPoint's dictionary leaves out ---------------------------
 
+    def _open_show_file(self, path: str) -> None:
+        """Open a .ppsx, .ppsm or .pps for editing, through the VBA add-in.
+
+        This is not the Launch Services route, so a file outside PowerPoint's
+        container that it has not been let into asks the user for access once.
+        ppt_open_presentation hands over a copy in the container instead
+        (ppt_mac.presentation._opened_from_a_copy), which asks nothing.
+        """
+        from backend import vba
+
+        if not vba.ENABLED:
+            raise _no_show_route(path, "PPT_MAC_VBA=off turns it off here: remove "
+                                       "the setting from the server's env, or set it "
+                                       "to on, and restart the server.")
+        try:
+            vba.run(_open_for_editing, path)
+        except vba.VbaUnavailable as e:
+            raise _no_show_route(path, f"it could not be loaded ({e}).") from e
+
     def open_presentation(self, path: str) -> None:
         """Hand a file to PowerPoint the way Finder does, and return at once.
 
@@ -1209,6 +1241,9 @@ class PowerPointAppleEventWrapper:
         a ``.potx``, and an untitled deck cannot be saved over Apple Events.
         So a template anywhere goes that way too, and may still ask for access.
         """
+        if os.path.splitext(path)[1].lower() in SHOW_EXTENSIONS:
+            self._open_show_file(path)
+            return
         container = os.path.realpath(os.path.dirname(EXPORT_STAGING_DIR))
         if (os.path.realpath(path).startswith(container + os.sep)
                 or os.path.splitext(path)[1].lower() in TEMPLATE_EXTENSIONS):
@@ -1230,6 +1265,15 @@ class PowerPointAppleEventWrapper:
             raise RuntimeError(
                 f"macOS could not hand {path} to PowerPoint: "
                 f"{(done.stderr or done.stdout).strip() or done.returncode}")
+
+
+def _no_show_route(path, why):
+    return RuntimeError(
+        f"{path} is a slide show file. Handed over the way Finder or "
+        "AppleScript does it, PowerPoint for Mac starts its slide show full "
+        "screen, with no window to edit through, and closes it when the show "
+        f"ends. The VBA add-in opens it for editing, but {why} Or save a copy "
+        "as .pptx and open that.")
 
 
 def handle_com_error(exc: BaseException) -> dict:

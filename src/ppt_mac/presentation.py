@@ -35,6 +35,7 @@ from appscript.reference import CommandError
 
 from backend.mac_ae import (
     EXPORT_STAGING_DIR,
+    SHOW_EXTENSIONS,
     _CALL_BUDGET,
     staging_dir,
     count,
@@ -396,9 +397,13 @@ def _open_presentation_impl(
     # appears either way, and `activate` below is the argument that means it.
     app = ppt._get_app_impl(allow_launch=True)
 
-    pres = _open_and_find(app, path)
-
     warnings = []
+    if _opened_from_a_copy(path):
+        pres, staged = _open_show_file_copy(app, path)
+        warnings.append(_container_copy_warning(staged, path))
+    else:
+        pres = _open_and_find(app, path)
+
     actual_read_only = bool(pres.read_only())
     if read_only and not actual_read_only:
         # The dictionary declares no `open`, so opening goes through
@@ -438,6 +443,44 @@ def _open_presentation_impl(
     if warnings:
         result["warning"] = " ".join(warnings)
     return result
+
+
+def _opened_from_a_copy(path: str) -> bool:
+    """Whether ``path`` is a slide show file outside PowerPoint's container.
+
+    Such a file is opened through VBA (a slide show file handed over the way
+    Finder does starts its show full screen), and VBA, unlike Launch Services,
+    brings no sandbox access with it: macOS asked the user once for each new
+    file (2026-12-12). A copy in the container needs no access, so that copy
+    is what PowerPoint opens, kept as save as keeps its copies.
+    """
+    container = os.path.realpath(os.path.dirname(EXPORT_STAGING_DIR))
+    return (os.path.splitext(path)[1].lower() in SHOW_EXTENSIONS
+            and not os.path.realpath(path).startswith(container + os.sep))
+
+
+def _open_show_file_copy(app, path: str):
+    """Open a container copy of the slide show file at ``path``, which
+    ppt_save_presentation writes back to ``path``. Answers the deck and the
+    copy's path. A deck already open from a copy of ``path`` is answered as it
+    is, rather than replaced by a fresh copy of the file."""
+    wanted = os.path.abspath(path)
+    for pres, name in zip(elements(app.presentations), _full_names(app)):
+        if _copy_of(os.path.abspath(str(name))) == wanted:
+            return pres, str(name)
+    staging_dir(EXPORT_STAGING_DIR)
+    staged = _free_staged_path(app, path)
+    shutil.copy2(path, staged)
+    _remember_copy(os.path.abspath(staged), wanted)
+    try:
+        return _open_and_find(app, staged), staged
+    except BaseException:
+        _forget_copy(os.path.abspath(staged))
+        try:
+            os.remove(staged)
+        except OSError:
+            logger.debug("Could not remove the staged copy at %s", staged)
+        raise
 
 
 def _save_presentation_impl(
