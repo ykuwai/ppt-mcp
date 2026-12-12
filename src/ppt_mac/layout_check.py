@@ -783,29 +783,39 @@ def _with_drawn(saved, drawn):
     """The saved members, with where the bridge says each is drawn.
 
     The file names a member by every group it is in ("Group 5/Group 4/Box"),
-    and the bridge by the outermost only ("Group 5/Box"), so they are paired
-    by that group and the member's own name, in order. A group whose members
-    do not pair up one for one keeps the file's facts alone.
+    and the bridge by the outermost only ("Group 5/Box"). The file lists only
+    the members with a text body, the bridge every one (a picture, an icon, a
+    line too), both in stacking order. So each of the file's members is
+    looked for, in turn, among the bridge's members with a text frame that
+    come after the last one found, by its group and its own name. A group in
+    which one is not found keeps the file's facts alone.
     """
-    def key(member):
-        return member["in_group"], member["name"].rsplit("/", 1)[-1]
+    def own(member):
+        return member["name"].rsplit("/", 1)[-1]
 
     by_group = {}
     for member in drawn:
         by_group.setdefault(member["in_group"], []).append(member)
     for group, members in by_group.items():
         mine = [m for m in saved if m["in_group"] == group]
-        if [key(m) for m in mine] != [key(m) for m in members]:
-            logger.debug("The members of '%s' do not pair up; read from the file only", group)
+        framed = iter(m for m in members if m.get("text") is not None)
+        pairs = []
+        for member in mine:
+            read = next((r for r in framed if own(r) == own(member)), None)
+            if read is None:
+                break
+            pairs.append((member, read))
+        else:
+            for member, read in pairs:
+                member.update({k: read[k] for k in _DRAWN})
+                if member.get("text") and read.get("text"):
+                    member["text"].update({k: read["text"][k] for k in _DRAWN_TEXT})
+                    # What is drawn, colours from the shape's style included,
+                    # which the file leaves to the theme.
+                    if read["text"]["runs"]:
+                        member["text"]["runs"] = read["text"]["runs"]
             continue
-        for own, read in zip(mine, members, strict=True):
-            own.update({k: read[k] for k in _DRAWN})
-            if own.get("text") and read.get("text"):
-                own["text"].update({k: read["text"][k] for k in _DRAWN_TEXT})
-                # What is drawn, colours from the shape's style included,
-                # which the file leaves to the theme.
-                if read["text"]["runs"]:
-                    own["text"]["runs"] = read["text"]["runs"]
+        logger.debug("The members of '%s' do not pair up; read from the file only", group)
     return saved
 
 

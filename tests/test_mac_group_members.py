@@ -177,6 +177,25 @@ def test_the_files_members_get_where_they_are_drawn(lc):
     assert merged[0]["text"]["content"] == "Spills"
 
 
+def test_members_without_text_in_the_group_do_not_stop_the_pairing(lc):
+    # The file lists only the members with a text body; the bridge every one.
+    # A card with an icon and a line kept the file's facts only, so a saved
+    # deck lost the overflow in it.
+    bridge = Bridge()
+    lc.use(bridge, a_slide(bridge, [("Group 7", [
+        a_member(bridge, "Rectangle 1", (40, 200, 200, 120), ""),
+        a_member(bridge, "Graphic 2", (50, 210, 40, 40), None, kind=28),
+        a_member(bridge, "Straight Connector 3", (50, 260, 180, 0), None),
+        a_member(bridge, "TextBox 4", (100, 210, 120, 30), "Spills", text_height=201.6)])]))
+    drawn = lc._members_by_bridge_impl(1, [(1, "Group 7")])
+    saved = [saved_member("Group 7/Rectangle 1", ["Group 7"], ""),
+             saved_member("Group 7/TextBox 4", ["Group 7"], "Spills")]
+    merged = lc._with_drawn(saved, drawn)
+    assert [m["name"] for m in merged] == ["Group 7/Rectangle 1", "Group 7/TextBox 4"]
+    assert (merged[1]["width"], merged[1]["text"]["height"]) == (120, 201.6)
+    assert merged[0]["width"] == 200
+
+
 def test_members_that_do_not_pair_up_keep_the_files_facts(lc):
     bridge = Bridge()
     lc.use(bridge, a_slide(bridge, [("Group 7", [a_member(bridge, "Other", (1, 1, 5, 5), "x")])]))
