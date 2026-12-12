@@ -35,7 +35,19 @@ def test_a_deck_is_handed_to_powerpoint_as_finder_does(handed, tmp_path):
 
     path = str(tmp_path / "deck.pptx")
     ppt.open_presentation(path)
-    assert handed == [("open", ["open", "-b", "com.microsoft.Powerpoint", path])]
+    # -g: PowerPoint opens it behind the app the user is in.
+    assert handed == [("open", ["open", "-g", "-b", "com.microsoft.Powerpoint", path])]
+
+
+def test_a_hand_over_that_hangs_is_said(monkeypatch, tmp_path):
+    from backend import mac_ae
+
+    def hang(argv, **kw):
+        raise subprocess.TimeoutExpired(argv, kw.get("timeout"))
+
+    monkeypatch.setattr(mac_ae.subprocess, "run", hang)
+    with pytest.raises(RuntimeError, match="did not hand .* to PowerPoint within 15 s"):
+        mac_ae.ppt.open_presentation(str(tmp_path / "deck.pptx"))
 
 
 def test_a_refusal_from_macos_is_said(monkeypatch, tmp_path):
@@ -129,3 +141,46 @@ def test_a_deck_seen_in_one_answer_only_is_looked_at_again(opening, monkeypatch,
 
     monkeypatch.setattr(presentation, "_full_names", names)
     assert presentation._open_and_find(_App(), path).full == path
+
+
+def test_an_open_deck_under_another_spelling_is_answered_at_once(opening, tmp_path):
+    # PowerPoint can name it through a symlink or the /System/Volumes/Data
+    # prefix; it was handed over again and waited for until the deadline.
+    presentation, state = opening
+    real = tmp_path / "deck.pptx"
+    real.write_bytes(b"")
+    (tmp_path / "link").symlink_to(tmp_path)
+    state["open"].append(_Deck(str(tmp_path / "link" / "deck.pptx")))
+    assert presentation._open_and_find(_App(), str(real)).full.endswith("link/deck.pptx")
+    assert state["handed"] == []
+
+
+def test_a_name_in_another_unicode_form_is_the_same_file(tmp_path):
+    from ppt_mac import presentation
+    import unicodedata
+
+    name = "データ.pptx"
+    composed = str(tmp_path / unicodedata.normalize("NFC", name))
+    decomposed = str(tmp_path / unicodedata.normalize("NFD", name))
+    assert presentation._same_file(decomposed, composed)
+
+
+def test_the_deck_asked_for_is_answered_among_decks_powerpoint_reopened(opening, monkeypatch,
+                                                                        tmp_path):
+    presentation, state = opening
+    path = str(tmp_path / "deck.pptx")
+
+    def open_presentation(asked):
+        state["handed"].append(asked)
+        state["pending"] += [asked, str(tmp_path / "yesterday.pptx")]
+
+    monkeypatch.setattr(presentation.ppt, "open_presentation", open_presentation)
+    assert presentation._open_and_find(_App(), path).full == path
+
+
+def test_the_wait_ends_before_the_worker_gives_up_on_the_call():
+    from backend.mac_ae import _CALL_BUDGET
+    from ppt_mac import presentation
+
+    # 15 s for the hand-over and the wait together, inside the call's budget.
+    assert presentation.OPEN_WAIT + 15 < _CALL_BUDGET

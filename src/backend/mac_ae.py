@@ -1217,8 +1217,15 @@ class PowerPointAppleEventWrapper:
                 'tell application "Microsoft PowerPoint" to open POSIX file "%s"' % escaped
             )
             return
-        done = subprocess.run(["open", "-b", BUNDLE_ID, path], capture_output=True,
-                              text=True, timeout=30)
+        # -g: behind the app the user is in, as the Apple Event open left it;
+        # the access still comes with the file (measured).
+        try:
+            done = subprocess.run(["open", "-g", "-b", BUNDLE_ID, path],
+                                  capture_output=True, text=True, timeout=15)
+        except subprocess.TimeoutExpired as e:
+            raise RuntimeError(
+                f"macOS did not hand {path} to PowerPoint within 15 s. Check that "
+                "PowerPoint starts, then call ppt_open_presentation again.") from e
         if done.returncode != 0:
             raise RuntimeError(
                 f"macOS could not hand {path} to PowerPoint: "

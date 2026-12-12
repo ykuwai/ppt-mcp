@@ -27,6 +27,7 @@ import logging
 import os
 import shutil
 import time
+import unicodedata
 from typing import Optional
 
 from appscript import k, mactypes
@@ -34,6 +35,7 @@ from appscript.reference import CommandError
 
 from backend.mac_ae import (
     EXPORT_STAGING_DIR,
+    _CALL_BUDGET,
     staging_dir,
     count,
     elements,
@@ -134,13 +136,24 @@ def _local_path(full_name) -> Optional[str]:
     return text if text.startswith("/") else None
 
 
-#: How long ppt_open_presentation waits for a file it handed to PowerPoint.
-OPEN_WAIT = 60.0
+#: How long ppt_open_presentation waits for a file it handed to PowerPoint:
+#: well inside what the worker allows one call, so that it is this wait's own
+#: message that is answered, not the worker's.
+OPEN_WAIT = min(30.0, _CALL_BUDGET / 2)
 
 
-def _same_file(full_name: str, path: str) -> bool:
-    return (full_name.startswith("/")
-            and os.path.realpath(full_name) == os.path.realpath(path))
+def _same_file(full_name, path: str) -> bool:
+    """Whether PowerPoint's ``full_name`` is the file at ``path``: by the file
+    itself, so that a symlink, the ``/System/Volumes/Data`` prefix or another
+    Unicode form of a Japanese name is no different file."""
+    if not (isinstance(full_name, str) and full_name.startswith("/")):
+        return False
+    try:
+        return os.path.samefile(full_name, path)
+    except OSError:  # one of them is not there to ask: by the spelling
+        def spelled(p):
+            return unicodedata.normalize("NFC", os.path.realpath(p))
+        return spelled(full_name) == spelled(path)
 
 
 def _open_and_find(app, path: str):
@@ -171,7 +184,11 @@ def _open_and_find(app, path: str):
         names = _full_names(app)
         fresh = [i for i, name in enumerate(names) if name not in before]
         if fresh and len(presentations) == len(names):
-            return presentations[fresh[-1]]
+            # A deck PowerPoint reopened as it started is new too: the one
+            # asked for, when it is among them.
+            asked = [i for i in fresh if _same_file(names[i], path)
+                     or os.path.basename(str(names[i])) == os.path.basename(path)]
+            return presentations[(asked or fresh)[-1]]
         if time.monotonic() > deadline:
             break
         time.sleep(0.25)
