@@ -73,15 +73,27 @@ def batch(monkeypatch):
         """Fail."""
         raise RuntimeError("the shape is gone")
 
+    # The deck a call is on: the one it names, else the active one. Faked
+    # under server._deck_name, so its own code runs.
+    from backend import ppt
+    from utils.com_wrapper import call_presentation
+
+    active = ["Active.pptx"]
+
+    def pres():
+        full = call_presentation.get() or active[0]
+        return type("Pres", (), {"FullName": full, "full_name": lambda self: full})()
+
+    @srv.tool(name="ppt_activate_presentation")
+    async def activate(params: _Write) -> str:
+        """Make another deck the active one."""
+        active[0] = params.name
+        return json.dumps({"success": True})
+
     server._inline_schema_defs(srv)
     monkeypatch.setattr(server, "mcp", srv)
-
-    def deck_name():
-        from utils.com_wrapper import call_presentation
-
-        return call_presentation.get() or "Active.pptx"
-
-    monkeypatch.setattr(server, "_deck_name", deck_name, raising=False)
+    monkeypatch.setattr(ppt, "_get_pres_impl", pres, raising=False)
+    monkeypatch.setattr(ppt, "execute", lambda impl, *a, **k: impl(*a, **k), raising=False)
 
     def run(steps, **kwargs):
         out = anyio.run(lambda: server.ppt_run_steps(steps, **kwargs))
@@ -130,6 +142,50 @@ def test_with_steps_on_two_decks_each_issue_names_its_deck(batch):
     report = batch([W("Long A"), {**W("Long B"), "presentation": "Other.pptx"}, W("Long C")])
     assert [(f["shapes"], f["presentation"]) for f in report["layout_issues"]] == [
         (["Long A"], "Active.pptx"), (["Long B"], "Other.pptx"), (["Long C"], "Active.pptx")]
+
+
+def test_a_deck_a_step_activated_is_named_too(batch):
+    """Every step on the active deck, which a step changes: the issues on
+    each deck still say which."""
+    report = batch([W("Long A"), {"tool": "ppt_activate_presentation",
+                                  "params": {"name": "Other.pptx"}}, W("Long B")])
+    assert [(f["shapes"], f["presentation"]) for f in report["layout_issues"]] == [
+        (["Long A"], "Active.pptx"), (["Long B"], "Other.pptx")]
+
+
+def test_one_deck_named_two_ways_is_one_deck(batch):
+    report = batch([W("Long A"), {**W("Long B"), "presentation": "Active.pptx"}])
+    assert all("presentation" not in f for f in report["layout_issues"])
+
+
+def test_a_deck_that_cannot_be_named_is_said(batch, monkeypatch):
+    from backend import ppt
+
+    def execute(impl, *a, **k):
+        from utils.com_wrapper import call_presentation
+
+        if call_presentation.get() is None:
+            raise RuntimeError("PowerPoint is busy")
+        return impl(*a, **k)
+
+    monkeypatch.setattr(ppt, "execute", execute, raising=False)
+    report = batch([W("Long A"), {**W("Long B"), "presentation": "Other.pptx"}])
+    assert [(f["shapes"], f["presentation"]) for f in report["layout_issues"]] == [
+        (["Long A"], None), (["Long B"], "Other.pptx")]
+    assert "could not be named: PowerPoint is busy" in report["presentation_unknown"]
+
+
+def test_a_deck_the_steps_named_stands_in_when_powerpoint_cannot_name_it(batch, monkeypatch):
+    from backend import ppt
+
+    def execute(impl, *a, **k):
+        raise RuntimeError("PowerPoint is busy")
+
+    monkeypatch.setattr(ppt, "execute", execute, raising=False)
+    report = batch([{**W("Long A"), "presentation": "Mine.pptx"},
+                    {**W("Long B"), "presentation": "Other.pptx"}])
+    assert [f["presentation"] for f in report["layout_issues"]] == ["Mine.pptx", "Other.pptx"]
+    assert "presentation_unknown" not in report
 
 
 def test_with_steps_on_one_deck_the_issues_name_none(batch):

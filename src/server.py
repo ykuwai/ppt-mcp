@@ -1397,7 +1397,8 @@ async def ppt_run_steps(steps: list[dict], presentation: str | None = None,
     naming it, so write its value from the earlier answer instead. The
     shapes the steps touch are checked once, after them, and what is wrong
     is in the answer's own layout_issues, not in each step's result. When
-    the steps ran on more than one deck, each issue names its deck in
+    the steps wrote to more than one deck (given as `presentation`, or
+    opened or activated by a step), each issue names its deck in
     `presentation`, to pass with its fix.
 
     defaults are params given once for every step: each step whose tool
@@ -1422,14 +1423,25 @@ async def ppt_run_steps(steps: list[dict], presentation: str | None = None,
     pending, deferring = layout_check.deferred_checks()
     found, issues = {}, []
     deck = presentation
-    decks = set()
+    decks = []          # the deck each run of writes landed on, as named
+    unnamed = []        # why a deck could not be named
 
     async def check_now():
         # On the deck the collected steps ran on, and off the event loop: it
         # runs outside any step's call_tool, so nothing else binds their deck,
         # and on the Mac it takes seconds.
         checked = await run_offloaded(_deferred_check, pending, deck)
+        wrote = checked.pop("wrote", False)
         name = checked.pop("presentation", None)
+        why = checked.pop("presentation_unknown", None)
+        if why:
+            # The deck the steps named, when they named one, is a name
+            # `presentation` takes as well.
+            name = deck.strip() if isinstance(deck, str) and deck.strip() else None
+            if name is None:
+                unnamed.append(why)
+        if wrote:
+            decks.append(name)
         for key, value in checked.items():
             if key == "layout_issues":
                 issues.extend((name, issue) for issue in value)
@@ -1446,7 +1458,6 @@ async def ppt_run_steps(steps: list[dict], presentation: str | None = None,
                 results.append(_SKIPPED)
                 continue
             target = step.get("presentation", presentation)
-            decks.add(target)
             if tool in _CHECK_FIRST or target != deck:
                 await check_now()
                 deck = target
@@ -1457,12 +1468,19 @@ async def ppt_run_steps(steps: list[dict], presentation: str | None = None,
     finally:
         layout_check.stop_deferring(deferring)
     if issues:
-        # Steps on more than one deck: each issue names its deck, the value
+        # Writes on more than one deck: each issue names its deck, the value
         # to pass as `presentation` with its fix. "Slide 1, TextBox 2,
-        # off_slide" could otherwise be about either deck (#425).
-        found["layout_issues"] = [
-            {**issue, "presentation": name} if len(decks) > 1 and name else issue
-            for name, issue in issues]
+        # off_slide" could otherwise be about either deck (#425). Told apart
+        # by the decks the writes landed on, as PowerPoint names them, so a
+        # deck opened or activated by a step counts, and one deck named two
+        # ways does not count twice.
+        several = len(set(decks)) > 1
+        found["layout_issues"] = [{**issue, "presentation": name} if several else issue
+                                  for name, issue in issues]
+        if several and unnamed:
+            found["presentation_unknown"] = (
+                "The deck of the issues with presentation null could not be named: "
+                f"{unnamed[0]}")
     skipped = start_from - 1
     summary = {"steps": report, "ran": len(report) - skipped, "of": len(steps)}
     summary.update(found)
@@ -1498,15 +1516,20 @@ _CHECK_FIRST = frozenset({
 
 def _deferred_check(pending, deck):
     """``pending.check()`` with ``deck``, the presentation its steps named,
-    bound as a tool call binds its own (call_presentation)."""
+    bound as a tool call binds its own (call_presentation). When writes were
+    waiting, ``wrote`` says so and ``presentation`` names the deck they are
+    on, or ``presentation_unknown`` says why it could not be named."""
     token = call_presentation.set(deck.strip() or None if isinstance(deck, str) else None)
     try:
+        wrote = bool(pending.touched)
         checked = pending.check()
-        if checked.get("layout_issues"):
+        if wrote:
+            checked["wrote"] = True
             try:
                 checked["presentation"] = _deck_name()
-            except Exception:  # noqa: BLE001 - the issues stand without it
-                logger.debug("Could not name the deck the issues are in", exc_info=True)
+            except Exception as e:  # noqa: BLE001 - the issues stand without it
+                logger.warning("Could not name the deck the batch wrote to: %s", e)
+                checked["presentation_unknown"] = str(e) or type(e).__name__
         return checked
     finally:
         call_presentation.reset(token)
