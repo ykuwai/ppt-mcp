@@ -1349,8 +1349,11 @@ async def ppt_run_steps(steps: list[dict], presentation: str | None = None,
     found = {}
     deck = presentation
 
-    def check_now():
-        for key, value in pending.check().items():
+    async def check_now():
+        # On the deck the collected steps ran on, and off the event loop: it
+        # runs outside any step's call_tool, so nothing else binds their deck,
+        # and on the Mac it takes seconds.
+        for key, value in (await run_offloaded(_deferred_check, pending, deck)).items():
             if key == "layout_issues":
                 found.setdefault(key, []).extend(value)
             else:
@@ -1367,12 +1370,12 @@ async def ppt_run_steps(steps: list[dict], presentation: str | None = None,
                 continue
             target = step.get("presentation", presentation)
             if tool in _CHECK_FIRST or target != deck:
-                check_now()
+                await check_now()
                 deck = target
             if not await _run_step(number, step, tool, target, results, report,
                                    images, failed, pending) and stop_on_error:
                 break
-        check_now()
+        await check_now()
     finally:
         layout_check.stop_deferring(deferring)
     skipped = start_from - 1
@@ -1398,13 +1401,24 @@ async def ppt_run_steps(steps: list[dict], presentation: str | None = None,
 
 # Steps before which a batch's waiting layout checks are run: the slides they
 # name could move, or the deck change, or the shapes go into a group, inside
-# which the check on the Mac does not look.
+# which the check on the Mac does not look. Undo, redo and a ribbon command
+# can do any of that.
 _CHECK_FIRST = frozenset({
     "ppt_add_slide", "ppt_delete_slide", "ppt_duplicate_slide", "ppt_copy_slide",
     "ppt_move_slide", "ppt_manage_section", "ppt_activate_presentation",
     "ppt_create_presentation", "ppt_open_presentation", "ppt_close_presentation",
-    "ppt_group_shapes",
+    "ppt_group_shapes", "ppt_undo", "ppt_redo", "ppt_execute_mso",
 })
+
+
+def _deferred_check(pending, deck):
+    """``pending.check()`` with ``deck``, the presentation its steps named,
+    bound as a tool call binds its own (call_presentation)."""
+    token = call_presentation.set(deck.strip() or None if isinstance(deck, str) else None)
+    try:
+        return pending.check()
+    finally:
+        call_presentation.reset(token)
 
 
 async def _run_step(number, step, tool, target, results, report, images, failed,

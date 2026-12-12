@@ -153,3 +153,32 @@ def test_a_write_outside_a_batch_is_checked_at_once(batch):
     result = layout_check.report_layout({"shape_name": "Long C"}, 1, ["Long C"])
     assert result["layout_issues"] == [{"slide_index": 1, "type": "overflow", "shapes": ["Long C"]}]
     assert batch.checked[-1] == (1, ["Long C"], None)
+
+
+def test_the_check_reads_the_deck_its_steps_named_off_the_event_loop(batch, monkeypatch):
+    # It runs outside the steps' own tool calls, so nothing else binds their
+    # deck: without this, the reads went to the activated or front deck. And
+    # it takes seconds on the Mac, so it must not hold the event loop.
+    import threading
+
+    from utils.com_wrapper import call_presentation
+
+    seen = []
+    loop_thread = threading.get_ident()
+
+    def issues_for(slide_index, shapes, aspects=None, pixels=None):
+        seen.append((call_presentation.get(), threading.get_ident() != loop_thread))
+        return []
+
+    monkeypatch.setattr(layout_check, "_issues_for", issues_for)
+    batch([W("A"), {**W("B"), "presentation": "Other.pptx"}], presentation="Mine.pptx")
+    assert seen == [("Mine.pptx", True), ("Other.pptx", True)]
+
+
+@pytest.mark.parametrize("tool", ["ppt_undo", "ppt_redo", "ppt_execute_mso"])
+def test_undo_redo_and_ribbon_commands_have_the_waiting_checks_run_first(tool):
+    # Each can add or remove a slide, and the waiting names would then point
+    # at another one.
+    import server
+
+    assert tool in server._CHECK_FIRST
