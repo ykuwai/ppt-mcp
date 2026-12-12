@@ -169,6 +169,45 @@ _CHARACTER_FONT = (
 CHARACTER_READ_LIMIT = 2000
 
 
+def _utf16_length(text) -> int:
+    """How many characters PowerPoint counts in ``text``: UTF-16 code units,
+    on the Mac as on Windows (an emoji is two)."""
+    from ppt_com.text import _utf16_length as units
+
+    return units(text)
+
+
+def _index_of_unit(content, unit) -> int:
+    """The index in ``content`` of PowerPoint's character ``unit`` (0-based)."""
+    from ppt_com.text import _index_of_unit as index
+
+    return index(content, unit)
+
+
+def _units_slice(content, start, length) -> str:
+    """The text of PowerPoint's ``characters start thru start+length-1``."""
+    return content[_index_of_unit(content, start - 1):_index_of_unit(content, start - 1 + length)]
+
+
+def _unit_characters(content):
+    """``content`` as PowerPoint counts its characters: one entry per UTF-16
+    code unit, so an emoji (two units) is itself and then an empty string.
+
+    PowerPoint for Mac's ``character`` elements are UTF-16 code units, and
+    each half of an emoji answers the whole emoji as its content, so reading
+    them one by one wrote every emoji twice. The text is taken from the
+    range's content instead, and the second unit carries none.
+    """
+    if content.isascii():
+        return list(content)
+    units = []
+    for character in content:
+        units.append(character)
+        if ord(character) > 0xFFFF:
+            units.append("")
+    return units
+
+
 def character_fonts(text_range):
     """Each character of a range with its font, as ``(char, {name: value})``.
 
@@ -205,13 +244,14 @@ def character_fonts(text_range):
         if not isinstance(total, int) or not 0 < total <= CHARACTER_READ_LIMIT:
             return None
         content = _text_of(text_range)
-        same_count = len(content) == total
+        units = _unit_characters(content)
+        same_count = len(units) == total
         result = []
         for i in range(1, total + 1):
             record = chars[i].font.properties()
             if not isinstance(record, dict):
                 return None
-            char = content[i - 1] if same_count else _clean(chars[i].content()) or ""
+            char = units[i - 1] if same_count else _clean(chars[i].content()) or ""
             result.append((char, {name: _clean(record.get(code))
                                   for name, code in _CHARACTER_FONT}))
         return result
@@ -303,13 +343,13 @@ def _runs_by_bridge_impl(slide_index, z, name):
         return [flat[i::len(members)] for i in range(len(members))]
 
     runs = bridge.run([(text_range._h, "c", "Runs", j) for j in range(1, count + 1)]) if count else []
-    texts, starts, fonts = get(runs, "Text", "Start", "Font")
+    texts, starts, lengths, fonts = get(runs, "Text", "Start", "Length", "Font")
     names, far_east, sizes, bolds, italics, underlines, colours = get(
         fonts, "Name", "NameFarEast", "Size", "Bold", "Italic", "Underline", "Color")
     (rgbs,) = get(colours, "RGB")
     out = []
-    for text, start, name_, east, size, bold, italic, underline, rgb in zip(
-            texts, starts, names, far_east, sizes, bolds, italics, underlines, rgbs):
+    for text, start, length, name_, east, size, bold, italic, underline, rgb in zip(
+            texts, starts, lengths, names, far_east, sizes, bolds, italics, underlines, rgbs):
         if not isinstance(text, str) or not text:
             continue
         colour = (f"#{rgb & 0xFF:02X}{(rgb >> 8) & 0xFF:02X}{(rgb >> 16) & 0xFF:02X}"
@@ -320,10 +360,13 @@ def _runs_by_bridge_impl(slide_index, z, name):
                float(size) if isinstance(size, (int, float)) else None, colour)
         if out and out[-1]["_key"] == key:
             out[-1]["text"] += text
-            out[-1]["length"] += len(text)
+            out[-1]["length"] += length
             continue
+        # Start and Length are both PowerPoint's, in UTF-16 code units (an
+        # emoji is two), as ppt_get_text gives them on Windows. Python's
+        # len() counted an emoji as one, and every run after it drifted.
         out.append({
-            "_key": key, "text": text, "start": start, "length": len(text),
+            "_key": key, "text": text, "start": start, "length": length,
             "font_name": key[3], "font_name_fareast": key[4], "font_size": key[5],
             "bold": key[0], "italic": key[1], "underline": key[2], "color_hex": colour,
         })
@@ -373,10 +416,12 @@ def _uniform_run(text_range):
         except CommandError:
             return None
 
+    length = read(text_range.text_length)
     return [{
         "text": text,
         "start": 1,
-        "length": len(text),
+        # PowerPoint's count, in UTF-16 code units, where an emoji is two.
+        "length": length if isinstance(length, int) else _utf16_length(text),
         "font_name": read(font.font_name),
         "font_name_fareast": read(font.east_asian_name),
         "font_size": read(font.font_size),
@@ -975,7 +1020,7 @@ def _set_text_impl(slide_index: int, shape_name_or_index, text,
                    start=None, length=None, search_text=None, occurrence=1,
                    runs=None) -> dict:
     from ppt_com.text import (
-        _check_format_spec, _for_powerpoint, _resolve_span, run_offsets,
+        _check_format_spec, _for_powerpoint, run_offsets,
     )
 
     try:
@@ -1030,7 +1075,7 @@ def _set_text_impl(slide_index: int, shape_name_or_index, text,
             "text_length": tr.text_length(),
             "paragraph_count": len(_parts(tr, k.paragraph)),
             "runs": [
-                {"index": i, "text": whole[run_start - 1:run_start - 1 + run_length],
+                {"index": i, "text": _units_slice(whole, run_start, run_length),
                  "start": run_start, "length": run_length}
                 for i, (run_start, run_length) in enumerate(spans, start=1)
             ],
@@ -1046,8 +1091,8 @@ def _set_text_impl(slide_index: int, shape_name_or_index, text,
 
     if start is not None or search_text is not None:
         full_text = _text_of(tr)
-        start, length = _resolve_span(
-            full_text, name, start, length, search_text, occurrence)
+        [(start, length)] = _powerpoint_spans(
+            slide_index, shape, full_text, [(start, length, search_text, occurrence)])
         result = {
             "status": "success",
             "slide_index": slide_index,
@@ -1059,8 +1104,9 @@ def _set_text_impl(slide_index: int, shape_name_or_index, text,
         if not _insert_or_replace(tr, full_text, start, length, text):
             # The frame is rewritten whole, which is the one case where a
             # span edit costs the formatting it was meant to keep.
-            rewritten = (full_text[:start - 1] + text
-                         + full_text[start - 1 + length:])
+            first = _index_of_unit(full_text, start - 1)
+            rewritten = (full_text[:first] + text
+                         + full_text[_index_of_unit(full_text, start - 1 + length):])
             tr.content.set(rewritten)
             result["warnings"] = [
                 f"Shape '{name}' refused a character range write, so its "
@@ -1305,6 +1351,50 @@ def _text_frame_of(slide_index, shape_name_or_index):
     return shape, shape.text_frame.text_range
 
 
+def _spans_by_bridge_impl(slide_index, z, name, spans):
+    """Each span as ppt_com.text._text_span gives it on Windows, the same
+    code run on the bridge's TextRange, or None when the shape is not ``name``."""
+    from backend import vba
+    from ppt_com.text import _text_span
+
+    shape = vba.current().pres.Slides(slide_index).Shapes(z)
+    if shape.Name != name:
+        return None
+    text_range = shape.TextFrame.TextRange
+    return [_text_span(text_range, name, *span) for span in spans]
+
+
+def _powerpoint_spans(slide_index, shape, full_text, spans):
+    """Each ``(start, length, search_text, occurrence)`` as PowerPoint counts
+    it: 1-based, in UTF-16 code units, where an emoji is two.
+
+    Text is found by PowerPoint through the VBA bridge, with the code Windows
+    runs, so its place is PowerPoint's own. With no bridge, or a name the
+    slide holds more than once, it is counted from the text instead, Apple
+    Events' characters being UTF-16 code units too. A search that finds
+    nothing is refused either way.
+    """
+    from backend import vba
+    from ppt_com.text import _unit_span
+
+    name = shape.name()
+    if vba.ENABLED and any(span[2] is not None for span in spans):
+        try:
+            names = ppt._get_pres_impl().slides[slide_index].shapes.name.get()
+            if isinstance(names, list) and names.count(name) == 1:
+                z = names.index(name) + 1
+                found = (_spans_by_bridge_impl(slide_index, z, name, spans)
+                         if vba.active()
+                         else vba.run(_spans_by_bridge_impl, slide_index, z, name, spans))
+                if found is not None:
+                    return [tuple(span) for span in found]
+        except ValueError:
+            raise
+        except Exception:  # noqa: BLE001 - counted from the text instead
+            logger.debug("Find through the VBA bridge failed", exc_info=True)
+    return [_unit_span(full_text, name, *span) for span in spans]
+
+
 def _format_span(shape, tr, full_text, start, length, spec) -> tuple:
     """Apply one span's formatting. Returns (entry, warnings, unsupported)."""
     warnings = _apply_font_to_range(tr, start, length, {
@@ -1339,7 +1429,7 @@ def _format_span(shape, tr, full_text, start, length, spec) -> tuple:
         # Sliced from the text already read rather than asked for again. A
         # `thru` range answers one value per element, so reading its content
         # back would give a list of single characters instead of a string.
-        "formatted_text": full_text[start - 1:start - 1 + length],
+        "formatted_text": _units_slice(full_text, start, length),
         "start": start,
         "length": length,
     }
@@ -1371,17 +1461,15 @@ def _format_text_ranges_impl(slide_index, shape_name_or_index, base, ranges) -> 
     written. FrozenRedraw is a no-op here, the whole call being one round of
     Apple Events rather than a visible sequence.
     """
-    from ppt_com.text import _resolve_span
-
     shape, tr = _text_frame_of(slide_index, shape_name_or_index)
     name = shape.name()
     full_text = _text_of(tr)
 
-    spans = [
-        _resolve_span(full_text, name, spec.get("start"), spec.get("length"),
-                      spec.get("search_text"), spec.get("occurrence", 1))
+    spans = _powerpoint_spans(slide_index, shape, full_text, [
+        (spec.get("start"), spec.get("length"),
+         spec.get("search_text"), spec.get("occurrence", 1))
         for spec in ranges
-    ]
+    ])
 
     from ppt_com.text import _check_format_spec
 
@@ -1391,7 +1479,7 @@ def _format_text_ranges_impl(slide_index, shape_name_or_index, base, ranges) -> 
     warnings, unsupported, applied = [], [], []
     if base:
         _, base_warnings, base_unsupported = _format_span(
-            shape, tr, full_text, 1, len(full_text), base)
+            shape, tr, full_text, 1, _utf16_length(full_text), base)
         warnings += base_warnings
         unsupported += base_unsupported
 
@@ -1421,12 +1509,10 @@ def _format_text_range_impl(slide_index, shape_name_or_index, start, length,
                             font_name, font_name_fareast, font_size, bold, italic, underline,
                             color, font_color_theme, highlight_color,
                             char_spacing=None) -> dict:
-    from ppt_com.text import _resolve_span
-
     shape, tr = _text_frame_of(slide_index, shape_name_or_index)
     full_text = _text_of(tr)
-    start, length = _resolve_span(
-        full_text, shape.name(), start, length, search_text, occurrence)
+    [(start, length)] = _powerpoint_spans(
+        slide_index, shape, full_text, [(start, length, search_text, occurrence)])
 
     entry, warnings, unsupported = _format_span(
         shape, tr, full_text, start, length, {
@@ -1809,13 +1895,18 @@ def _insert_or_replace(text_range, full_text, start, length, new_text):
         text_range.content.set(new_text)
         return True
 
+    # The neighbour is a whole character, so an emoji's two units are
+    # rewritten together rather than split.
     if start > 1:
-        neighbour = full_text[start - 2]
+        before = _index_of_unit(full_text, start - 1)
+        neighbour = full_text[before - 1]
+        width = _utf16_length(neighbour)
         return _replace_characters(
-            text_range, start - 1, 1, neighbour + new_text)
+            text_range, start - width, width, neighbour + new_text)
 
     neighbour = full_text[0]
-    return _replace_characters(text_range, 1, 1, new_text + neighbour)
+    return _replace_characters(
+        text_range, 1, _utf16_length(neighbour), new_text + neighbour)
 
 
 def _replace_characters(text_range, start, length, new_text):
@@ -1902,8 +1993,9 @@ def _find_replace_text_impl(
                         "shape_name": shape.name(),
                         # Every shape reached here is at the top level.
                         "shape_path": shape.name(),
-                        "start": match.start() + 1,
-                        "length": len(match.group(0)),
+                        # PowerPoint's units, as on Windows: an emoji is two.
+                        "start": _utf16_length(content[:match.start()]) + 1,
+                        "length": _utf16_length(match.group(0)),
                     }
                     if context_chars > 0:
                         hit["context"] = _build_context(
@@ -1924,7 +2016,8 @@ def _find_replace_text_impl(
                     matched_length = match.end() - match.start()
 
                     if not _replace_characters(
-                        tr, start + 1, matched_length, replace_text
+                        tr, _utf16_length(content[:start]) + 1,
+                        _utf16_length(match.group(0)), replace_text
                     ):
                         rewritten = (
                             content[:start] + replace_text
@@ -1953,8 +2046,8 @@ def _find_replace_text_impl(
                         "slide_index": slide_index,
                         "shape_name": shape.name(),
                         "shape_path": shape.name(),
-                        "start": start + 1,
-                        "length": len(replace_text),
+                        "start": _utf16_length(content[:start]) + 1,
+                        "length": _utf16_length(replace_text),
                     }
                     if context_chars > 0:
                         hit["context"] = _build_context(

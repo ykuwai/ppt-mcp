@@ -181,11 +181,31 @@ def test_word_boundaries():
     assert at("x acme corp.", 3, 10)  # ends on a full stop, nothing after counts
 
 
-def test_a_span_found_by_search_text_is_counted_as_powerpoint_counts():
+def test_a_span_found_by_search_text_is_where_powerpoint_finds_it():
     # format_text_range on "🚀 ACME Corp" made " ACME Cor" bold on Windows.
-    span = text_mod._com_span("\U0001F680 ACME Corp and acme", "TB", None, None, "ACME Corp", 1)
+    span = text_mod._text_span
+    assert span(TextRange("\U0001F680 ACME Corp and acme"), "TB", None, None, "ACME Corp", 1) == (4, 9)
+    assert span(TextRange("\U0001F680 a\U0001F600b"), "TB", None, None, "a\U0001F600b", 1) == (4, 4)
+    # Matching case, a later occurrence, and never as whole words.
+    tr = TextRange("acme ACME xACME ACME")
+    assert span(tr, "TB", None, None, "ACME", 2) == (12, 4)
+    assert {ww for _, ww in tr.finds} == {text_mod.msoFalse}
+    # A span given as start and length is the caller's, and nothing is searched.
+    tr = TextRange("\U0001F680 ACME")
+    assert span(tr, "TB", 2, 3, None, 1) == (2, 3) and tr.finds == []
+
+
+def test_a_search_that_finds_too_few_is_refused():
+    with pytest.raises(ValueError, match="not found in shape 'TB'"):
+        text_mod._text_span(TextRange("ACME"), "TB", None, None, "acme", 1)
+    with pytest.raises(ValueError, match="only 1 occurrence"):
+        text_mod._text_span(TextRange("ACME"), "TB", None, None, "ACME", 2)
+
+
+def test_with_no_find_a_span_is_counted_as_powerpoint_counts():
+    # The Mac with no VBA bridge: Apple Events have no Find.
+    span = text_mod._unit_span("\U0001F680 ACME Corp and acme", "TB", None, None, "ACME Corp", 1)
     assert span == (4, 9)
-    assert text_mod._com_span("\U0001F680 a\U0001F600b", "TB", None, None, "a\U0001F600b", 1) == (4, 4)
-    # Plain text, and a span given as start and length, are left as they are.
-    assert text_mod._com_span("ACME Corp", "TB", None, None, "Corp", 1) == (6, 4)
-    assert text_mod._com_span("\U0001F680 ACME", "TB", 2, 3, None, 1) == (2, 3)
+    assert text_mod._unit_span("\U0001F680 a\U0001F600b", "TB", None, None, "a\U0001F600b", 1) == (4, 4)
+    assert text_mod._unit_span("ACME Corp", "TB", None, None, "Corp", 1) == (6, 4)
+    assert text_mod._unit_span("\U0001F680 ACME", "TB", 2, 3, None, 1) == (2, 3)

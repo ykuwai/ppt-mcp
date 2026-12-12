@@ -5,6 +5,7 @@ and the impl runs against a stand in text frame that records what was written.
 """
 
 import sys
+from types import SimpleNamespace
 from unittest.mock import patch
 
 sys.path.insert(0, "src")
@@ -43,6 +44,10 @@ class TestWhereEachRunLands:
 
     def test_a_line_break_counts_as_one_character_too(self):
         assert run_offsets([{"text": "a" + VT + "b"}, {"text": "c"}]) == [(1, 3), (4, 1)]
+
+    def test_an_emoji_counts_as_the_two_units_powerpoint_counts(self):
+        # Counted as one, every run after it was formatted a place early.
+        assert run_offsets([{"text": "Hi \U0001F600"}, {"text": "bold"}]) == [(1, 5), (6, 4)]
 
     def test_an_empty_run_takes_no_room_and_does_not_move_the_next_one(self):
         assert run_offsets([{"text": "ab"}, {"text": ""}, {"text": "c"}]) == [
@@ -97,6 +102,17 @@ class FakeTextRange:
 
     def Characters(self, Start, Length):
         return Characters(self, Start, Length)
+
+    def Find(self, FindWhat, After=0, MatchCase=0, WholeWords=0):
+        """PowerPoint's Find: case as asked, Start and Length in UTF-16 code
+        units, None when there is no match after ``After``."""
+        hay, needle = self.Text.encode("utf-16-le"), FindWhat.encode("utf-16-le")
+        if not MatchCase:
+            hay, needle = self.Text.lower().encode("utf-16-le"), FindWhat.lower().encode("utf-16-le")
+        at = 2 * After
+        while (at := hay.find(needle, at)) >= 0 and at % 2:
+            at += 1
+        return None if at < 0 else SimpleNamespace(Start=at // 2 + 1, Length=len(needle) // 2)
 
     def Paragraphs(self):
         return type("C", (), {"Count": self._text.count(CR) + 1})()
