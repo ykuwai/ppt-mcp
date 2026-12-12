@@ -162,3 +162,104 @@ def test_only_slide_show_files_outside_the_container_are_copied(staging, tmp_pat
     presentation, state, container, show = staging
     path = str(container / "show.ppsx") if where == "in_container" else str(tmp_path / where)
     assert presentation._opened_from_a_copy(path) is copied
+
+
+def test_the_file_itself_already_open_is_answered_not_copied(staging):
+    # A second deck from a copy would be saved over the user's own file with
+    # only the copy's contents.
+    presentation, state, container, show = staging
+    own = _Deck(str(show))
+    state["open"].append(own)
+    deck, staged = presentation._open_show_file_copy(_App(), str(show))
+    assert deck is own and staged is None and state["handed"] == []
+    assert not (container / "keynote.ppsx").exists()
+
+
+@pytest.mark.parametrize("late", ["not_open_yet", "bridge_timeout"])
+def test_a_copy_powerpoint_may_still_open_is_kept(staging, monkeypatch, late):
+    # PowerPoint held on a dialog (a repair, macros) may open the copy later:
+    # its file and what it is a copy of stay, for the next open and a save.
+    from backend import vba
+
+    presentation, state, container, show = staging
+    error = (presentation.NotOpenYet("not among the open presentations")
+             if late == "not_open_yet" else vba.BridgeTimeout("no answer in 30 s"))
+
+    def held(app, path):
+        raise error
+
+    monkeypatch.setattr(presentation, "_open_and_find", held)
+    with pytest.raises(RuntimeError, match="is kept at .*keynote.ppsx.*answers it"):
+        presentation._open_show_file_copy(_App(), str(show))
+    staged = str(container / "keynote.ppsx")
+    assert (container / "keynote.ppsx").exists()
+    assert presentation._copy_of(staged) == str(show)
+
+    # Once PowerPoint has opened it, the next open answers that deck.
+    state["open"].append(_Deck(staged))
+    deck, again = presentation._open_show_file_copy(_App(), str(show))
+    assert deck.full == staged and again == staged
+
+
+def test_a_copy_open_by_the_time_the_wait_ran_out_is_answered(staging, monkeypatch):
+    presentation, state, container, show = staging
+    staged = str(container / "keynote.ppsx")
+
+    def late(app, path):
+        state["open"].append(_Deck(path))
+        raise presentation.NotOpenYet("not among the open presentations")
+
+    monkeypatch.setattr(presentation, "_open_and_find", late)
+    deck, got = presentation._open_show_file_copy(_App(), str(show))
+    assert deck.full == staged and got == staged
+
+
+class _OpenDeck(_Deck):
+    slides = ()
+
+    def read_only(self):
+        return False
+
+    def full_name(self):
+        return self.full
+
+
+def _open_impl(staging, monkeypatch, path):
+    presentation, state, container, show = staging
+    monkeypatch.setattr(presentation.ppt, "_get_app_impl", lambda **kw: _App())
+    monkeypatch.setattr(presentation, "_index_of", lambda app, full: 1)
+    monkeypatch.setattr(presentation, "count", lambda ref: 3)
+
+    def open_and_find(app, p):
+        state["handed"].append(p)
+        deck = _OpenDeck(p)
+        state["open"].append(deck)
+        return deck
+
+    monkeypatch.setattr(presentation, "_open_and_find", open_and_find)
+    return presentation._open_presentation_impl(path, False, True, False)
+
+
+def test_opening_a_slide_show_file_answers_the_copy_and_says_so(staging, monkeypatch):
+    presentation, state, container, show = staging
+    result = _open_impl(staging, monkeypatch, str(show))
+    staged = str(container / "keynote.ppsx")
+    assert state["handed"] == [staged]
+    assert result["full_name"] == staged and result["success"]
+    assert str(show) in result["warning"] and staged in result["warning"]
+
+
+def test_opening_one_already_open_answers_it_with_no_copy_warning(staging, monkeypatch):
+    presentation, state, container, show = staging
+    state["open"].append(_OpenDeck(str(show)))
+    result = _open_impl(staging, monkeypatch, str(show))
+    assert result["full_name"] == str(show) and state["handed"] == []
+    assert "warning" not in result
+
+
+def test_a_deck_is_not_copied(staging, monkeypatch, tmp_path):
+    presentation, state, container, show = staging
+    deck = tmp_path / "talks" / "deck.pptx"
+    deck.write_bytes(b"slides")
+    result = _open_impl(staging, monkeypatch, str(deck))
+    assert state["handed"] == [str(deck)] and "warning" not in result

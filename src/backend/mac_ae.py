@@ -1235,6 +1235,12 @@ class PowerPointAppleEventWrapper:
         in Word for Mac 16.114, 2026-12-11, ms-word-mcp#60). PowerPoint opens
         it after this returns: the caller waits for the deck to appear.
 
+        A slide show file (.ppsx, .ppsm, .pps) goes first, and through VBA
+        alone: handed over either way above, PowerPoint starts its show full
+        screen, with no window to edit through, and closes the deck when the
+        show ends. With no bridge it is refused, saying so. ppt_open_presentation
+        gives it a copy in PowerPoint's container (see ``_open_show_file``).
+
         A file in PowerPoint's own container (a staged template or helper copy)
         needs no grant, and still goes through AppleScript's ``open``, which
         opens a template as itself: Launch Services makes an untitled deck from
