@@ -105,6 +105,10 @@ EXPORT_STAGING_DIR = os.path.expanduser(
 )
 
 
+#: Files Launch Services would make an untitled deck from, instead of opening.
+TEMPLATE_EXTENSIONS = (".potx", ".potm", ".pot")
+
+
 class AppleEventError(RuntimeError):
     """An Apple Event failure carrying its OSError number."""
 
@@ -1188,17 +1192,44 @@ class PowerPointAppleEventWrapper:
     # -- verbs PowerPoint's dictionary leaves out ---------------------------
 
     def open_presentation(self, path: str) -> None:
-        """Open a file, through AppleScript rather than appscript.
+        """Hand a file to PowerPoint the way Finder does, and return at once.
 
-        ``PP.open(...)`` returns None and opens nothing, because PowerPoint's
-        dictionary declares no Standard Suite commands and appscript's default
-        ``odoc`` event goes unanswered. The AppleScript form works, so it is
-        what runs here.
+        PowerPoint for Mac is sandboxed. A file it is told to open over Apple
+        Events (AppleScript's ``open``; appscript's ``PP.open(...)`` opens
+        nothing, as the dictionary declares no Standard Suite) that it has not
+        been let into before stops on a dialog asking the user to grant access,
+        for every new file. A file handed over through Launch Services, as
+        Finder and ``open`` do, comes with that access and no dialog (measured
+        in Word for Mac 16.114, 2026-12-11, ms-word-mcp#60). PowerPoint opens
+        it after this returns: the caller waits for the deck to appear.
+
+        A file in PowerPoint's own container (a staged template or helper copy)
+        needs no grant, and still goes through AppleScript's ``open``, which
+        opens a template as itself: Launch Services makes an untitled deck from
+        a ``.potx``, and an untitled deck cannot be saved over Apple Events.
+        So a template anywhere goes that way too, and may still ask for access.
         """
-        escaped = path.replace("\\", "\\\\").replace('"', '\\"')
-        osascript(
-            'tell application "Microsoft PowerPoint" to open POSIX file "%s"' % escaped
-        )
+        container = os.path.realpath(os.path.dirname(EXPORT_STAGING_DIR))
+        if (os.path.realpath(path).startswith(container + os.sep)
+                or os.path.splitext(path)[1].lower() in TEMPLATE_EXTENSIONS):
+            escaped = path.replace("\\", "\\\\").replace('"', '\\"')
+            osascript(
+                'tell application "Microsoft PowerPoint" to open POSIX file "%s"' % escaped
+            )
+            return
+        # -g: behind the app the user is in, as the Apple Event open left it;
+        # the access still comes with the file (measured).
+        try:
+            done = subprocess.run(["open", "-g", "-b", BUNDLE_ID, path],
+                                  capture_output=True, text=True, timeout=15)
+        except subprocess.TimeoutExpired as e:
+            raise RuntimeError(
+                f"macOS did not hand {path} to PowerPoint within 15 s. Check that "
+                "PowerPoint starts, then call ppt_open_presentation again.") from e
+        if done.returncode != 0:
+            raise RuntimeError(
+                f"macOS could not hand {path} to PowerPoint: "
+                f"{(done.stderr or done.stdout).strip() or done.returncode}")
 
 
 def handle_com_error(exc: BaseException) -> dict:
