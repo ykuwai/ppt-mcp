@@ -683,3 +683,33 @@ class TestRunStepsDefaults:
     def test_the_catalog_schema_offers_them(self):
         tool = _server().mcp._registered_tool("ppt_run_steps")
         assert "defaults" in tool.parameters["properties"]
+
+
+class TestDefaultsKeepWhatAStepMeans:
+    """A default slide_index must not change what a step was written to do."""
+
+    @pytest.mark.parametrize("tool", ["ppt_check_layout", "ppt_check_typography",
+                                      "ppt_export_images"])
+    def test_a_check_or_export_without_a_slide_still_covers_every_slide(self, tool):
+        assert "slide_index" not in _server()._with_defaults(tool, {}, {"slide_index": 2})
+
+    def test_a_step_that_names_its_slides_another_way_takes_no_default_slide(self):
+        server = _server()
+        assert server._with_defaults("ppt_set_slide_background", {"slide_indices": [1, 3]},
+                                     {"slide_index": 2}) == {"slide_indices": [1, 3]}
+        assert "slide_index" not in server._with_defaults(
+            "ppt_add_textbox", {"layout_name": "Title Only", "text": "x"}, {"slide_index": 2})
+
+    def test_other_defaults_still_reach_a_check(self):
+        assert _server()._with_defaults("ppt_check_layout", {}, {"slide_index": 2}) == {}
+        assert _server()._with_defaults("ppt_add_textbox", {}, {"slide_index": 2}) == {
+            "slide_index": 2}
+
+    def test_a_default_slide_that_only_checks_could_take_is_refused(self, monkeypatch):
+        server = _server()
+        made = []
+        monkeypatch.setattr(server, "_run", lambda *a: made.append(a))
+        with pytest.raises(Exception, match="No step's tool takes 'slide_index'"):
+            run(server.ppt_run_steps, [{"tool": "ppt_check_layout"}],
+                defaults={"slide_index": 2})
+        assert made == []

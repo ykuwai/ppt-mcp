@@ -30,6 +30,7 @@ need, as ``ppt_get_text`` rebuilds runs. That costs about a millisecond a
 character, and it is the only read that tells mixed formatting apart.
 """
 
+import contextvars
 import logging
 
 from appscript import k
@@ -159,7 +160,100 @@ def _theme_flag(index):
     return index not in (k.no_theme_color, k.theme_color_unset)
 
 
-def _run_styles(text_range) -> list:
+# While a slide is read: its number, and the run styles of its shapes by
+# their place in it (``_styles_by_run``), filled on the first shape asked for.
+_SLIDE_STYLES: contextvars.ContextVar = contextvars.ContextVar("_slide_styles", default=None)
+# The shape being read: its place in the slide and its name.
+_SHAPE_Z: contextvars.ContextVar = contextvars.ContextVar("_shape_z", default=None)
+
+
+# Characters a slide's read goes through one by one before the rest of its
+# shapes are read by run instead. The run read costs about 0.26 s whatever
+# the text (twenty bridge calls), a character about 8.5 ms (16.114, measured
+# 2026-12-11): a short label is cheaper one character at a time.
+_BY_RUN_AFTER = 30
+
+
+def _styles_of(styles) -> list:
+    """``_run_styles``' answer from a set of style tuples."""
+    return [
+        {"color_hex": colour, "size": size, "bold": bold, "font": name, "theme": theme}
+        for colour, size, bold, theme, name in sorted(
+            styles, key=lambda s: (s[0] or "", s[1] or 0, s[4] or ""))
+    ]
+
+
+def _styles_by_run_impl(slide_index) -> dict:
+    """The run styles of every shape on a slide that holds text, by its place
+    in the slide with its name, read through the VBA bridge.
+
+    The Apple Event way reads each character's font with an event of its own,
+    about 8 ms each (``character_fonts``): most of a layout check's time on a
+    slide with text. VBA's ``TextRange.Runs`` gives each stretch of one
+    formatting, as exactly, and the bridge runs a whole batch of calls in one
+    event. So the slide is read a level at a time, every shape at once: about
+    ten events for the slide, however much text it holds.
+    """
+    from backend import vba
+
+    call = vba.current()
+    bridge = call.app._b
+    shapes = call.pres.Slides(slide_index).Shapes
+
+    def get(handles, *members):
+        """Each of ``members`` of each handle, in one batch: one list per member."""
+        if not handles:
+            return [[] for _ in members]
+        flat = bridge.run([(h._h, "g", m) for h in handles for m in members])
+        return [flat[i::len(members)] for i in range(len(members))]
+
+    count = shapes.Count
+    items = bridge.run([(shapes._h, "c", "Item", i) for i in range(1, count + 1)]) if count else []
+    shape_names, has_text = get(items, "Name", "HasTextFrame")
+    zs = [z for z, flag in enumerate(has_text, start=1) if flag in (True, -1)]
+    (frames,) = get([items[z - 1] for z in zs], "TextFrame")
+    (ranges,) = get(frames, "TextRange")
+    every = bridge.run([(r._h, "c", "Runs") for r in ranges]) if ranges else []
+    (counts,) = get(every, "Count")
+    owners, asks = [], []
+    for z, text_range, n in zip(zs, ranges, counts):
+        owners += [z] * n
+        asks += [(text_range._h, "c", "Runs", j) for j in range(1, n + 1)]
+    runs = bridge.run(asks) if asks else []
+    texts, fonts = get(runs, "Text", "Font")
+    names, sizes, bolds, colours = get(fonts, "Name", "Size", "Bold", "Color")
+    rgbs, themes = get(colours, "RGB", "ObjectThemeColor")
+    found = {z: set() for z in zs}
+    for z, text, name, size, bold, rgb, theme in zip(owners, texts, names, sizes, bolds, rgbs, themes):
+        if not isinstance(text, str) or not text.strip():
+            continue
+        found[z].add((
+            f"#{rgb & 0xFF:02X}{(rgb >> 8) & 0xFF:02X}{(rgb >> 16) & 0xFF:02X}" if isinstance(rgb, int) else None,
+            round(size, 1) if isinstance(size, (int, float)) else None,
+            bold in (True, -1),
+            theme > 0 if isinstance(theme, int) else None,
+            name if isinstance(name, str) else None,
+        ))
+    return {z: (shape_names[z - 1], _styles_of(styles)) for z, styles in found.items()}
+
+
+def _styles_by_run(slide_index):
+    """``_styles_by_run_impl`` through the bridge, or None when it cannot be
+    used; each character is then read by Apple Event, as before."""
+    from backend import vba
+
+    if not vba.ENABLED:
+        return None
+    try:
+        if vba.active():
+            return _styles_by_run_impl(slide_index)
+        return vba.run(_styles_by_run_impl, slide_index)
+    except Exception:  # noqa: BLE001 - read by character instead
+        logger.debug("Run styles through the VBA bridge failed", exc_info=True)
+        return None
+
+
+def _run_styles(text_range, chars=0) -> list:
     """The distinct colour, size and weight the visible characters use.
 
     Read character by character (``ppt_mac.text.character_fonts``). The
@@ -170,6 +264,18 @@ def _run_styles(text_range) -> list:
     will not answer per character, nothing is guessed.
     """
     from ppt_mac.text import character_fonts
+
+    slide, shape = _SLIDE_STYLES.get(), _SHAPE_Z.get()
+    if slide is not None and shape is not None:
+        read = slide.setdefault("by character", 0)
+        if "styles" not in slide and read + chars > _BY_RUN_AFTER:
+            slide["styles"] = _styles_by_run(slide["index"])
+        z, name = shape
+        known = (slide.get("styles") or {}).get(z)
+        # The two sides count the slide's shapes alike; the name makes sure.
+        if known is not None and known[0] == name:
+            return known[1]
+        slide["by character"] = read + chars
 
     characters = character_fonts(text_range)
     if not characters:
@@ -187,11 +293,7 @@ def _run_styles(text_range) -> list:
             _theme_flag(font["font_color_theme_index"]),
             name if isinstance(name, str) else None,
         ))
-    return [
-        {"color_hex": colour, "size": size, "bold": bold, "font": name, "theme": theme}
-        for colour, size, bold, theme, name in sorted(
-            styles, key=lambda s: (s[0] or "", s[1] or 0, s[4] or ""))
-    ]
+    return _styles_of(styles)
 
 
 def _text_facts(shape, full):
@@ -235,7 +337,7 @@ def _text_facts(shape, full):
         except Exception:
             pass
     if full:
-        facts["runs"] = _run_styles(tr)
+        facts["runs"] = _run_styles(tr, len(content) if isinstance(content, str) else 0)
         caps = _value(_record(tr.font).get(k.caps_type))
         facts["all_caps"] = {k.all_caps: True, k.no_caps: False}.get(caps)
         if has_right_to_left(content):
@@ -315,10 +417,13 @@ def _read_appearance(facts, shape, full):
         except Exception:
             logger.debug("Cannot read the fill of '%s'", facts["name"], exc_info=True)
     if facts.get("_has_text_frame"):
+        token = _SHAPE_Z.set((facts.get("z"), facts.get("name")))
         try:
             facts["text"] = _text_facts(shape, full)
         except Exception:
             logger.debug("Cannot read the text of '%s'", facts["name"], exc_info=True)
+        finally:
+            _SHAPE_Z.reset(token)
     from ppt_com.layout_check import _is_line
     if _is_line(facts):
         facts["arrows"] = _arrow_facts(shape)
@@ -498,12 +603,16 @@ def _slide_facts_impl(slide_indices, navigate, detail, template_cache=None):
         follows = _value(own.get(k.follow_master_background))
         shows = _value(own.get(k.display_master_shapes))
         records = [r if isinstance(r, dict) else {} for r in records]
-        shapes = read_shapes(
-            refs,
-            lambda ref, z, records=records: _geometry_facts(ref, records[z - 1], z),
-            _read_appearance,
-            detail,
-        )
+        styles_token = _SLIDE_STYLES.set({"index": slide_index})
+        try:
+            shapes = read_shapes(
+                refs,
+                lambda ref, z, records=records: _geometry_facts(ref, records[z - 1], z),
+                _read_appearance,
+                detail,
+            )
+        finally:
+            _SLIDE_STYLES.reset(styles_token)
         for shape in shapes:
             shape.pop("_has_text_frame", None)
         template, area = _template_facts(
