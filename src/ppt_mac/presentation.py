@@ -48,14 +48,10 @@ from backend.mac_ae import (
     resolve_presentation as _resolve_presentation,
 )
 from backend import quit_if_ours
+from backend.unsupported import refusal
 from backend.mac_enums import PpSaveAsFileType, to_keyword
-from ppt_com.constants import (
-    ppSaveAsDefault,
-    ppSaveAsJPG,
-    ppSaveAsOpenXMLPresentation,
-    ppSaveAsPDF,
-    ppSaveAsPNG,
-)
+from ppt_com.constants import ppSaveAsOpenXMLPresentation
+from ppt_com.save_formats import SAVE_FORMAT_MAP, save_format_key
 from utils.color import rgb_list_to_hex
 from utils.onedrive import resolve_local_path
 from utils.units import (
@@ -70,14 +66,6 @@ logger = logging.getLogger(__name__)
 # The same tables ppt_com/presentation.py builds, rebuilt from the same
 # sources. They are not imported from there because that module imports this
 # one from its own last line, so it is only half built when this one loads.
-SAVE_FORMAT_MAP = {
-    "pptx": ppSaveAsOpenXMLPresentation,
-    "pdf": ppSaveAsPDF,
-    "png": ppSaveAsPNG,
-    "jpg": ppSaveAsJPG,
-    "default": ppSaveAsDefault,
-}
-
 SLIDE_SIZE_PRESETS = {
     "16:9": (SLIDE_WIDTH_16_9, SLIDE_HEIGHT_16_9),
     "4:3": (SLIDE_WIDTH_4_3, SLIDE_HEIGHT_4_3),
@@ -485,9 +473,9 @@ def _open_show_file_copy(app, path: str):
             return pres, str(name)
     # Refused before the copy is made, so the message names the caller's
     # file rather than a copy nothing holds.
-    refusal = show_file_refusal(path)
-    if refusal is not None:
-        raise refusal
+    refused = show_file_refusal(path)
+    if refused is not None:
+        raise refused
     staging_dir(EXPORT_STAGING_DIR)
     staged = _free_staged_path(app, path)
     shutil.copy2(path, staged)
@@ -734,18 +722,18 @@ def _save_presentation_as_impl(
     if parent and not os.path.isdir(parent):
         raise FileNotFoundError(f"Directory not found: {parent}")
 
-    fmt_key = None
-    if format:
-        fmt_key = format.lower().strip()
-        if fmt_key not in SAVE_FORMAT_MAP:
-            raise ValueError(
-                f"Unknown format '{format}'. "
-                f"Supported: {list(SAVE_FORMAT_MAP.keys())}"
-            )
-    else:
-        # No format given, so PowerPoint infers from the extension. Work out
-        # the same answer here, only to catch the image formats below.
-        fmt_key = os.path.splitext(target)[1].lstrip(".").lower() or None
+    # PowerPoint for Mac writes the format it is named and nothing else: a
+    # .ppsx saved with no format was a .pptx under that name, which PowerPoint
+    # then refused to open (2026-12-13). The extension decides it when no
+    # format is given (ppt_com/save_formats.py).
+    fmt_key = save_format_key(target, format)
+    if fmt_key is not None and SAVE_FORMAT_MAP[fmt_key] not in PpSaveAsFileType:
+        return refusal(
+            "ppt_save_presentation_as",
+            f"PowerPoint for Mac's save as has no {fmt_key} format.",
+            alternatives=["ppt_save_presentation_as as .pptx, .pptm, .ppsx, .potx or .pdf"],
+            error=f"Saving as {fmt_key} is not available on macOS",
+        )
 
     if fmt_key in _IMAGE_FORMATS:
         return {
@@ -762,7 +750,7 @@ def _save_presentation_as_impl(
         }
 
     kwargs = {}
-    if format:
+    if fmt_key is not None:
         kwargs["as_"] = to_keyword(
             PpSaveAsFileType, SAVE_FORMAT_MAP[fmt_key], "save format"
         )
