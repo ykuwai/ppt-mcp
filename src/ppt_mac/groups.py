@@ -305,17 +305,29 @@ def set_member_text(slide_index: int, member: str, text: str, start=None, length
     as ``ppt_set_text`` takes them) inside one line of one paragraph, which
     keeps its run's formatting. See ``_edit_member`` for the route.
     """
-    from ppt_com.text import _resolve_span
+    from ppt_com.text import _index_of_unit, _resolve_span, _utf16_length
 
     def edit(target, name):
         fields = {}
         if start is None and search_text is None:
             _gvml_text.set_text(target, text)
         else:
-            at, span = _resolve_span(_gvml_text.text_of(target), name, start, length,
+            # The member's text is read from the file, where Python counts an
+            # emoji as one. A span given, and the one answered, count as
+            # PowerPoint does, an emoji as two, as for a shape on the slide.
+            have = _gvml_text.text_of(target)
+            if search_text is None and start is not None:
+                first = _index_of_unit(have, start - 1)
+                start_here = first + 1
+                length_here = _index_of_unit(have, start - 1 + (length or 0)) - first
+            else:
+                start_here, length_here = start, length
+            at, span = _resolve_span(have, name, start_here, length_here,
                                      search_text, occurrence)
             _gvml_text.replace_span(target, at, span, text)
-            fields = {"start": at, "replaced_length": span, "written_length": len(text)}
+            fields = {"start": _utf16_length(have[:at - 1]) + 1,
+                      "replaced_length": _utf16_length(have[at - 1:at - 1 + span]),
+                      "written_length": _utf16_length(text)}
         wanted = _gvml_text.text_of(target)
         if fields:
             fields["text"] = wanted

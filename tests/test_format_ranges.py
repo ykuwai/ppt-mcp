@@ -77,6 +77,25 @@ class FakeTextRange:
     def Characters(self, Start, Length):
         return Characters(self, Start, Length)
 
+    @property
+    def Length(self):
+        return len(self.Text.encode("utf-16-le")) // 2
+
+    def Find(self, FindWhat, After=0, MatchCase=0, WholeWords=0):
+        """PowerPoint's Find: case as asked, Start and Length in UTF-16 code
+        units, None when there is no match after ``After``."""
+        hay, needle = self.Text.encode("utf-16-le"), FindWhat.encode("utf-16-le")
+        if not MatchCase:
+            hay, needle = self.Text.lower().encode("utf-16-le"), FindWhat.lower().encode("utf-16-le")
+        at = 2 * After
+        while (at := hay.find(needle, at)) >= 0 and at % 2:
+            at += 1
+        if at < 0:
+            return None
+        units = self.Text.encode("utf-16-le")[at:at + len(needle)]
+        return SimpleNamespace(Start=at // 2 + 1, Length=len(needle) // 2,
+                               Text=units.decode("utf-16-le"))
+
 
 class FakeShape:
     def __init__(self, name, text):

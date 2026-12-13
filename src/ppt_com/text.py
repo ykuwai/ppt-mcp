@@ -1463,12 +1463,13 @@ def run_offsets(runs):
 
     Pure arithmetic, so the part that is easy to get wrong can be tested
     without PowerPoint. A paragraph break counts as the one character
-    PowerPoint stores.
+    PowerPoint stores, and an emoji as the two UTF-16 code units PowerPoint
+    counts, so the runs after it are formatted where they are.
     """
     spans = []
     at = 1
     for run in runs:
-        length = len(_for_powerpoint(run["text"]))
+        length = _utf16_length(_for_powerpoint(run["text"]))
         spans.append((at, length))
         at += length
     return spans
@@ -1509,8 +1510,8 @@ def _set_text_impl(slide_index: int, shape_name_or_index, text,
     text = _for_powerpoint(text)
 
     if start is not None or search_text is not None:
-        start, length = _com_span(
-            tr.Text, shape.Name, start, length, search_text, occurrence)
+        start, length = _text_span(
+            tr, shape.Name, start, length, search_text, occurrence)
         # PowerPoint keeps the formatting of the characters being replaced and
         # shifts everything after them itself. An empty span inherits what is
         # in front of it, which is what appending to a run means.
@@ -1523,7 +1524,7 @@ def _set_text_impl(slide_index: int, shape_name_or_index, text,
             "text_length": tr.Length,
             "start": start,
             "replaced_length": length,
-            "written_length": len(text),
+            "written_length": _utf16_length(text),
         }
 
     tr.Text = text
@@ -1994,27 +1995,64 @@ def _resolve_span(full_text, shape_name, start, length, search_text, occurrence)
     for i in range(occurrence):
         pos = full_text.find(search_text, search_from)
         if pos == -1:
-            if i == 0:
-                raise ValueError(
-                    f"search_text '{search_text}' not found in shape '{shape_name}'"
-                )
-            raise ValueError(
-                f"search_text '{search_text}' has only {i} occurrence(s) "
-                f"in shape '{shape_name}', but occurrence={occurrence} was requested"
-            )
+            _not_found(search_text, shape_name, i, occurrence)
         search_from = pos + len(search_text)
     # COM Characters() is 1-based
     return pos + 1, len(search_text)
 
 
-def _com_span(full_text, shape_name, start, length, search_text, occurrence):
-    """``_resolve_span`` in PowerPoint's units, for TextRange.Characters.
+class TextNotFound(ValueError):
+    """search_text is not in the shape, or not that many times."""
 
-    COM counts UTF-16 code units, and pywin32 hands the text over with each
-    surrogate pair joined into one character: an emoji before the text found
-    put the span one place early ("🚀 ACME Corp" formatted " ACME Cor").
-    A span given as start and length is the caller's, in PowerPoint's units.
+
+def _not_found(search_text, shape_name, found, occurrence):
+    if found == 0:
+        raise TextNotFound(
+            f"search_text '{search_text}' not found in shape '{shape_name}'"
+        )
+    raise TextNotFound(
+        f"search_text '{search_text}' has only {found} occurrence(s) "
+        f"in shape '{shape_name}', but occurrence={occurrence} was requested"
+    )
+
+
+def _text_span(text_range, shape_name, start, length, search_text, occurrence):
+    """A span as PowerPoint counts it, for TextRange.Characters: 1-based
+    (start, length) in UTF-16 code units, where an emoji is two.
+
+    Text found is found by PowerPoint itself (TextRange.Find, matching case,
+    and never WholeWords, which misses a phrase with a space in it), so its
+    Start and Length are PowerPoint's own and nothing is counted here. On the
+    Mac ``text_range`` is the VBA bridge's, and this is the same code. A span
+    given as start and length is the caller's, in PowerPoint's units.
+
+    A match counts only when its text is ``search_text`` exactly: Find may
+    match what only looks alike (full-width ＡＢＣ for ABC, in an East Asian
+    PowerPoint), and that is passed over, as the text search before it did.
     """
+    if search_text is None:
+        return start, length
+    wanted = _for_powerpoint(search_text)
+    after = 0
+    found = 0
+    while True:
+        match = text_range.Find(wanted, after, msoTrue, msoFalse)
+        if match is None or match.Start <= after:
+            _not_found(search_text, shape_name, found, occurrence)
+        if match.Text == wanted:
+            found += 1
+            if found == occurrence:
+                return match.Start, match.Length
+            after = match.Start + match.Length - 1
+        else:
+            # Only alike: the exact text may still start inside it.
+            after = match.Start
+
+
+def _unit_span(full_text, shape_name, start, length, search_text, occurrence):
+    """``_text_span`` counted from the text, for the Mac with no VBA bridge:
+    Apple Events have no Find, and their characters are UTF-16 code units as
+    well, while Python counts an emoji as one."""
     start, length = _resolve_span(full_text, shape_name, start, length, search_text, occurrence)
     if search_text is None or full_text.isascii():
         return start, length
@@ -2104,11 +2142,10 @@ def _format_text_ranges_impl(slide_index, shape_name_or_index, base, ranges) -> 
     """
     shape, tr = _text_frame_of(slide_index, shape_name_or_index)
 
-    full_text = tr.Text
     spans = [
-        _com_span(full_text, shape.Name, spec.get("start"),
-                      spec.get("length"), spec.get("search_text"),
-                      spec.get("occurrence", 1))
+        _text_span(tr, shape.Name, spec.get("start"),
+                   spec.get("length"), spec.get("search_text"),
+                   spec.get("occurrence", 1))
         for spec in ranges
     ]
     for spec in ([base] if base else []) + list(ranges):
@@ -2116,7 +2153,7 @@ def _format_text_ranges_impl(slide_index, shape_name_or_index, base, ranges) -> 
 
     with FrozenRedraw():
         if base:
-            _format_span(shape, tr, 1, _utf16_length(full_text), base)
+            _format_span(shape, tr, 1, tr.Length, base)
         applied = [
             _format_span(shape, tr, start, length, spec)
             for (start, length), spec in zip(spans, ranges)
@@ -2137,8 +2174,8 @@ def _format_text_range_impl(slide_index, shape_name_or_index, start, length,
                               char_spacing=None) -> dict:
     shape, tr = _text_frame_of(slide_index, shape_name_or_index)
 
-    start, length = _com_span(
-        tr.Text, shape.Name, start, length, search_text, occurrence)
+    start, length = _text_span(
+        tr, shape.Name, start, length, search_text, occurrence)
     applied = _format_span(shape, tr, start, length, {
         "font_name": font_name, "font_name_fareast": font_name_fareast,
         "font_size": font_size, "bold": bold, "italic": italic,
