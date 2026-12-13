@@ -37,6 +37,7 @@ from backend.mac_ae import (
     EXPORT_STAGING_DIR,
     SHOW_EXTENSIONS,
     _CALL_BUDGET,
+    show_file_refusal,
     staging_dir,
     count,
     elements,
@@ -482,6 +483,11 @@ def _open_show_file_copy(app, path: str):
             return pres, None
         if _copy_of(os.path.abspath(str(name))) == wanted:
             return pres, str(name)
+    # Refused before the copy is made, so the message names the caller's
+    # file rather than a copy nothing holds.
+    refusal = show_file_refusal(path)
+    if refusal is not None:
+        raise refusal
     staging_dir(EXPORT_STAGING_DIR)
     staged = _free_staged_path(app, path)
     shutil.copy2(path, staged)

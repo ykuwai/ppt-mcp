@@ -1215,9 +1215,7 @@ class PowerPointAppleEventWrapper:
         from backend import vba
 
         if not vba.ENABLED:
-            raise _no_show_route(path, "PPT_MAC_VBA=off turns it off here: remove "
-                                       "the setting from the server's env, or set it "
-                                       "to on, and restart the server.")
+            raise show_file_refusal(path)
         try:
             vba.run(_open_for_editing, path)
         except vba.VbaUnavailable as e:
@@ -1271,6 +1269,25 @@ class PowerPointAppleEventWrapper:
             raise RuntimeError(
                 f"macOS could not hand {path} to PowerPoint: "
                 f"{(done.stderr or done.stdout).strip() or done.returncode}")
+
+
+def show_file_refusal(path):
+    """Why the slide show file at ``path`` cannot be opened for editing now,
+    as the error to raise, or None when the VBA add-in can open it.
+
+    Asked before anything is written, so ppt_open_presentation refuses before
+    it makes a copy in PowerPoint's container, and names the caller's file.
+    """
+    from backend import vba
+
+    if not vba.ENABLED:
+        return _no_show_route(path, "PPT_MAC_VBA=off turns it off here: remove "
+                                    "the setting from the server's env, or set it "
+                                    "to on, and restart the server.")
+    reason = vba.unavailable_reason()
+    if reason is not None:
+        return _no_show_route(path, f"it could not be loaded ({reason}).")
+    return None
 
 
 def _no_show_route(path, why):

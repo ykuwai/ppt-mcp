@@ -119,6 +119,7 @@ def staging(monkeypatch, tmp_path):
     monkeypatch.setattr(presentation, "elements", lambda ref: list(state["open"]))
     monkeypatch.setattr(presentation, "_full_names", lambda app: [d.full for d in state["open"]])
     monkeypatch.setattr(presentation, "_open_and_find", open_and_find)
+    monkeypatch.setattr(presentation, "show_file_refusal", lambda path: None)
     mine = tmp_path / "talks"
     mine.mkdir()
     show = mine / "keynote.ppsx"
@@ -263,3 +264,20 @@ def test_a_deck_is_not_copied(staging, monkeypatch, tmp_path):
     deck.write_bytes(b"slides")
     result = _open_impl(staging, monkeypatch, str(deck))
     assert state["handed"] == [str(deck)] and "warning" not in result
+
+
+@pytest.mark.parametrize("bridge", ["off", "cannot_load"])
+def test_a_refusal_names_the_callers_file_and_makes_no_copy(staging, monkeypatch, bridge):
+    from backend import mac_ae, vba
+
+    presentation, state, container, show = staging
+    monkeypatch.setattr(presentation, "show_file_refusal", mac_ae.show_file_refusal)
+    monkeypatch.setattr(vba, "ENABLED", bridge != "off")
+    monkeypatch.setattr(vba, "unavailable_reason", lambda: "no add-in")
+    with pytest.raises(RuntimeError) as refused:
+        _open_impl(staging, monkeypatch, str(show))
+    message = str(refused.value)
+    assert message.startswith(f"{show} is a slide show file")
+    assert ("PPT_MAC_VBA=off" if bridge == "off" else "could not be loaded (no add-in)") in message
+    assert str(container) not in message
+    assert state["handed"] == [] and not (container / "keynote.ppsx").exists()
