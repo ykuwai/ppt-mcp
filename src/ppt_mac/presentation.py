@@ -35,7 +35,9 @@ from appscript.reference import CommandError
 
 from backend.mac_ae import (
     EXPORT_STAGING_DIR,
+    SHOW_EXTENSIONS,
     _CALL_BUDGET,
+    show_file_refusal,
     staging_dir,
     count,
     elements,
@@ -156,6 +158,11 @@ def _same_file(full_name, path: str) -> bool:
         return spelled(full_name) == spelled(path)
 
 
+class NotOpenYet(RuntimeError):
+    """The file was handed to PowerPoint, but no deck holds it yet: PowerPoint
+    may still open it, once a dialog about it is answered."""
+
+
 def _open_and_find(app, path: str):
     """Open a file and return the presentation that appeared.
 
@@ -199,7 +206,7 @@ def _open_and_find(app, path: str):
     for pres in presentations:
         if pres.name() == basename:
             return pres
-    raise RuntimeError(
+    raise NotOpenYet(
         f"{path} was handed to PowerPoint, but it is not among the open "
         f"presentations after {OPEN_WAIT:.0f} s. PowerPoint may be showing a "
         "dialog about the file (a repair, macros): answer it in PowerPoint and "
@@ -396,9 +403,14 @@ def _open_presentation_impl(
     # appears either way, and `activate` below is the argument that means it.
     app = ppt._get_app_impl(allow_launch=True)
 
-    pres = _open_and_find(app, path)
-
     warnings = []
+    if _opened_from_a_copy(path):
+        pres, staged = _open_show_file_copy(app, path)
+        if staged:
+            warnings.append(_container_copy_warning(staged, path))
+    else:
+        pres = _open_and_find(app, path)
+
     actual_read_only = bool(pres.read_only())
     if read_only and not actual_read_only:
         # The dictionary declares no `open`, so opening goes through
@@ -438,6 +450,70 @@ def _open_presentation_impl(
     if warnings:
         result["warning"] = " ".join(warnings)
     return result
+
+
+def _opened_from_a_copy(path: str) -> bool:
+    """Whether ``path`` is a slide show file outside PowerPoint's container.
+
+    Such a file is opened through VBA (a slide show file handed over the way
+    Finder does starts its show full screen), and VBA, unlike Launch Services,
+    brings no sandbox access with it: macOS asked the user once for each new
+    file (2026-12-12). A copy in the container needs no access, so that copy
+    is what PowerPoint opens, kept as save as keeps its copies.
+    """
+    container = os.path.realpath(os.path.dirname(EXPORT_STAGING_DIR))
+    return (os.path.splitext(path)[1].lower() in SHOW_EXTENSIONS
+            and not os.path.realpath(path).startswith(container + os.sep))
+
+
+def _open_show_file_copy(app, path: str):
+    """Open a container copy of the slide show file at ``path``, which
+    ppt_save_presentation writes back to ``path``. Answers the deck and the
+    copy's path, or None for the path when the file itself is open already.
+
+    A deck already open from the file itself, or from a copy of it, is
+    answered as it is: a fresh copy beside it would be a second deck, and
+    saving it would write over the file with only the copy's contents.
+    """
+    from backend import vba
+
+    wanted = os.path.abspath(path)
+    for pres, name in zip(elements(app.presentations), _full_names(app)):
+        if _same_file(name, path):
+            return pres, None
+        if _copy_of(os.path.abspath(str(name))) == wanted:
+            return pres, str(name)
+    # Refused before the copy is made, so the message names the caller's
+    # file rather than a copy nothing holds.
+    refusal = show_file_refusal(path)
+    if refusal is not None:
+        raise refusal
+    staging_dir(EXPORT_STAGING_DIR)
+    staged = _free_staged_path(app, path)
+    shutil.copy2(path, staged)
+    _remember_copy(os.path.abspath(staged), wanted)
+    try:
+        return _open_and_find(app, staged), staged
+    except (NotOpenYet, vba.BridgeTimeout) as e:
+        # PowerPoint may be holding the copy behind a dialog (a repair,
+        # macros): it is kept, and so is what it is a copy of, so the next
+        # ppt_open_presentation answers the deck and a save writes it back.
+        for pres, name in zip(elements(app.presentations), _full_names(app)):
+            if _same_file(name, staged):
+                return pres, staged
+        raise RuntimeError(
+            f"{e} The copy PowerPoint was given is kept at {staged}: once "
+            f"PowerPoint has it open, ppt_open_presentation on {path} answers "
+            "it, and saving it writes it back.") from e
+    except BaseException:
+        # Refused (no add-in, a file PowerPoint cannot read): nothing holds
+        # the copy.
+        _forget_copy(os.path.abspath(staged))
+        try:
+            os.remove(staged)
+        except OSError:
+            logger.debug("Could not remove the staged copy at %s", staged)
+        raise
 
 
 def _save_presentation_impl(
