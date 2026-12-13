@@ -9,7 +9,7 @@ import logging
 import os
 from typing import Optional
 
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, Field, ConfigDict, model_validator
 
 from utils.offload import run_offloaded
 from utils.color import int_to_hex
@@ -20,12 +20,8 @@ from utils import coauthoring
 from ppt_com.constants import (
     msoTrue,
     msoFalse,
-    ppSaveAsOpenXMLPresentation,
-    ppSaveAsPDF,
-    ppSaveAsPNG,
-    ppSaveAsJPG,
-    ppSaveAsDefault,
 )
+from ppt_com.save_formats import SAVE_FORMAT_MAP, save_format_key
 from utils.units import (
     SLIDE_WIDTH_16_9,
     SLIDE_HEIGHT_16_9,
@@ -34,15 +30,6 @@ from utils.units import (
 )
 
 logger = logging.getLogger(__name__)
-
-# Mapping of format aliases to PpSaveAsFileType constants
-SAVE_FORMAT_MAP = {
-    "pptx": ppSaveAsOpenXMLPresentation,
-    "pdf": ppSaveAsPDF,
-    "png": ppSaveAsPNG,
-    "jpg": ppSaveAsJPG,
-    "default": ppSaveAsDefault,
-}
 
 # Mapping of preset names to (width, height) in points
 SLIDE_SIZE_PRESETS = {
@@ -164,8 +151,12 @@ class SavePresentationAsInput(BaseModel):
     format: Optional[str] = Field(
         default=None,
         description=(
-            "Output format: 'pptx', 'pdf', 'png', 'jpg', or 'default'. "
-            "If omitted, PowerPoint infers from file extension."
+            "Output format: 'pptx', 'pptm', 'ppsx' (a slide show file), 'ppsm', "
+            "'potx', 'potm', 'ppt', 'pps', 'pot', 'pdf', 'xps', 'odp', 'png', 'jpg', "
+            "or 'default'. If omitted, the file's extension decides it (.ppsx writes "
+            "a slide show file); an extension no format holds is refused. A format "
+            "the extension contradicts (pptx into a .ppsx) is refused, since "
+            "PowerPoint will not open the file."
         ),
     )
     presentation_index: Optional[int] = Field(
@@ -182,6 +173,11 @@ class SavePresentationAsInput(BaseModel):
             "Alternative to presentation_index. If omitted, uses the active presentation."
         ),
     )
+
+    @model_validator(mode="after")
+    def _format_matches_the_extension(self):
+        save_format_key(self.file_path, self.format)
+        return self
 
 
 class ClosePresentationInput(BaseModel):
@@ -528,12 +524,10 @@ def _save_presentation_as_impl(
     )
 
     kwargs = {"FileName": file_path}
-    if format:
-        fmt_key = format.lower().strip()
-        if fmt_key not in SAVE_FORMAT_MAP:
-            raise ValueError(
-                f"Unknown format '{format}'. Supported: {list(SAVE_FORMAT_MAP.keys())}"
-            )
+    # The format is named whenever the extension says it, so a .ppsx holds a
+    # slide show file rather than whatever PowerPoint's default is.
+    fmt_key = save_format_key(file_path, format)
+    if fmt_key is not None:
         kwargs["FileFormat"] = SAVE_FORMAT_MAP[fmt_key]
 
     pres.SaveAs(**kwargs)

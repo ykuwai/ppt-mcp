@@ -130,6 +130,46 @@ def test_ppt_get_text_runs_follow_the_colours():
     assert [r["start"] for r in runs] == [1, 10, 14]
 
 
+class _UnitRange(_Range):
+    """PowerPoint for Mac's characters are UTF-16 code units: an emoji is
+    two, and each of them answers the whole emoji as its content (16.115.3,
+    2026-12-12)."""
+
+    def __init__(self, parts):
+        from appscript import k
+
+        super().__init__(parts)
+        units, records = [], []
+        for text, colour, size in parts:
+            for char in text:
+                for _unit in range(2 if ord(char) > 0xFFFF else 1):
+                    units.append(char)
+                    records.append({
+                        k.bold: True, k.italic: False, k.underline: False,
+                        k.font_name: "Hiragino Sans", k.east_asian_name: "Hiragino Sans",
+                        k.font_size: size, k.font_color: colour,
+                        k.font_color_theme_index: k.no_theme_color,
+                    })
+        self.characters = _Characters(units, records)
+
+    def count(self, each):
+        return len(self.characters.text)
+
+
+@macos_only
+def test_an_emoji_is_read_once_and_counted_as_two():
+    """#424: the run held the emoji twice ("Hi 😀😀 there,"), one per unit."""
+    from ppt_mac.text import _character_runs
+
+    runs = _character_runs(_UnitRange([
+        ("Hi \U0001F600 there,", DARK, 20.0), (" pale", PALE, 20.0), (" dark", DARK, 20.0),
+    ]))
+
+    assert [(r["text"], r["start"], r["length"]) for r in runs] == [
+        ("Hi \U0001F600 there,", 1, 12), (" pale", 13, 5), (" dark", 18, 5),
+    ]
+
+
 @macos_only
 def test_a_range_too_long_to_read_is_not_guessed(monkeypatch):
     import ppt_mac.text as text

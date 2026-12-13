@@ -154,6 +154,20 @@ class TestTheMacTools:
         assert (result["text_length"], result["paragraph_count"]) == (8, 1)
         assert "text" not in result
 
+    def test_a_span_counts_an_emoji_as_two_as_on_the_slide(self, member):
+        # A shape on the slide answers PowerPoint's count (an emoji is two):
+        # a member read from the file answers the same, and takes the same.
+        from ppt_mac.groups import set_member_text
+
+        rocket = "\U0001F680"
+        member["shape"] = body(f'<a:p><a:r><a:rPr lang="en-US"/><a:t>{rocket} ACME</a:t></a:r></a:p>')
+        result = set_member_text(1, "Body", f"{rocket}Co", search_text="ACME")
+        assert (result["start"], result["replaced_length"], result["written_length"]) == (4, 4, 4)
+        assert result["text"] == f"{rocket} {rocket}Co"
+        # The start answered is a start to give back.
+        result = set_member_text(1, "Body", "X", start=result["start"], length=2)
+        assert result["text"] == f"{rocket} XCo" and result["start"] == 4
+
     def test_a_search_that_finds_nothing_says_so(self, member):
         from ppt_mac.groups import set_member_text
 
