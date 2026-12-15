@@ -100,3 +100,31 @@ def test_threads_asking_at_once_all_see_every_tool():
     )
     assert len(got["counts"]) == 8
     assert len(set(got["counts"])) == 1 and got["counts"][0] > 100
+
+
+def test_a_failed_registration_is_reported_by_every_call():
+    # Not only the first: later calls must not go on with the tools that made it.
+    got = _run(
+        "import ppt_com.charts as charts\n"
+        "def broken(mcp):\n"
+        "    raise ValueError('broken on purpose')\n"
+        "charts.register_tools = broken\n"
+        "said = []\n"
+        "def ask(name, args):\n"
+        "    try:\n"
+        "        said.append(str(asyncio.run(s.mcp.call_tool(name, args))))\n"
+        "    except Exception as exc:\n"
+        "        said.append(str(exc))\n"
+        # ppt_add_slide is registered before the charts.
+        "ask('ppt_run', {'tool': 'ppt_add_slide'})\n"
+        "ask('ppt_run', {'tool': 'ppt_add_slide'})\n"
+        "ask('ppt_describe', {})\n"
+        "ask('ppt_describe', {'names': ['ppt_add_slide']})\n"
+        "ask('ppt_add_slide', {'params': {}})\n"
+        "names = [t.name for t in asyncio.run(s.mcp.list_tools())]\n"
+        "print(json.dumps({'said': said, 'names': names}))\n"
+    )
+    assert len(got["said"]) == 5
+    for text in got["said"]:
+        assert "broken on purpose" in text, text
+    assert got["names"] == ["ppt_describe", "ppt_run", "ppt_run_steps"]

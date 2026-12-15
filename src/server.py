@@ -265,6 +265,8 @@ class _PowerPointServer(MCPServer):
         """
         try:
             return self._tool_manager.get_tool(name)
+        except _RegistrationFailed:
+            raise  # not "no such tool"
         except Exception:
             return None
 
@@ -536,6 +538,7 @@ _APP_TOOLS = []    # registered first, before the tool modules
 _LATE_TOOLS = []   # registered after them
 _tools_registered = False
 _registering = False
+_registration_error = None
 _registration_lock = threading.RLock()
 # Set while tools/list is answered in catalog mode, which lists only the
 # catalog tools and so has no need of the others.
@@ -550,9 +553,22 @@ def _deferred_tool(group, **kwargs):
     return record
 
 
+class _RegistrationFailed(ToolError):
+    """The tools could not be registered; every call says so, not only the first.
+
+    A ToolError, because mcp 2.x keeps the text of any other exception from
+    the client.
+    """
+
+
 def _ensure_registered():
-    """Register every tool, once. Another thread asking meanwhile waits."""
-    global _tools_registered, _registering
+    """Register every tool, once. Another thread asking meanwhile waits.
+
+    A failure is kept and raised again for every later call. Registering at
+    import, it stopped the server from starting; going on with the tools that
+    made it would hide that the others are missing.
+    """
+    global _tools_registered, _registering, _registration_error
     if _tools_registered:
         return
     with _registration_lock:
@@ -560,16 +576,22 @@ def _ensure_registered():
         # comes back here on the same thread (the lock is reentrant).
         if _tools_registered or _registering:
             return
-        _registering = True
-        try:
-            _register_tools()
-        except Exception:
-            logger.exception("Registering the tools failed")
-            raise
-        finally:
-            _registering = False
-            # Even after a failure: registering again would add twice.
-            _tools_registered = True
+        if _registration_error is None:
+            _registering = True
+            try:
+                _register_tools()
+                _tools_registered = True
+                return
+            except Exception as exc:
+                logger.exception("Registering the tools failed")
+                _registration_error = exc
+            finally:
+                _registering = False
+        raise _RegistrationFailed(
+            "The server could not load its PowerPoint tools, so none can run: "
+            f"{type(_registration_error).__name__}: {_registration_error}. "
+            "Restart the server; if it happens again, reinstall ppt-mcp."
+        ) from _registration_error
 
 
 def _make_lazy(server):
@@ -584,11 +606,9 @@ def _make_lazy(server):
 
     class _LazyToolManager(type(manager)):
         def get_tool(self, name):
-            tool = super().get_tool(name)
-            if tool is None and not _tools_registered:
+            if name not in _CATALOG_TOOLS:
                 _ensure_registered()
-                tool = super().get_tool(name)
-            return tool
+            return super().get_tool(name)
 
         def list_tools(self):
             if not _listing_catalog.get():
