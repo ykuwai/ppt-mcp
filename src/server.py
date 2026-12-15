@@ -3,11 +3,13 @@
 Real-time PowerPoint control via COM automation.
 """
 
+import contextvars
 import json
 import logging
 import os
 import sys
 import tempfile
+import threading
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -240,7 +242,13 @@ class _PowerPointServer(MCPServer):
             call_presentation.reset(token)
 
     async def list_tools(self, *args, **kwargs):
-        tools = await super().list_tools(*args, **kwargs)
+        # Catalog mode lists three tools, which are registered at import, so
+        # the listing does not register the rest (see _make_lazy).
+        token = _listing_catalog.set(CATALOG_MODE)
+        try:
+            tools = await super().list_tools(*args, **kwargs)
+        finally:
+            _listing_catalog.reset(token)
         # Catalog mode, the default, lists the three tools that reach the
         # rest; every tool stays registered, so ppt_run dispatches through
         # call_tool above. Full mode (PPT_TOOL_MODE=full) lists every tool but
@@ -511,6 +519,96 @@ Standard 16:9 slide = 960 × 540 pt. Always ensure sufficient contrast between t
 
 
 # =============================================================================
+# Registering the tools when they are first needed
+# =============================================================================
+# Importing the 30-odd tool modules and building the input schemas of some 160
+# tools is most of what this server does before it can answer a client, and in
+# catalog mode a client that connects sees only ppt_describe, ppt_run and
+# ppt_run_steps. So the rest are registered the first time anything asks for a
+# tool other than those three, or for the list of all of them: a call, a
+# ppt_describe, a lookup by name. Until then the server answers `initialize`
+# and `tools/list` without them. Every path to a tool goes through the SDK's
+# tool manager, which is made to register them first (_make_lazy), so what a
+# tool answers, and how its arguments are checked, does not change. Full mode
+# lists every tool, and registers them at import as before.
+
+_APP_TOOLS = []    # registered first, before the tool modules
+_LATE_TOOLS = []   # registered after them
+_tools_registered = False
+_registering = False
+_registration_lock = threading.RLock()
+# Set while tools/list is answered in catalog mode, which lists only the
+# catalog tools and so has no need of the others.
+_listing_catalog = contextvars.ContextVar("ppt_listing_catalog", default=False)
+
+
+def _deferred_tool(group, **kwargs):
+    """Like @mcp.tool(**kwargs), but registered by _register_tools, in order."""
+    def record(fn):
+        group.append((fn, kwargs))
+        return fn
+    return record
+
+
+def _ensure_registered():
+    """Register every tool, once. Another thread asking meanwhile waits."""
+    global _tools_registered, _registering
+    if _tools_registered:
+        return
+    with _registration_lock:
+        # _registering: the schema post-processing lists the tools, which
+        # comes back here on the same thread (the lock is reentrant).
+        if _tools_registered or _registering:
+            return
+        _registering = True
+        try:
+            _register_tools()
+        except Exception:
+            logger.exception("Registering the tools failed")
+            raise
+        finally:
+            _registering = False
+            # Even after a failure: registering again would add twice.
+            _tools_registered = True
+
+
+def _make_lazy(server):
+    """Make the server's tool manager register every tool before it looks one up.
+
+    The SDK finds a tool for tools/call, and lists them for tools/list, through
+    its tool manager (_tool_manager, an SDK internal under both majors), and so
+    does this module. A lookup of a tool that is not there yet, or a listing,
+    registers them first.
+    """
+    manager = server._tool_manager
+
+    class _LazyToolManager(type(manager)):
+        def get_tool(self, name):
+            tool = super().get_tool(name)
+            if tool is None and not _tools_registered:
+                _ensure_registered()
+                tool = super().get_tool(name)
+            return tool
+
+        def list_tools(self):
+            if not _listing_catalog.get():
+                _ensure_registered()
+            return super().list_tools()
+
+    manager.__class__ = _LazyToolManager
+
+
+try:
+    _make_lazy(mcp)
+    _LAZY = True
+except Exception:
+    # The SDK's internals have moved across majors before. Registering at
+    # import is what this server did before, only slower to start.
+    logger.warning("Could not defer registering the tools; registering them now", exc_info=True)
+    _LAZY = False
+
+
+# =============================================================================
 # App tools
 # =============================================================================
 from utils.offload import run_offloaded
@@ -525,7 +623,7 @@ from ppt_com.app import (
 )
 
 
-@mcp.tool(
+@_deferred_tool(_APP_TOOLS,
     name="ppt_connect",
     annotations={
         "title": "Connect to PowerPoint",
@@ -545,7 +643,7 @@ async def tool_ppt_connect(params: ConnectInput) -> str:
     return await run_offloaded(connect_to_powerpoint, params)
 
 
-@mcp.tool(
+@_deferred_tool(_APP_TOOLS,
     name="ppt_get_app_info",
     annotations={
         "title": "Get PowerPoint App Info",
@@ -564,7 +662,7 @@ async def tool_ppt_get_app_info() -> str:
     return await run_offloaded(get_app_info)
 
 
-@mcp.tool(
+@_deferred_tool(_APP_TOOLS,
     name="ppt_get_active_window",
     annotations={
         "title": "Get Active Window Info",
@@ -583,7 +681,7 @@ async def tool_ppt_get_active_window() -> str:
     return await run_offloaded(get_active_window_info)
 
 
-@mcp.tool(
+@_deferred_tool(_APP_TOOLS,
     name="ppt_list_presentations",
     annotations={
         "title": "List Open Presentations",
@@ -603,7 +701,7 @@ async def tool_ppt_list_presentations() -> str:
     return await run_offloaded(list_presentations)
 
 
-@mcp.tool(
+@_deferred_tool(_APP_TOOLS,
     name="ppt_set_window_state",
     annotations={
         "title": "Set PowerPoint Window State",
@@ -627,207 +725,212 @@ async def tool_ppt_set_window_state(params: SetWindowStateInput) -> str:
 # Each module registers its tools below.
 # =============================================================================
 
-# Presentation tools
-try:
-    from ppt_com.presentation import register_tools as register_presentation_tools
-    register_presentation_tools(mcp)
-except ImportError:
-    logger.debug("presentation module not yet available")
+def _register_tool_modules():
+    """Import every tool module and register its tools (see _ensure_registered)."""
+    # Presentation tools
+    try:
+        from ppt_com.presentation import register_tools as register_presentation_tools
+        register_presentation_tools(mcp)
+    except ImportError:
+        logger.debug("presentation module not yet available")
 
-# Slide tools
-try:
-    from ppt_com.slides import register_tools as register_slide_tools
-    register_slide_tools(mcp)
-except ImportError:
-    logger.debug("slides module not yet available")
+    # Slide tools
+    try:
+        from ppt_com.slides import register_tools as register_slide_tools
+        register_slide_tools(mcp)
+    except ImportError:
+        logger.debug("slides module not yet available")
 
-# Shape tools
-try:
-    from ppt_com.shapes import register_tools as register_shape_tools
-    register_shape_tools(mcp)
-except ImportError:
-    logger.debug("shapes module not yet available")
+    # Shape tools
+    try:
+        from ppt_com.shapes import register_tools as register_shape_tools
+        register_shape_tools(mcp)
+    except ImportError:
+        logger.debug("shapes module not yet available")
 
-# Text tools
-try:
-    from ppt_com.text import register_tools as register_text_tools
-    register_text_tools(mcp)
-except ImportError:
-    logger.debug("text module not yet available")
+    # Text tools
+    try:
+        from ppt_com.text import register_tools as register_text_tools
+        register_text_tools(mcp)
+    except ImportError:
+        logger.debug("text module not yet available")
 
-# Placeholder tools
-try:
-    from ppt_com.placeholders import register_tools as register_placeholder_tools
-    register_placeholder_tools(mcp)
-except ImportError:
-    logger.debug("placeholders module not yet available")
+    # Placeholder tools
+    try:
+        from ppt_com.placeholders import register_tools as register_placeholder_tools
+        register_placeholder_tools(mcp)
+    except ImportError:
+        logger.debug("placeholders module not yet available")
 
-# Layout tools
-try:
-    from ppt_com.layouts import register_tools as register_layout_tools
-    register_layout_tools(mcp)
-except ImportError:
-    logger.debug("layouts module not yet available")
+    # Layout tools
+    try:
+        from ppt_com.layouts import register_tools as register_layout_tools
+        register_layout_tools(mcp)
+    except ImportError:
+        logger.debug("layouts module not yet available")
 
-# Formatting tools
-try:
-    from ppt_com.formatting import register_tools as register_formatting_tools
-    register_formatting_tools(mcp)
-except ImportError:
-    logger.debug("formatting module not yet available")
+    # Formatting tools
+    try:
+        from ppt_com.formatting import register_tools as register_formatting_tools
+        register_formatting_tools(mcp)
+    except ImportError:
+        logger.debug("formatting module not yet available")
 
-# Table tools
-try:
-    from ppt_com.tables import register_tools as register_table_tools
-    register_table_tools(mcp)
-except ImportError:
-    logger.debug("tables module not yet available")
+    # Table tools
+    try:
+        from ppt_com.tables import register_tools as register_table_tools
+        register_table_tools(mcp)
+    except ImportError:
+        logger.debug("tables module not yet available")
 
-# Export tools
-try:
-    from ppt_com.export import register_tools as register_export_tools
-    register_export_tools(mcp)
-except ImportError:
-    logger.debug("export module not yet available")
+    # Export tools
+    try:
+        from ppt_com.export import register_tools as register_export_tools
+        register_export_tools(mcp)
+    except ImportError:
+        logger.debug("export module not yet available")
 
-# SlideShow tools
-try:
-    from ppt_com.slideshow import register_tools as register_slideshow_tools
-    register_slideshow_tools(mcp)
-except ImportError:
-    logger.debug("slideshow module not yet available")
+    # SlideShow tools
+    try:
+        from ppt_com.slideshow import register_tools as register_slideshow_tools
+        register_slideshow_tools(mcp)
+    except ImportError:
+        logger.debug("slideshow module not yet available")
 
-# Groups tools
-try:
-    from ppt_com.groups import register_tools as register_groups_tools
-    register_groups_tools(mcp)
-except ImportError:
-    logger.debug("groups module not yet available")
+    # Groups tools
+    try:
+        from ppt_com.groups import register_tools as register_groups_tools
+        register_groups_tools(mcp)
+    except ImportError:
+        logger.debug("groups module not yet available")
 
-# Connectors tools
-try:
-    from ppt_com.connectors import register_tools as register_connectors_tools
-    register_connectors_tools(mcp)
-except ImportError:
-    logger.debug("connectors module not yet available")
+    # Connectors tools
+    try:
+        from ppt_com.connectors import register_tools as register_connectors_tools
+        register_connectors_tools(mcp)
+    except ImportError:
+        logger.debug("connectors module not yet available")
 
-# Hyperlinks tools
-try:
-    from ppt_com.hyperlinks import register_tools as register_hyperlinks_tools
-    register_hyperlinks_tools(mcp)
-except ImportError:
-    logger.debug("hyperlinks module not yet available")
+    # Hyperlinks tools
+    try:
+        from ppt_com.hyperlinks import register_tools as register_hyperlinks_tools
+        register_hyperlinks_tools(mcp)
+    except ImportError:
+        logger.debug("hyperlinks module not yet available")
 
-# Sections tools
-try:
-    from ppt_com.sections import register_tools as register_sections_tools
-    register_sections_tools(mcp)
-except ImportError:
-    logger.debug("sections module not yet available")
+    # Sections tools
+    try:
+        from ppt_com.sections import register_tools as register_sections_tools
+        register_sections_tools(mcp)
+    except ImportError:
+        logger.debug("sections module not yet available")
 
-# Properties tools
-try:
-    from ppt_com.properties import register_tools as register_properties_tools
-    register_properties_tools(mcp)
-except ImportError:
-    logger.debug("properties module not yet available")
+    # Properties tools
+    try:
+        from ppt_com.properties import register_tools as register_properties_tools
+        register_properties_tools(mcp)
+    except ImportError:
+        logger.debug("properties module not yet available")
 
-# Charts tools
-try:
-    from ppt_com.charts import register_tools as register_charts_tools
-    register_charts_tools(mcp)
-except ImportError:
-    logger.debug("charts module not yet available")
+    # Charts tools
+    try:
+        from ppt_com.charts import register_tools as register_charts_tools
+        register_charts_tools(mcp)
+    except ImportError:
+        logger.debug("charts module not yet available")
 
-# Animation tools
-try:
-    from ppt_com.animation import register_tools as register_animation_tools
-    register_animation_tools(mcp)
-except ImportError:
-    logger.debug("animation module not yet available")
+    # Animation tools
+    try:
+        from ppt_com.animation import register_tools as register_animation_tools
+        register_animation_tools(mcp)
+    except ImportError:
+        logger.debug("animation module not yet available")
 
-# Themes tools
-try:
-    from ppt_com.themes import register_tools as register_themes_tools
-    register_themes_tools(mcp)
-except ImportError:
-    logger.debug("themes module not yet available")
+    # Themes tools
+    try:
+        from ppt_com.themes import register_tools as register_themes_tools
+        register_themes_tools(mcp)
+    except ImportError:
+        logger.debug("themes module not yet available")
 
-# Media tools
-try:
-    from ppt_com.media import register_tools as register_media_tools
-    register_media_tools(mcp)
-except ImportError:
-    logger.debug("media module not yet available")
+    # Media tools
+    try:
+        from ppt_com.media import register_tools as register_media_tools
+        register_media_tools(mcp)
+    except ImportError:
+        logger.debug("media module not yet available")
 
-# SmartArt tools
-try:
-    from ppt_com.smartart import register_tools as register_smartart_tools
-    register_smartart_tools(mcp)
-except ImportError:
-    logger.debug("smartart module not yet available")
+    # SmartArt tools
+    try:
+        from ppt_com.smartart import register_tools as register_smartart_tools
+        register_smartart_tools(mcp)
+    except ImportError:
+        logger.debug("smartart module not yet available")
 
-# Edit operations tools (undo, redo, clipboard, format copy)
-try:
-    from ppt_com.edit_ops import register_tools as register_edit_ops_tools
-    register_edit_ops_tools(mcp)
-except ImportError:
-    logger.debug("edit_ops module not yet available")
+    # Edit operations tools (undo, redo, clipboard, format copy)
+    try:
+        from ppt_com.edit_ops import register_tools as register_edit_ops_tools
+        register_edit_ops_tools(mcp)
+    except ImportError:
+        logger.debug("edit_ops module not yet available")
 
-# Layout tools (align, distribute, slide size, background, flip)
-try:
-    from ppt_com.layout import register_tools as register_layout_tools
-    register_layout_tools(mcp)
-except ImportError:
-    logger.debug("layout module not yet available")
+    # Layout tools (align, distribute, slide size, background, flip)
+    try:
+        from ppt_com.layout import register_tools as register_layout_tools
+        register_layout_tools(mcp)
+    except ImportError:
+        logger.debug("layout module not yet available")
 
-# Layout check (measured problems on a slide or across the deck)
-try:
-    from ppt_com.layout_check import register_tools as register_layout_check_tools
-    register_layout_check_tools(mcp)
-except ImportError:
-    logger.debug("layout_check module not yet available")
+    # Layout check (measured problems on a slide or across the deck)
+    try:
+        from ppt_com.layout_check import register_tools as register_layout_check_tools
+        register_layout_check_tools(mcp)
+    except ImportError:
+        logger.debug("layout_check module not yet available")
 
-# Visual effects tools (glow, reflection, soft edge)
-try:
-    from ppt_com.effects import register_tools as register_effects_tools
-    register_effects_tools(mcp)
-except ImportError:
-    logger.debug("effects module not yet available")
+    # Visual effects tools (glow, reflection, soft edge)
+    try:
+        from ppt_com.effects import register_tools as register_effects_tools
+        register_effects_tools(mcp)
+    except ImportError:
+        logger.debug("effects module not yet available")
 
-# Comments tools
-try:
-    from ppt_com.comments import register_tools as register_comments_tools
-    register_comments_tools(mcp)
-except ImportError:
-    logger.debug("comments module not yet available")
+    # Comments tools
+    try:
+        from ppt_com.comments import register_tools as register_comments_tools
+        register_comments_tools(mcp)
+    except ImportError:
+        logger.debug("comments module not yet available")
 
-# Advanced operations tools (tags, fonts, crop, merge, export, hidden, select, view)
-try:
-    from ppt_com.advanced_ops import register_tools as register_advanced_ops_tools
-    register_advanced_ops_tools(mcp)
-except ImportError:
-    logger.debug("advanced_ops module not yet available")
+    # Advanced operations tools (tags, fonts, crop, merge, export, hidden, select, view)
+    try:
+        from ppt_com.advanced_ops import register_tools as register_advanced_ops_tools
+        register_advanced_ops_tools(mcp)
+    except ImportError:
+        logger.debug("advanced_ops module not yet available")
 
-# Batch apply formatting tools
-try:
-    from ppt_com.batch_apply import register_tools as register_batch_apply_tools
-    register_batch_apply_tools(mcp)
-except ImportError:
-    logger.debug("batch_apply module not yet available")
+    # Batch apply formatting tools
+    try:
+        from ppt_com.batch_apply import register_tools as register_batch_apply_tools
+        register_batch_apply_tools(mcp)
+    except ImportError:
+        logger.debug("batch_apply module not yet available")
 
-# Freeform shape tools
-try:
-    from ppt_com.freeform import register_tools as register_freeform_tools
-    register_freeform_tools(mcp)
-except ImportError:
-    logger.debug("freeform module not yet available")
+    # Freeform shape tools
+    try:
+        from ppt_com.freeform import register_tools as register_freeform_tools
+        register_freeform_tools(mcp)
+    except ImportError:
+        logger.debug("freeform module not yet available")
 
-# Skills: the guides shipped with the server, as resources and a tool
-from ppt_com.skills import register_tools as register_skill_tools  # noqa: E402
+    # Skills: the guides shipped with the server, as resources and a tool
+    from ppt_com.skills import register_tools as register_skill_tools  # noqa: E402
 
-if _skills.served():  # PPT_SKILLS=off serves none, the tool included
-    register_skill_tools(mcp)
+    if _skills.served():  # PPT_SKILLS=off serves none, the tool included
+        register_skill_tools(mcp)
+
+
+# The skills as resources: listed when a client connects, so registered now.
 _skills.register_resources(mcp)
 
 
@@ -856,7 +959,7 @@ class GetSlidePreviewInput(BaseModel):
     slide_index: int = Field(1, ge=1, description="1-based slide index")
 
 
-@mcp.tool(
+@_deferred_tool(_LATE_TOOLS,
     name="ppt_get_slide_preview",
     annotations={
         "title": "Get Slide Preview Image",
@@ -1022,6 +1125,8 @@ def _inline_schema_defs(server) -> int:
 
     rewritten = 0
     for tool in server._tool_manager.list_tools():
+        if tool.name in _CATALOG_TOOLS:  # their schemas are as written
+            continue
         schema = tool.parameters
         if not isinstance(schema, dict) or "$defs" not in schema:
             continue
@@ -1034,21 +1139,6 @@ def _inline_schema_defs(server) -> int:
         tool.parameters = inlined
         rewritten += 1
     return rewritten
-
-
-try:
-    _inlined_tool_count = _inline_schema_defs(mcp)
-    logger.debug("Inlined $defs in %d tool schemas", _inlined_tool_count)
-except Exception:
-    # _tool_manager and Tool.parameters are SDK internals, and the SDK has
-    # renamed internals across majors before (see the MCPServer import above).
-    # Losing the inlining costs clients an extra round trip; losing the import
-    # would cost them every tool, so degrade instead of failing to start.
-    logger.warning(
-        "Could not inline $defs in tool schemas; they keep their $ref form",
-        exc_info=True,
-    )
-    _inlined_tool_count = 0
 
 
 def _slim(node):
@@ -1088,20 +1178,13 @@ def _slim_tool_schemas(server) -> int:
     """Run every tool's input schema through _slim. Returns how many changed."""
     changed = 0
     for tool in server._tool_manager.list_tools():
+        if tool.name in _CATALOG_TOOLS:
+            continue
         slim = _slim(tool.parameters)
         if slim != tool.parameters:
             tool.parameters = slim
             changed += 1
     return changed
-
-
-try:
-    _slimmed_tool_count = _slim_tool_schemas(mcp)
-except Exception:
-    # The same SDK internals as _inline_schema_defs. The full schemas are
-    # still correct, only larger, so degrade instead of failing to start.
-    logger.warning("Could not slim the tool schemas; they keep their full form", exc_info=True)
-    _slimmed_tool_count = 0
 
 
 def _add_presentation_arg(server) -> int:
@@ -1115,7 +1198,7 @@ def _add_presentation_arg(server) -> int:
     """
     added = 0
     for tool in server._tool_manager.list_tools():
-        if tool.name in _TOOLS_WITHOUT_PRESENTATION_ARG:
+        if tool.name in _TOOLS_WITHOUT_PRESENTATION_ARG or tool.name in _CATALOG_TOOLS:
             continue
         schema = dict(tool.parameters)
         properties = dict(schema.get("properties") or {})
@@ -1128,16 +1211,54 @@ def _add_presentation_arg(server) -> int:
     return added
 
 
-try:
-    _presentation_arg_count = _add_presentation_arg(mcp)
-except Exception:
-    # Same SDK internals as _inline_schema_defs, and the same reasoning: the
-    # argument still works when a client sends it, it is only not advertised.
-    logger.warning(
-        "Could not add the 'presentation' argument to tool schemas",
-        exc_info=True,
-    )
-    _presentation_arg_count = 0
+_inlined_tool_count = _slimmed_tool_count = _presentation_arg_count = 0
+
+
+def _register_tools():
+    """Register every tool but the catalog ones, in the order they are listed."""
+    for fn, kwargs in _APP_TOOLS:
+        mcp.tool(**kwargs)(fn)
+    _register_tool_modules()
+    for fn, kwargs in _LATE_TOOLS:
+        mcp.tool(**kwargs)(fn)
+    _post_process_schemas()
+
+
+def _post_process_schemas():
+    """Inline, slim and extend the registered tools' schemas (see below)."""
+    global _inlined_tool_count, _slimmed_tool_count, _presentation_arg_count
+    try:
+        _inlined_tool_count = _inline_schema_defs(mcp)
+        logger.debug("Inlined $defs in %d tool schemas", _inlined_tool_count)
+    except Exception:
+        # _tool_manager and Tool.parameters are SDK internals, and the SDK has
+        # renamed internals across majors before (see the MCPServer import above).
+        # Losing the inlining costs clients an extra round trip; losing the import
+        # would cost them every tool, so degrade instead of failing to start.
+        logger.warning(
+            "Could not inline $defs in tool schemas; they keep their $ref form",
+            exc_info=True,
+        )
+        _inlined_tool_count = 0
+
+    try:
+        _slimmed_tool_count = _slim_tool_schemas(mcp)
+    except Exception:
+        # The same SDK internals as _inline_schema_defs. The full schemas are
+        # still correct, only larger, so degrade instead of failing to start.
+        logger.warning("Could not slim the tool schemas; they keep their full form", exc_info=True)
+        _slimmed_tool_count = 0
+
+    try:
+        _presentation_arg_count = _add_presentation_arg(mcp)
+    except Exception:
+        # Same SDK internals as _inline_schema_defs, and the same reasoning: the
+        # argument still works when a client sends it, it is only not advertised.
+        logger.warning(
+            "Could not add the 'presentation' argument to tool schemas",
+            exc_info=True,
+        )
+        _presentation_arg_count = 0
 
 
 # ---------------------------------------------------------------------------
@@ -1177,6 +1298,12 @@ CATALOG_MODE = _tool_mode(os.getenv("PPT_TOOL_MODE", "catalog")) == "catalog"
 _CATALOG_TOOLS = frozenset({"ppt_describe", "ppt_run", "ppt_run_steps"})
 # The catalog tools that hand `presentation` on to the tool they run.
 _PASS_PRESENTATION_ON = frozenset({"ppt_run", "ppt_run_steps"})
+
+# Full mode lists every tool, so they are registered now, before the catalog
+# tools below, as they always were; so are they if the SDK could not be made
+# to register them later.
+if not CATALOG_MODE or not _LAZY:
+    _ensure_registered()
 
 
 def _summary(description):
