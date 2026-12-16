@@ -38,7 +38,7 @@ jobs:
             key: mcp2
             run: >-
               uv run --no-project
-              --with "mcp[cli]>=2,<3"
+              --with "mcp>=2,<3"
               --with "pywin32>=306"
               --with "pydantic>=2"
               --with pytest

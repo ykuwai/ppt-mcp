@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "ppt-mcp"
-version = "3.6.0"
+version = "3.6.1"
 description = "Real-time PowerPoint control on Windows and macOS — an MCP server with 160 tools for AI agents"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -41,7 +41,11 @@ dependencies = [
     # The upper bound is deliberate: mcp 2.0 renamed mcp.server.fastmcp with no
     # compatibility shim, which broke every install (#176). Keep new majors
     # opt-in so the same thing cannot happen again.
-    "mcp[cli]>=1.0.0,<3.0.0",
+    # Without the [cli] extra: its `mcp dev` command and the packages behind it
+    # (typer, rich, ...) are not used here, and each package is one more for
+    # uvx to resolve and install, and for the SDK to import at start (it logs
+    # through rich whenever rich is there).
+    "mcp>=1.0.0,<3.0.0",
     "pydantic>=2.0.0",
     # Tool handlers hand their blocking COM work to anyio.to_thread so the
     # event loop stays free (#198). mcp already pulls anyio in, but this
@@ -71,6 +75,8 @@ packages = ["src"]
 
 [dependency-groups]
 dev = [
+    # tests/test_format_runs.py renders ppt_get_all_text's Markdown with it.
+    "markdown-it-py>=3.0.0",
     "pytest>=9.0.2",
 ]
 
