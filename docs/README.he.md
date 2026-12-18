@@ -7,19 +7,28 @@
 </p>
 
 <p align="center">
+  <a href="https://pypi.org/project/ppt-mcp/"><img src="https://img.shields.io/pypi/v/ppt-mcp.svg" alt="PyPI"></a>
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.10%2B-blue.svg" alt="Python"></a>
   <a href="../LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License"></a>
   <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS-0078d4.svg" alt="Platform">
   <a href="https://pepy.tech/projects/ppt-mcp"><img src="https://static.pepy.tech/personalized-badge/ppt-mcp?period=total&units=ABBREVIATION&left_color=BLACK&right_color=GREEN&left_text=downloads" alt="Downloads"></a>
+  <a href="https://github.com/ykuwai/ppt-mcp/stargazers"><img src="https://img.shields.io/github/stars/ykuwai/ppt-mcp?style=flat" alt="GitHub stars"></a>
 </p>
 
-<div dir="rtl">
-
-<p align="center">
+<p align="center" dir="rtl">
   <strong>שליטה ב־PowerPoint בזמן אמת ב־Windows וב־macOS —<br>שרת MCP עם <!--tools-->160<!--/tools--> כלים לסוכני AI ולמפתחים.</strong>
 </p>
 
+<p align="center" dir="rtl">
+  🧩 אחד משלושה פרויקטים אחים לאפליקציות של Office: <strong>PowerPoint</strong> · <a href="https://github.com/ykuwai/ms-word-mcp">Word</a> · <a href="https://github.com/AlonSoko/ms-outlook-mcp">Outlook</a>
+</p>
+
 ---
+
+> [!WARNING]
+> **לא מוצר של Microsoft.** הפרויקט ppt-mcp הוא פרויקט עצמאי בקוד פתוח. הוא לא נוצר, לא מאושר, לא ממומן ולא נתמך על ידי Microsoft, ואין לו שום קשר ל־Microsoft. ‏Microsoft,‏ PowerPoint,‏ Microsoft 365 ו־Office הם סימנים מסחריים של קבוצת החברות של Microsoft, והם מופיעים כאן רק כדי לציין את התוכנה שהפרויקט עובד איתה.
+
+<div dir="rtl">
 
 שרת MCP (Model Context Protocol) שנותן לסוכני AI שליטה מלאה ב־Microsoft PowerPoint פתוח, דרך COM ב־Windows ודרך Apple Events ב־macOS. בניגוד לספריות שעובדות על קבצים, כמו python-pptx, השרת הזה פועל ישירות מול יישום PowerPoint שרץ.
 
@@ -473,6 +482,18 @@ PowerPoint, והיא מסרבת להריץ מאקרו, לסגור את PowerPoin
   לקרוא SVG. זה דורש macOS 13 ואילך; מערכות ישנות יותר מקבלות סירוב שמציין את
   הסיבה ולא תיבה ריקה.
 
+## 🧩 פרויקטים אחים
+
+‏PowerPoint MCP הוא אחד משלושה פרויקטים אחים שנותנים לסוכני AI את אפליקציות Office הפתוחות במחשב שלכם. כולם בנויים באותה דרך: כל אחד מפעיל את האפליקציה האמיתית שפתוחה אצלכם (דרך COM ב־Windows ודרך Apple Events ב־macOS), עובד בשתי הפלטפורמות ומציג את הכלים שלו במצב קטלוג. השתמשו בהם יחד בשביל כל חבילת Office:
+
+| פרויקט | אפליקציה | התקנה | מתחזק |
+|---|---|---|---|
+| **ppt-mcp** (הפרויקט הזה) | PowerPoint | `uvx ppt-mcp` | [@ykuwai](https://github.com/ykuwai) |
+| [ms-word-mcp](https://github.com/ykuwai/ms-word-mcp) | Word | `uvx ms-word-mcp` | [@ykuwai](https://github.com/ykuwai) |
+| [ms-outlook-mcp](https://github.com/AlonSoko/ms-outlook-mcp) | Outlook | `uvx ms-outlook-mcp` | [@AlonSoko](https://github.com/AlonSoko) |
+
+לדוגמה, סוכן אחד יכול לקרוא את הנתונים מדוח ב־Word, להפוך אותם לשקפים ב־PowerPoint ולהשאיר ב־Outlook טיוטה עם המצגת מצורפת.
+
 ## 🤝 תרומה
 
 בקשות משיכה יתקבלו בברכה. בססו אותן על `develop`, נושא אחד בכל אחת, עם בדיקות; השאר ב־[CONTRIBUTING.md](../CONTRIBUTING.md) (באנגלית).
@@ -483,6 +504,7 @@ MIT
 
 ## 🙏 תודות
 
+- [@AlonSoko](https://github.com/AlonSoko) — תורם מרכזי, עם עשרות בקשות משיכה
 - [FastMCP](https://github.com/jlowin/fastmcp) — תשתית Python לשרתי MCP
 - [pywin32](https://github.com/mhammond/pywin32) — אוטומציית COM ב־Windows
 - [appscript](https://github.com/hhas/appscript) — גשר Apple Events ב־macOS

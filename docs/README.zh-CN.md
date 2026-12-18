@@ -7,17 +7,26 @@
 </p>
 
 <p align="center">
+  <a href="https://pypi.org/project/ppt-mcp/"><img src="https://img.shields.io/pypi/v/ppt-mcp.svg" alt="PyPI"></a>
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.10%2B-blue.svg" alt="Python"></a>
   <a href="../LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License"></a>
   <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS-0078d4.svg" alt="Platform">
   <a href="https://pepy.tech/projects/ppt-mcp"><img src="https://static.pepy.tech/personalized-badge/ppt-mcp?period=total&units=ABBREVIATION&left_color=BLACK&right_color=GREEN&left_text=downloads" alt="Downloads"></a>
+  <a href="https://github.com/ykuwai/ppt-mcp/stargazers"><img src="https://img.shields.io/github/stars/ykuwai/ppt-mcp?style=flat" alt="GitHub stars"></a>
 </p>
 
 <p align="center">
   <strong>在 Windows 和 macOS 上实时控制 PowerPoint —<br>为 AI 智能体和开发者打造、提供 <!--tools-->160<!--/tools--> 个工具的 MCP 服务器。</strong>
 </p>
 
+<p align="center">
+  🧩 面向 Office 应用的三个姊妹项目之一： <strong>PowerPoint</strong> · <a href="https://github.com/ykuwai/ms-word-mcp">Word</a> · <a href="https://github.com/AlonSoko/ms-outlook-mcp">Outlook</a>
+</p>
+
 ---
+
+> [!WARNING]
+> **这不是 Microsoft 的产品。** ppt-mcp 是一个独立的开源项目，并非由 Microsoft 开发、认可、赞助或支持，与 Microsoft 没有任何关联。Microsoft、PowerPoint、Microsoft 365 和 Office 是 Microsoft 集团的商标，此处仅用于说明本项目所配合的软件。
 
 这是一个 MCP（Model Context Protocol）服务器，让 AI 智能体能够完全控制正在运行的 Microsoft PowerPoint：在 Windows 上通过 COM，在 macOS 上通过 Apple Events。与 python-pptx 这类基于文件的库不同，它直接与运行中的 PowerPoint 应用程序交互。
 
@@ -473,6 +482,18 @@ macOS 上不可用的功能：
 - 图标在插入前会先用 `sips` 栅格化，因为 Mac 版 PowerPoint 无法读取 SVG。这需要 macOS 13
   或更高版本；在更旧的系统上会拒绝执行并说明原因，而不是插入一个空白框。
 
+## 🧩 姊妹项目
+
+PowerPoint MCP 是三个姊妹项目之一，它们让 AI 智能体使用你电脑上打开的 Office 应用。三者的做法相同：操作你桌面上打开的真实应用（Windows 上通过 COM，macOS 上通过 Apple Events），两个平台都能用，并以目录模式列出工具。把它们一起用，就能覆盖整个 Office 套件：
+
+| 项目 | 应用 | 安装 | 维护者 |
+|---|---|---|---|
+| **ppt-mcp** （本项目） | PowerPoint | `uvx ppt-mcp` | [@ykuwai](https://github.com/ykuwai) |
+| [ms-word-mcp](https://github.com/ykuwai/ms-word-mcp) | Word | `uvx ms-word-mcp` | [@ykuwai](https://github.com/ykuwai) |
+| [ms-outlook-mcp](https://github.com/AlonSoko/ms-outlook-mcp) | Outlook | `uvx ms-outlook-mcp` | [@AlonSoko](https://github.com/AlonSoko) |
+
+例如，一个智能体可以从 Word 报告中读出数字，在 PowerPoint 里做成幻灯片，再在 Outlook 里留下一封附上这份幻灯片的草稿。
+
 ## 🤝 参与贡献
 
 欢迎提交拉取请求。请基于 `develop` 分支，每个请求只涉及一个主题，并附带测试；其余说明见 [CONTRIBUTING.md](../CONTRIBUTING.md)。
@@ -483,6 +504,7 @@ MIT
 
 ## 🙏 致谢
 
+- [@AlonSoko](https://github.com/AlonSoko) — 主要贡献者，提交了数十个拉取请求
 - [FastMCP](https://github.com/jlowin/fastmcp) — Pythonic 风格的 MCP 服务器框架
 - [pywin32](https://github.com/mhammond/pywin32) — Windows COM 自动化
 - [appscript](https://github.com/hhas/appscript) — macOS Apple Event 桥接

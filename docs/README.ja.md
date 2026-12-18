@@ -7,17 +7,26 @@
 </p>
 
 <p align="center">
+  <a href="https://pypi.org/project/ppt-mcp/"><img src="https://img.shields.io/pypi/v/ppt-mcp.svg" alt="PyPI"></a>
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.10%2B-blue.svg" alt="Python"></a>
   <a href="../LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License"></a>
   <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS-0078d4.svg" alt="Platform">
   <a href="https://pepy.tech/projects/ppt-mcp"><img src="https://static.pepy.tech/personalized-badge/ppt-mcp?period=total&units=ABBREVIATION&left_color=BLACK&right_color=GREEN&left_text=downloads" alt="Downloads"></a>
+  <a href="https://github.com/ykuwai/ppt-mcp/stargazers"><img src="https://img.shields.io/github/stars/ykuwai/ppt-mcp?style=flat" alt="GitHub stars"></a>
 </p>
 
 <p align="center">
   <strong>WindowsとmacOSで動くPowerPointのリアルタイム制御 —<br>AIエージェントと開発者のための<!--tools-->160<!--/tools-->ツールを備えたMCPサーバー</strong>
 </p>
 
+<p align="center">
+  🧩 Office アプリのための 3 つの姉妹プロジェクトのひとつ： <strong>PowerPoint</strong> · <a href="https://github.com/ykuwai/ms-word-mcp">Word</a> · <a href="https://github.com/AlonSoko/ms-outlook-mcp">Outlook</a>
+</p>
+
 ---
+
+> [!WARNING]
+> **Microsoft の製品ではありません。** ppt-mcp は独立したオープンソースのプロジェクトです。Microsoft が作成、推奨、後援、サポートするものではなく、Microsoft とは一切関係がありません。Microsoft、PowerPoint、Microsoft 365、Office は Microsoft グループの商標で、このプロジェクトが連携するソフトウェアを示すためだけに記載しています。
 
 起動中のPowerPointを完全に制御するMCP（Model Context Protocol）サーバーです。WindowsではCOM、macOSではApple Events経由で操作します。python-pptxのようなファイルベースのライブラリとは異なり、起動中のPowerPointアプリケーションと直接やり取りします。
 
@@ -508,6 +517,18 @@ macOS でできないこと。
   読めないからです。macOS 13 以降が必要で、それより古いと空の四角ではなく
   理由を書いた拒否が返ります
 
+## 🧩 姉妹プロジェクト
+
+PowerPoint MCP は、あなたのコンピューターで開いている Office アプリを AI エージェントが使えるようにする 3 つの姉妹プロジェクトのひとつです。どれも同じ作りです。デスクトップで開いている本物のアプリを操作し（Windows では COM、macOS では Apple Events）、両方のプラットフォームで動き、ツールをカタログモードで一覧します。組み合わせれば Office 全体を使えます。
+
+| プロジェクト | アプリ | インストール | メンテナー |
+|---|---|---|---|
+| **ppt-mcp** （このプロジェクト） | PowerPoint | `uvx ppt-mcp` | [@ykuwai](https://github.com/ykuwai) |
+| [ms-word-mcp](https://github.com/ykuwai/ms-word-mcp) | Word | `uvx ms-word-mcp` | [@ykuwai](https://github.com/ykuwai) |
+| [ms-outlook-mcp](https://github.com/AlonSoko/ms-outlook-mcp) | Outlook | `uvx ms-outlook-mcp` | [@AlonSoko](https://github.com/AlonSoko) |
+
+たとえば 1 つのエージェントが、Word の報告書から数字を読み取り、PowerPoint でスライドにまとめ、そのスライドを添付した下書きを Outlook に残せます。
+
 ## 🤝 コントリビュート
 
 プルリクエストを歓迎します。`develop` 向けに、1つの話題ごとに、テストを添えて出してください。詳しくは [CONTRIBUTING.md](../CONTRIBUTING.md)（英語）にあります。
@@ -518,6 +539,7 @@ MIT
 
 ## 🙏 クレジット
 
+- [@AlonSoko](https://github.com/AlonSoko) — 数十件のプルリクエストを寄せた主要なコントリビューター
 - [FastMCP](https://github.com/jlowin/fastmcp) — Python MCPサーバーフレームワーク
 - [pywin32](https://github.com/mhammond/pywin32) — Windows COM自動化
 - [appscript](https://github.com/hhas/appscript) — macOS Apple Event ブリッジ
