@@ -5,7 +5,7 @@ of the others: the Japanese one once said 21 tools refused on the Mac when the
 English one said 12. The numbers are now written by ``scripts/sync_readmes.py``
 and checked here. The rest pins what can be compared without reading the
 prose: the settings, the catalog tools, the language bar, the sections, and
-that the Hebrew one reads right to left.
+that the Hebrew and Arabic ones read right to left.
 """
 
 import importlib.util
@@ -22,6 +22,8 @@ _spec.loader.exec_module(sync_readmes)
 READMES = sync_readmes.READMES
 TOOL_NAME_RE = re.compile(r'name="(ppt_\w+)"')
 CATALOG = {"ppt_describe", "ppt_run", "ppt_run_steps"}
+# The READMEs that read right to left.
+RTL = ["he", "ar"]
 
 
 def text(lang):
@@ -137,15 +139,17 @@ def test_code_blocks_are_closed(lang):
     assert len(re.findall(r"^```", text(lang), re.MULTILINE)) % 2 == 0
 
 
-def test_the_hebrew_readme_reads_right_to_left():
-    body = text("he")
+@pytest.mark.parametrize("lang", RTL)
+def test_right_to_left_readmes_read_right_to_left(lang):
+    body = text(lang)
     assert body.count('<div dir="rtl">') == 1
     assert body.rstrip().endswith("</div>")
     # Markdown inside an HTML block needs a blank line on each side.
     assert '<div dir="rtl">\n\n' in body and "\n\n</div>" in body
 
 
-def test_the_hebrew_readme_links_resolve_to_its_own_anchors():
-    body = text("he")
+@pytest.mark.parametrize("lang", RTL)
+def test_right_to_left_readmes_link_to_their_own_anchors(lang):
+    body = text(lang)
     for anchor in re.findall(r"\]\(#([^)]+)\)", body):
-        assert f'id="{anchor}"' in body, f"{READMES['he']} links to #{anchor}, which it does not have"
+        assert f'id="{anchor}"' in body, f"{READMES[lang]} links to #{anchor}, which it does not have"

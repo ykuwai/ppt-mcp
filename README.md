@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <strong>English (en)</strong> · <a href="docs/README.ja.md">日本語 (ja)</a> · <a href="docs/README.zh-CN.md">简体中文 (zh-CN)</a> · <a href="docs/README.es.md">Español (es)</a> · <a href="docs/README.pt-BR.md">Português (pt-BR)</a> · <a href="docs/README.he.md">עברית (he)</a>
+  <strong>English (en)</strong> · <a href="docs/README.ja.md">日本語 (ja)</a> · <a href="docs/README.zh-CN.md">简体中文 (zh-CN)</a> · <a href="docs/README.yue.md">粵語 (yue)</a> · <a href="docs/README.es.md">Español (es)</a> · <a href="docs/README.pt-BR.md">Português (pt-BR)</a> · <a href="docs/README.fr.md">Français (fr)</a> · <a href="docs/README.it.md">Italiano (it)</a> · <a href="docs/README.de.md">Deutsch (de)</a> · <a href="docs/README.ru.md">Русский (ru)</a> · <a href="docs/README.he.md">עברית (he)</a> · <a href="docs/README.ar.md">العربية (ar)</a>
 </p>
 
 <p align="center">
