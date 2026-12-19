@@ -468,13 +468,11 @@ que cuando el complemento no puede cargarse.
 
 No disponible en macOS:
 
-- **Sin el complemento, el tipo de edición de un nodo de forma libre.** Esquina, suave y simétrico
-  no se guardan en ningún lugar al que llegue un script; mueve en su lugar los
-  controladores del nodo.
-- **`ppt_execute_mso`**, y sin el complemento también **las etiquetas,
-  `ppt_select_shapes`, `ppt_set_table_style` y quitar una sola animación**
-  (borrar todas las animaciones de una diapositiva sí funciona). Nada en el
-  diccionario llega a ellas.
+- **`ppt_execute_mso`**, y sin el complemento también **el tipo de edición de
+  un nodo de forma libre** (mueve en su lugar los controladores del nodo), **las
+  etiquetas, `ppt_select_shapes`, `ppt_set_table_style` y quitar una sola
+  animación** (borrar todas las animaciones de una diapositiva sí funciona).
+  Nada en el diccionario llega a ellos.
 
 Diferencias menores:
 
