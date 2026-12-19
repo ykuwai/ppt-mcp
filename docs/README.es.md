@@ -1,23 +1,32 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/ykuwai/ppt-mcp/main/assets/ppt-mcp-logo-letter.png" alt="PowerPoint MCP" width="480">
+  <img src="https://raw.githubusercontent.com/ykuwai/ppt-mcp/main/assets/ppt-mcp-logo-letter.svg" alt="PowerPoint MCP" width="480">
 </p>
 
 <p align="center">
-  <a href="../README.md">English (en)</a> · <a href="README.ja.md">日本語 (ja)</a> · <a href="README.zh-CN.md">简体中文 (zh-CN)</a> · <strong>Español (es)</strong> · <a href="README.pt-BR.md">Português (pt-BR)</a> · <a href="README.he.md">עברית (he)</a>
+  <a href="../README.md">English (en)</a> · <a href="README.ja.md">日本語 (ja)</a> · <a href="README.zh-CN.md">简体中文 (zh-CN)</a> · <a href="README.yue.md">粵語 (yue)</a> · <strong>Español (es)</strong> · <a href="README.pt-BR.md">Português (pt-BR)</a> · <a href="README.fr.md">Français (fr)</a> · <a href="README.it.md">Italiano (it)</a> · <a href="README.de.md">Deutsch (de)</a> · <a href="README.ru.md">Русский (ru)</a> · <a href="README.he.md">עברית (he)</a> · <a href="README.ar.md">العربية (ar)</a>
 </p>
 
 <p align="center">
+  <a href="https://pypi.org/project/ppt-mcp/"><img src="https://img.shields.io/pypi/v/ppt-mcp.svg" alt="PyPI"></a>
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.10%2B-blue.svg" alt="Python"></a>
   <a href="../LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License"></a>
   <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS-0078d4.svg" alt="Platform">
   <a href="https://pepy.tech/projects/ppt-mcp"><img src="https://static.pepy.tech/personalized-badge/ppt-mcp?period=total&units=ABBREVIATION&left_color=BLACK&right_color=GREEN&left_text=downloads" alt="Downloads"></a>
+  <a href="https://github.com/ykuwai/ppt-mcp/stargazers"><img src="https://img.shields.io/github/stars/ykuwai/ppt-mcp?style=flat" alt="GitHub stars"></a>
 </p>
 
 <p align="center">
   <strong>Control de PowerPoint en tiempo real en Windows y macOS:<br>un servidor MCP con <!--tools-->160<!--/tools--> herramientas para agentes de IA y desarrolladores.</strong>
 </p>
 
+<p align="center">
+  🧩 Uno de los tres proyectos hermanos para las apps de Office: <strong>PowerPoint</strong> · <a href="https://github.com/ykuwai/ms-word-mcp">Word</a> · <a href="https://github.com/AlonSoko/ms-outlook-mcp">Outlook</a>
+</p>
+
 ---
+
+> [!WARNING]
+> **No es un producto de Microsoft.** ppt-mcp es un proyecto independiente y de código abierto. No lo crea, respalda, patrocina ni da soporte Microsoft, y no tiene ninguna relación con Microsoft. Microsoft, PowerPoint, Microsoft 365 y Office son marcas comerciales del grupo de empresas Microsoft; aparecen aquí solo para nombrar el software con el que trabaja este proyecto.
 
 Un servidor MCP (Model Context Protocol) que da a los agentes de IA control total sobre una instancia de Microsoft PowerPoint en ejecución, mediante COM en Windows y Apple Events en macOS. A diferencia de las bibliotecas que trabajan con archivos, como python-pptx, este servidor interactúa directamente con la aplicación PowerPoint abierta.
 
@@ -459,13 +468,11 @@ que cuando el complemento no puede cargarse.
 
 No disponible en macOS:
 
-- **Sin el complemento, el tipo de edición de un nodo de forma libre.** Esquina, suave y simétrico
-  no se guardan en ningún lugar al que llegue un script; mueve en su lugar los
-  controladores del nodo.
-- **`ppt_execute_mso`**, y sin el complemento también **las etiquetas,
-  `ppt_select_shapes`, `ppt_set_table_style` y quitar una sola animación**
-  (borrar todas las animaciones de una diapositiva sí funciona). Nada en el
-  diccionario llega a ellas.
+- **`ppt_execute_mso`**, y sin el complemento también **el tipo de edición de
+  un nodo de forma libre** (mueve en su lugar los controladores del nodo), **las
+  etiquetas, `ppt_select_shapes`, `ppt_set_table_style` y quitar una sola
+  animación** (borrar todas las animaciones de una diapositiva sí funciona).
+  Nada en el diccionario llega a ellos.
 
 Diferencias menores:
 
@@ -509,10 +516,9 @@ Diferencias menores:
   la herramienta lo dice y no cambia nada, y `ppt_activate_presentation` la trae
   al frente.
 - **Sin el complemento, editar un gráfico o un trazado existente vuelve a crear
-  la forma**, y con él, fijar los tamaños de un gráfico de burbujas todavía lo hace. Las
-  herramientas de datos, tipo, título, leyenda, ejes y series del gráfico, y
-  las de nodos, copian la forma, la reescriben, la vuelven a pegar y luego
-  eliminan la original. Se conservan el nombre, la posición y el orden Z; las
+  la forma**, y con él, fijar los tamaños de un gráfico de burbujas todavía lo hace. La
+  herramienta copia la forma, la reescribe, la vuelve a pegar y luego elimina
+  la original. Se conservan el nombre, la posición y el orden Z; las
   animaciones de la forma no, y el resultado indica cuántas se perdieron. Sin el
   complemento, unos pocos argumentos de formato que dependen del tamaño con que se dibuja el
   gráfico (`chart_style`, las coordenadas de la leyenda y del título, las
@@ -529,6 +535,18 @@ Diferencias menores:
   sistemas más antiguos reciben un rechazo que indica el motivo en lugar de un
   cuadro vacío.
 
+## 🧩 Proyectos hermanos
+
+PowerPoint MCP es uno de los tres proyectos hermanos que dan a los agentes de IA las apps de Office abiertas en tu propio equipo. Están hechos de la misma manera: cada uno controla la app real abierta en tu escritorio (por COM en Windows y por Apple Events en macOS), funciona en las dos plataformas y presenta sus herramientas en modo catálogo. Úsalos juntos para toda la suite de Office:
+
+| Proyecto | App | Instalación | Mantenedor |
+|---|---|---|---|
+| **ppt-mcp** (este proyecto) | PowerPoint | `uvx ppt-mcp` | [@ykuwai](https://github.com/ykuwai) |
+| [ms-word-mcp](https://github.com/ykuwai/ms-word-mcp) | Word | `uvx ms-word-mcp` | [@ykuwai](https://github.com/ykuwai) |
+| [ms-outlook-mcp](https://github.com/AlonSoko/ms-outlook-mcp) | Outlook | `uvx ms-outlook-mcp` | [@AlonSoko](https://github.com/AlonSoko) |
+
+Por ejemplo, un mismo agente puede leer las cifras de un informe de Word, convertirlas en diapositivas en PowerPoint y dejar en Outlook un borrador con la presentación adjunta.
+
 ## 🤝 Contribuir
 
 Las pull requests son bienvenidas. Deben partir de `develop`, tratar un solo tema e incluir pruebas; [CONTRIBUTING.md](../CONTRIBUTING.md) explica el resto.
@@ -539,6 +557,7 @@ MIT
 
 ## 🙏 Créditos
 
+- [@AlonSoko](https://github.com/AlonSoko): uno de los principales colaboradores, con decenas de pull requests
 - [FastMCP](https://github.com/jlowin/fastmcp): framework pythónico para servidores MCP
 - [pywin32](https://github.com/mhammond/pywin32): automatización COM en Windows
 - [appscript](https://github.com/hhas/appscript): puente de Apple Events para macOS

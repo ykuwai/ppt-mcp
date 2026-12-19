@@ -1,23 +1,32 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/ykuwai/ppt-mcp/main/assets/ppt-mcp-logo-letter.png" alt="PowerPoint MCP" width="480">
+  <img src="https://raw.githubusercontent.com/ykuwai/ppt-mcp/main/assets/ppt-mcp-logo-letter.svg" alt="PowerPoint MCP" width="480">
 </p>
 
 <p align="center">
-  <a href="../README.md">English (en)</a> · <strong>日本語 (ja)</strong> · <a href="README.zh-CN.md">简体中文 (zh-CN)</a> · <a href="README.es.md">Español (es)</a> · <a href="README.pt-BR.md">Português (pt-BR)</a> · <a href="README.he.md">עברית (he)</a>
+  <a href="../README.md">English (en)</a> · <strong>日本語 (ja)</strong> · <a href="README.zh-CN.md">简体中文 (zh-CN)</a> · <a href="README.yue.md">粵語 (yue)</a> · <a href="README.es.md">Español (es)</a> · <a href="README.pt-BR.md">Português (pt-BR)</a> · <a href="README.fr.md">Français (fr)</a> · <a href="README.it.md">Italiano (it)</a> · <a href="README.de.md">Deutsch (de)</a> · <a href="README.ru.md">Русский (ru)</a> · <a href="README.he.md">עברית (he)</a> · <a href="README.ar.md">العربية (ar)</a>
 </p>
 
 <p align="center">
+  <a href="https://pypi.org/project/ppt-mcp/"><img src="https://img.shields.io/pypi/v/ppt-mcp.svg" alt="PyPI"></a>
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.10%2B-blue.svg" alt="Python"></a>
   <a href="../LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License"></a>
   <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS-0078d4.svg" alt="Platform">
   <a href="https://pepy.tech/projects/ppt-mcp"><img src="https://static.pepy.tech/personalized-badge/ppt-mcp?period=total&units=ABBREVIATION&left_color=BLACK&right_color=GREEN&left_text=downloads" alt="Downloads"></a>
+  <a href="https://github.com/ykuwai/ppt-mcp/stargazers"><img src="https://img.shields.io/github/stars/ykuwai/ppt-mcp?style=flat" alt="GitHub stars"></a>
 </p>
 
 <p align="center">
   <strong>WindowsとmacOSで動くPowerPointのリアルタイム制御 —<br>AIエージェントと開発者のための<!--tools-->160<!--/tools-->ツールを備えたMCPサーバー</strong>
 </p>
 
+<p align="center">
+  🧩 Office アプリのための 3 つの姉妹プロジェクトのひとつ： <strong>PowerPoint</strong> · <a href="https://github.com/ykuwai/ms-word-mcp">Word</a> · <a href="https://github.com/AlonSoko/ms-outlook-mcp">Outlook</a>
+</p>
+
 ---
+
+> [!WARNING]
+> **Microsoft の製品ではありません。** ppt-mcp は独立したオープンソースのプロジェクトです。Microsoft が作成、推奨、後援、サポートするものではなく、Microsoft とは一切関係がありません。Microsoft、PowerPoint、Microsoft 365、Office は Microsoft グループの商標で、このプロジェクトが連携するソフトウェアを示すためだけに記載しています。
 
 起動中のPowerPointを完全に制御するMCP（Model Context Protocol）サーバーです。WindowsではCOM、macOSではApple Events経由で操作します。python-pptxのようなファイルベースのライブラリとは異なり、起動中のPowerPointアプリケーションと直接やり取りします。
 
@@ -286,7 +295,7 @@ SharePoint や OneDrive から開いたプレゼンテーションは、サー�
 - **不均等な間隔** — 同じ種類のシェイプの行や列で間隔がそろっていない
 - **不揃いなサイズ** — 同じ種類のシェイプの行で高さが、列で幅がそろっていない。また、行の中で1枚だけカードが少し広い
 - **仮のテキスト** — テンプレートや下書きに残った lorem ipsum、「Your title here」、「[Company name]」、「XX%」など。また、PowerPoint が新しいグラフに入れるサンプルデータのままのグラフ
-- **引き伸ばされた画像** — 元の画像と違う縦横比で描かれた写真やロゴ。直し方は縦横比を戻すか、`ppt_crop_picture` の `crop_fit` で枠に合わせてトリミングします
+- **引き伸ばされた画像** — 元の画像と違う縦横比で描かれた写真やロゴ。直し方は縦横比を戻すか、`ppt_crop_picture crop_fit` で枠に合わせてトリミングします
 - **小さすぎる文字** — 10 pt 未満の文字。投影すると読めません。縮小して収める設定の文字は、PowerPoint が実際に描く大きさで判断します
 - **ぼやけた画像** — 画像のピクセル数に対して大きく描かれた図
 - **グラフ** — 重なり合うデータラベルや、プロットにかかる凡例やタイトル。Windows のみ（PowerPoint for Mac にはグラフを読み取るオブジェクトがありません）
@@ -301,7 +310,7 @@ SharePoint や OneDrive から開いたプレゼンテーションは、サー�
 
 各問題には対象のシェイプ名と直し方が、ツールの呼び出しと値つきで付きます。直し方は問題を消すだけでなく、スライド全体の整いを保ちます。カードは余白ごと、同じ行のカードと一緒に大きくなり、スライドに戻すシェイプはスライドの余白を保ちます。シェイプを追加・コピー・移動・リサイズ・整列・分散・テキスト変更するツールや、プレースホルダーに文字を入れるツールも、操作したシェイプをチェックし、問題があれば自身の結果の `layout_issues` で報告するので、原因となった呼び出しの時点で気付けます。スライドの背景や、文字の下にあるシェイプの塗りつぶしを変えると、読みにくくなった文字を報告します。テーマ・テーマの色・フォント・スライドサイズのようにデッキ全体を変えると、それまでになかった問題を報告します。
 
-これらのチェックは毎回スライドを読み直すため、書き込みのたびに少し時間がかかります（Mac ではより長く）。チェックを `ppt_check_layout` だけに任せるには、サーバーの `env` に `PPT_LAYOUT_CHECKS=off` を設定します。その場合、サーバーの指示はモデルに、何回か変更するごとに `ppt_check_layout` を実行するよう伝えます。指定できる値は `on`（既定）と `off` です。それ以外の値は警告を出して無視され、チェックは有効のままです。デッキ全体を変える操作（テーマ、テーマカラー、フォント、既定フォント、スライドサイズ）は、前後ですべてのスライドを読みます。図形が300個を超えるデッキでは、読むほうが変更より時間がかかるため前後とも読まず、そのことを `layout_check_skipped` で伝えます。その場合のチェックは `ppt_check_layout` に任せます。段落の書式、箇条書き、図のトリミングと書式、グループ化、SmartArt、グラフデータ、線、表の行と列の削除、セルの分割、スライドのコピーも同じようにチェックされます。ただし、開いている別のデッキにコピーしたスライドはチェックされません（チェックはサーバーが作業中のデッキを読むためです）。
+これらのチェックは毎回スライドを読み直すため、書き込みのたびに少し時間がかかります（Mac ではより長く）。チェックを `ppt_check_layout` だけに任せるには、サーバーの `env` に `PPT_LAYOUT_CHECKS=off` を設定します。その場合、サーバーの指示はモデルに、何回か変更するごとにそれを実行するよう伝えます。指定できる値は `on`（既定）と `off` です。それ以外の値は警告を出して無視され、チェックは有効のままです。デッキ全体を変える操作（テーマ、テーマカラー、フォント、既定フォント、スライドサイズ）は、前後ですべてのスライドを読みます。図形が300個を超えるデッキでは、読むほうが変更より時間がかかるため前後とも読まず、そのことを `layout_check_skipped` で伝えます。その場合のチェックは `ppt_check_layout` に任せます。段落の書式、箇条書き、図のトリミングと書式、グループ化、SmartArt、グラフデータ、線、表の行と列の削除、セルの分割、スライドのコピーも同じようにチェックされます。ただし、開いている別のデッキにコピーしたスライドはチェックされません（チェックはサーバーが作業中のデッキを読むためです）。
 
 テンプレートから作ったデッキでは、テンプレートもチェックの対象になります。スライドマスターとレイアウトが描くグラフィックを読み取るので、ロゴにかかるほど大きいグラフや、機密表示の行に重なる脚注を報告します。テンプレートがデザインしたものは意図どおりとして扱い、テーマの色のままのプレースホルダーや、キャプション用レイアウト独自の小さなタイトルは他のタイトルと比べません。2 つのデザインを使うデッキでは、タイトルは同じデザインのタイトルとだけ比べます。`ppt_set_theme_colors` で設定したテーマの色は呼び出し側が選んだものなので、その呼び出しではその色のプレースホルダーもチェックします。テーマ自体の文字色がその背景色の上で読めなくなっていれば、その後のチェックでも同様です。PowerPoint for Mac ではスライドマスターのグラフィックは読めますが、レイアウト独自のグラフィックやグループの中身は読めないため、Mac ではレイアウトのグラフィック、タイトルの位置、テーマのフォント、グループ内のテキストを、画面と同じ内容が保存されている間はデッキの保存ファイルから読み取ります。アドインが読み込まれていれば、グループ内の図形もアドインを通して読み取り（描かれる位置とテキストの設定）、まだ保存していないデッキでも、グループ内のボックスからはみ出したテキストを報告します。まだ保存していない、または保存後に変更したデッキでは、レイアウトのデザインはプレースホルダーを通して考慮されます。
 
@@ -395,7 +404,7 @@ PowerPointが起動していないときにツールが必要とすると（`ppt
 |---|---|
 | `ppt_describe` | 名前を渡さないと、すべてのツールの一覧を1行ずつ返します。名前を渡すと、そのツールの説明と引数をすべて返します。 |
 | `ppt_run` | ツールを1つ実行します：`{"tool": "ppt_add_textbox", "params": {...}}`。 |
-| `ppt_run_steps` | 複数のツールを1回の呼び出しで順に実行します。前のステップの結果を使えます：`"$prev.shape_name"` は直前のステップの `shape_name`、`"$2.shape_name"` は2番目のステップのものです。失敗したステップでそこまでとなり、理由と `resume_from` を返します。そのステップを直し、同じステップ一式を `start_from` に `resume_from` の番号を入れて送り直せば、反映済みのステップは二重に実行されません。ステップが触れた図形は、全ステップの後に一度だけチェックされ、問題は応答自体の `layout_issues` に返ります。多くのステップに共通するパラメーター（`slide_index` や `font_name` など）は `defaults` で一度だけ指定できます。そのパラメーターを受け付けるツールのステップすべてに適用され、ステップ自身が値を指定した場合はそちらが優先されます。 |
+| `ppt_run_steps` | 複数のツールを1回の呼び出しで順に実行します。前のステップの結果を使えます：`"$prev.shape_name"` は直前のステップの `shape_name`、`"$2.shape_name"` は2番目のステップのものです。失敗したステップでそこまでとなり、理由と `resume_from` を返します。そのステップを直し、同じステップ一式を `start_from` にその番号を入れて送り直せば、反映済みのステップは二重に実行されません。ステップが触れた図形は、全ステップの後に一度だけチェックされ、問題は応答自体の `layout_issues` に返ります。多くのステップに共通するパラメーター（`slide_index` や `font_name` など）は `defaults` で一度だけ指定できます。そのパラメーターを受け付けるツールのステップすべてに適用され、ステップ自身が値を指定した場合はそちらが優先されます。 |
 
 ツールそのもの（引数、チェック、返す内容）は同じで、`presentation` の渡し方も同じです。モデルは初めて使うツールの前に `ppt_describe` を呼ぶため、1回分の呼び出しが増えます。Claude Codeで同じ12枚のデッキを作ったところ、コンテキストの最大値はカタログモードで136kトークン、すべてのツールを載せた場合は206kトークンで、費用は3分の1ほど少なくなりました。
 
@@ -449,10 +458,8 @@ PowerPoint のフォルダを通して答えるので、許可してください
 
 macOS でできないこと。
 
-- **アドインがないときは、フリーフォームの頂点の編集タイプ。** 角、スムーズ、対称という区別は
-  スクリプトから届く場所のどこにも記録されていません。代わりにハンドルの
-  頂点を動かしてください
-- **`ppt_execute_mso`。** アドインがないときは、**タグ、`ppt_select_shapes`、
+- **`ppt_execute_mso`。** アドインがないときは、**フリーフォームの頂点の編集タイプ**
+  (代わりに頂点のハンドルを動かしてください)、**タグ、`ppt_select_shapes`、
   `ppt_set_table_style`、アニメーションを1つだけ削除**もできません (スライド
   ごと消すことはできます)。どれも辞書に届く手段がありません
 
@@ -492,8 +499,7 @@ macOS でできないこと。
   もう一方に対してはツールがそう答えて何も変えません。`ppt_activate_presentation`
   で最前面に出せます
 - **アドインがないときは、すでにあるグラフやパスを直すと、図形が作り直されます。**
-  アドインがあっても、バブルチャートのサイズを設定すると作り直されます。グラフのデータ、
-  種類、タイトル、凡例、軸、系列のツールと、頂点のツールは、図形をコピーして
+  アドインがあっても、バブルチャートのサイズを設定すると作り直されます。ツールは図形をコピーして
   書き換え、貼り直してから元を消します。名前、位置、重なり順は保たれますが、
   その図形についていたアニメーションは残らず、いくつ消えたかを返り値で
   伝えます。アドインがないときは、グラフの描画サイズに依存する引数 (`chart_style`、凡例と
@@ -508,6 +514,18 @@ macOS でできないこと。
   読めないからです。macOS 13 以降が必要で、それより古いと空の四角ではなく
   理由を書いた拒否が返ります
 
+## 🧩 姉妹プロジェクト
+
+PowerPoint MCP は、あなたのコンピューターで開いている Office アプリを AI エージェントが使えるようにする 3 つの姉妹プロジェクトのひとつです。どれも同じ作りです。デスクトップで開いている本物のアプリを操作し（Windows では COM、macOS では Apple Events）、両方のプラットフォームで動き、ツールをカタログモードで一覧します。組み合わせれば Office 全体を使えます。
+
+| プロジェクト | アプリ | インストール | メンテナー |
+|---|---|---|---|
+| **ppt-mcp** （このプロジェクト） | PowerPoint | `uvx ppt-mcp` | [@ykuwai](https://github.com/ykuwai) |
+| [ms-word-mcp](https://github.com/ykuwai/ms-word-mcp) | Word | `uvx ms-word-mcp` | [@ykuwai](https://github.com/ykuwai) |
+| [ms-outlook-mcp](https://github.com/AlonSoko/ms-outlook-mcp) | Outlook | `uvx ms-outlook-mcp` | [@AlonSoko](https://github.com/AlonSoko) |
+
+たとえば 1 つのエージェントが、Word の報告書から数字を読み取り、PowerPoint でスライドにまとめ、そのスライドを添付した下書きを Outlook に残せます。
+
 ## 🤝 コントリビュート
 
 プルリクエストを歓迎します。`develop` 向けに、1つの話題ごとに、テストを添えて出してください。詳しくは [CONTRIBUTING.md](../CONTRIBUTING.md)（英語）にあります。
@@ -518,6 +536,7 @@ MIT
 
 ## 🙏 クレジット
 
+- [@AlonSoko](https://github.com/AlonSoko) — 数十件のプルリクエストを寄せた主要なコントリビューター
 - [FastMCP](https://github.com/jlowin/fastmcp) — Python MCPサーバーフレームワーク
 - [pywin32](https://github.com/mhammond/pywin32) — Windows COM自動化
 - [appscript](https://github.com/hhas/appscript) — macOS Apple Event ブリッジ
