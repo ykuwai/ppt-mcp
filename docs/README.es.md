@@ -516,10 +516,9 @@ Diferencias menores:
   la herramienta lo dice y no cambia nada, y `ppt_activate_presentation` la trae
   al frente.
 - **Sin el complemento, editar un gráfico o un trazado existente vuelve a crear
-  la forma**, y con él, fijar los tamaños de un gráfico de burbujas todavía lo hace. Las
-  herramientas de datos, tipo, título, leyenda, ejes y series del gráfico, y
-  las de nodos, copian la forma, la reescriben, la vuelven a pegar y luego
-  eliminan la original. Se conservan el nombre, la posición y el orden Z; las
+  la forma**, y con él, fijar los tamaños de un gráfico de burbujas todavía lo hace. La
+  herramienta copia la forma, la reescribe, la vuelve a pegar y luego elimina
+  la original. Se conservan el nombre, la posición y el orden Z; las
   animaciones de la forma no, y el resultado indica cuántas se perdieron. Sin el
   complemento, unos pocos argumentos de formato que dependen del tamaño con que se dibuja el
   gráfico (`chart_style`, las coordenadas de la leyenda y del título, las

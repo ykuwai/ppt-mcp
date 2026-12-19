@@ -465,9 +465,8 @@ suplemento não pode ser carregado.
 
 Não disponível no macOS:
 
-- **Sem o suplemento, o tipo de edição de um nó de forma livre.** Canto, suave e simétrico não
-  ficam guardados em nenhum lugar que um script alcance; mova as alças do nó.
-- **`ppt_execute_mso`**, e sem o suplemento também **tags, `ppt_select_shapes`,
+- **`ppt_execute_mso`**, e sem o suplemento também **o tipo de edição de um nó
+  de forma livre** (mova as alças do nó em vez disso), **tags, `ppt_select_shapes`,
   `ppt_set_table_style` e remover uma única animação** (limpar as animações de
   um slide funciona). Nada no dicionário chega a eles.
 
@@ -511,10 +510,9 @@ Diferenças menores:
   frente; para a outra, a ferramenta avisa e não muda nada, e
   `ppt_activate_presentation` a traz para a frente.
 - **Sem o suplemento, editar um gráfico ou forma livre existente recria a
-  forma**, e com ele, definir os tamanhos de um gráfico de bolhas ainda recria. As
-  ferramentas de dados, tipo, título, legenda, eixo e séries do gráfico, e as
-  ferramentas de nós, copiam a forma, reescrevem e colam de volta, e depois
-  excluem a original. O nome, a posição e a ordem Z são mantidos; as animações
+  forma**, e com ele, definir os tamanhos de um gráfico de bolhas ainda recria. A
+  ferramenta copia a forma, a reescreve e a cola de volta, e depois exclui a
+  original. O nome, a posição e a ordem Z são mantidos; as animações
   da forma não, e o resultado informa quantas se perderam. Sem o suplemento, alguns argumentos de
   formatação que dependem do tamanho renderizado do gráfico (`chart_style`, as
   coordenadas da legenda e do título, as predefinições de legenda em 8
