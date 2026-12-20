@@ -25,9 +25,6 @@
 
 ---
 
-> [!WARNING]
-> **Microsoft の製品ではありません。** ppt-mcp は独立したオープンソースのプロジェクトです。Microsoft が作成、推奨、後援、サポートするものではなく、Microsoft とは一切関係がありません。Microsoft、PowerPoint、Microsoft 365、Office は Microsoft グループの商標で、このプロジェクトが連携するソフトウェアを示すためだけに記載しています。
-
 起動中のPowerPointを完全に制御するMCP（Model Context Protocol）サーバーです。WindowsではCOM、macOSではApple Events経由で操作します。python-pptxのようなファイルベースのライブラリとは異なり、起動中のPowerPointアプリケーションと直接やり取りします。
 
 ## 🎬 デモ
@@ -273,3 +270,5 @@ MIT
 - [pywin32](https://github.com/mhammond/pywin32) — Windows COM自動化
 - [appscript](https://github.com/hhas/appscript) — macOS Apple Event ブリッジ
 - [Model Context Protocol](https://modelcontextprotocol.io/) — by Anthropic
+
+<sub>Microsoft の製品ではありません。Microsoft、PowerPoint、Microsoft 365、Office は Microsoft グループの商標で、このプロジェクトが連携するソフトウェアを示すためだけに記載しています。</sub>

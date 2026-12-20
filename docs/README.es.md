@@ -25,9 +25,6 @@
 
 ---
 
-> [!WARNING]
-> **No es un producto de Microsoft.** ppt-mcp es un proyecto independiente y de código abierto. No lo crea, respalda, patrocina ni da soporte Microsoft, y no tiene ninguna relación con Microsoft. Microsoft, PowerPoint, Microsoft 365 y Office son marcas comerciales del grupo de empresas Microsoft; aparecen aquí solo para nombrar el software con el que trabaja este proyecto.
-
 Un servidor MCP (Model Context Protocol) que da a los agentes de IA control total sobre una instancia de Microsoft PowerPoint en ejecución, mediante COM en Windows y Apple Events en macOS. A diferencia de las bibliotecas que trabajan con archivos, como python-pptx, este servidor interactúa directamente con la aplicación PowerPoint abierta.
 
 ## 🎬 Demostración
@@ -273,3 +270,5 @@ MIT
 - [pywin32](https://github.com/mhammond/pywin32): automatización COM en Windows
 - [appscript](https://github.com/hhas/appscript): puente de Apple Events para macOS
 - [Model Context Protocol](https://modelcontextprotocol.io/): de Anthropic
+
+<sub>No es un producto de Microsoft. Microsoft, PowerPoint, Microsoft 365 y Office son marcas comerciales del grupo de empresas Microsoft; aparecen aquí solo para nombrar el software con el que trabaja este proyecto.</sub>

@@ -25,9 +25,6 @@
 
 ---
 
-> [!WARNING]
-> **לא מוצר של Microsoft.** הפרויקט ppt-mcp הוא פרויקט עצמאי בקוד פתוח. הוא לא נוצר, לא מאושר, לא ממומן ולא נתמך על ידי Microsoft, ואין לו שום קשר ל־Microsoft. ‏Microsoft,‏ PowerPoint,‏ Microsoft 365 ו־Office הם סימנים מסחריים של קבוצת החברות של Microsoft, והם מופיעים כאן רק כדי לציין את התוכנה שהפרויקט עובד איתה.
-
 <div dir="rtl">
 
 שרת MCP (Model Context Protocol) שנותן לסוכני AI שליטה מלאה ב־Microsoft PowerPoint פתוח, דרך COM ב־Windows ודרך Apple Events ב־macOS. בניגוד לספריות שעובדות על קבצים, כמו python-pptx, השרת הזה פועל ישירות מול יישום PowerPoint שרץ.
@@ -277,5 +274,7 @@ MIT
 - [pywin32](https://github.com/mhammond/pywin32) — אוטומציית COM ב־Windows
 - [appscript](https://github.com/hhas/appscript) — גשר Apple Events ב־macOS
 - [Model Context Protocol](https://modelcontextprotocol.io/) — מאת Anthropic
+
+<sub>לא מוצר של Microsoft. ‏Microsoft,‏ PowerPoint,‏ Microsoft 365 ו־Office הם סימנים מסחריים של קבוצת החברות של Microsoft, והם מופיעים כאן רק כדי לציין את התוכנה שהפרויקט עובד איתה.</sub>
 
 </div>

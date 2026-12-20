@@ -25,9 +25,6 @@
 
 ---
 
-> [!WARNING]
-> **ليس منتجًا من Microsoft.** مشروع ppt-mcp مشروع مستقل مفتوح المصدر. لم تصنعه Microsoft ولا تعتمده ولا ترعاه ولا تدعمه، ولا تربطه بها أي صلة على الإطلاق. ‏Microsoft،‏ PowerPoint،‏ Microsoft 365 وOffice علامات تجارية لمجموعة شركات Microsoft، وهي تظهر هنا فقط لتسمية البرامج التي يعمل معها هذا المشروع.
-
 <div dir="rtl">
 
 خادم MCP (Model Context Protocol) يمنح وكلاء الذكاء الاصطناعي تحكمًا كاملًا في Microsoft PowerPoint المفتوح، عبر COM على Windows وعبر Apple Events على macOS. وعلى خلاف المكتبات التي تعمل على الملفات مثل python-pptx، يتعامل هذا الخادم مباشرة مع تطبيق PowerPoint قيد التشغيل.
@@ -277,5 +274,7 @@ uv sync
 - [pywin32](https://github.com/mhammond/pywin32) — أتمتة COM على Windows
 - [appscript](https://github.com/hhas/appscript) — جسر Apple Events على macOS
 - [Model Context Protocol](https://modelcontextprotocol.io/) — من Anthropic
+
+<sub>ليس منتجًا من Microsoft. ‏Microsoft،‏ PowerPoint،‏ Microsoft 365 وOffice علامات تجارية لمجموعة شركات Microsoft، وهي تظهر هنا فقط لتسمية البرامج التي يعمل معها هذا المشروع.</sub>
 
 </div>
