@@ -3,13 +3,13 @@
 </p>
 
 <p align="center">
-  <strong>English (en)</strong> · <a href="docs/README.ja.md">日本語 (ja)</a> · <a href="docs/README.zh-CN.md">简体中文 (zh-CN)</a> · <a href="docs/README.yue.md">粵語 (yue)</a> · <a href="docs/README.es.md">Español (es)</a> · <a href="docs/README.pt-BR.md">Português (pt-BR)</a> · <a href="docs/README.fr.md">Français (fr)</a> · <a href="docs/README.it.md">Italiano (it)</a> · <a href="docs/README.de.md">Deutsch (de)</a> · <a href="docs/README.ru.md">Русский (ru)</a> · <a href="docs/README.he.md">עברית (he)</a> · <a href="docs/README.ar.md">العربية (ar)</a>
+  <strong>English (en)</strong> · <a href="https://github.com/ykuwai/ppt-mcp/blob/main/docs/README.ja.md">日本語 (ja)</a> · <a href="https://github.com/ykuwai/ppt-mcp/blob/main/docs/README.zh-CN.md">简体中文 (zh-CN)</a> · <a href="https://github.com/ykuwai/ppt-mcp/blob/main/docs/README.yue.md">粵語 (yue)</a> · <a href="https://github.com/ykuwai/ppt-mcp/blob/main/docs/README.es.md">Español (es)</a> · <a href="https://github.com/ykuwai/ppt-mcp/blob/main/docs/README.pt-BR.md">Português (pt-BR)</a> · <a href="https://github.com/ykuwai/ppt-mcp/blob/main/docs/README.fr.md">Français (fr)</a> · <a href="https://github.com/ykuwai/ppt-mcp/blob/main/docs/README.it.md">Italiano (it)</a> · <a href="https://github.com/ykuwai/ppt-mcp/blob/main/docs/README.de.md">Deutsch (de)</a> · <a href="https://github.com/ykuwai/ppt-mcp/blob/main/docs/README.ru.md">Русский (ru)</a> · <a href="https://github.com/ykuwai/ppt-mcp/blob/main/docs/README.he.md">עברית (he)</a> · <a href="https://github.com/ykuwai/ppt-mcp/blob/main/docs/README.ar.md">العربية (ar)</a>
 </p>
 
 <p align="center">
   <a href="https://pypi.org/project/ppt-mcp/"><img src="https://img.shields.io/pypi/v/ppt-mcp.svg" alt="PyPI"></a>
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.10%2B-blue.svg" alt="Python"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License"></a>
+  <a href="https://github.com/ykuwai/ppt-mcp/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License"></a>
   <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS-0078d4.svg" alt="Platform">
   <a href="https://pepy.tech/projects/ppt-mcp"><img src="https://static.pepy.tech/personalized-badge/ppt-mcp?period=total&units=ABBREVIATION&left_color=BLACK&right_color=GREEN&left_text=downloads" alt="Downloads"></a>
   <a href="https://github.com/ykuwai/ppt-mcp/stargazers"><img src="https://img.shields.io/github/stars/ykuwai/ppt-mcp?style=flat" alt="GitHub stars"></a>
@@ -144,7 +144,7 @@ uv sync
 
 ## 🛠️ Tool Categories
 
-The full list of tools, by category, is in [TOOLS.md](TOOLS.md).
+The full list of tools, by category, is in [TOOLS.md](https://github.com/ykuwai/ppt-mcp/blob/main/TOOLS.md).
 
 ## 💡 Example Prompts
 
@@ -159,9 +159,9 @@ Just describe what you want in plain language — no code required.
 <details>
 <summary>View slides</summary>
 <br>
-<img src="assets/examples/example1/Slide1.png" width="640">
-<img src="assets/examples/example1/Slide2.png" width="640">
-<img src="assets/examples/example1/Slide3.png" width="640">
+<img src="https://raw.githubusercontent.com/ykuwai/ppt-mcp/main/assets/examples/example1/Slide1.png" width="640">
+<img src="https://raw.githubusercontent.com/ykuwai/ppt-mcp/main/assets/examples/example1/Slide2.png" width="640">
+<img src="https://raw.githubusercontent.com/ykuwai/ppt-mcp/main/assets/examples/example1/Slide3.png" width="640">
 </details>
 
 ---
@@ -173,10 +173,10 @@ Just describe what you want in plain language — no code required.
 <details>
 <summary>View slides</summary>
 <br>
-<img src="assets/examples/example2/Slide1.png" width="640">
-<img src="assets/examples/example2/Slide2.png" width="640">
-<img src="assets/examples/example2/Slide3.png" width="640">
-<img src="assets/examples/example2/Slide4.png" width="640">
+<img src="https://raw.githubusercontent.com/ykuwai/ppt-mcp/main/assets/examples/example2/Slide1.png" width="640">
+<img src="https://raw.githubusercontent.com/ykuwai/ppt-mcp/main/assets/examples/example2/Slide2.png" width="640">
+<img src="https://raw.githubusercontent.com/ykuwai/ppt-mcp/main/assets/examples/example2/Slide3.png" width="640">
+<img src="https://raw.githubusercontent.com/ykuwai/ppt-mcp/main/assets/examples/example2/Slide4.png" width="640">
 </details>
 
 ---
@@ -188,11 +188,11 @@ Just describe what you want in plain language — no code required.
 <details>
 <summary>View slides</summary>
 <br>
-<img src="assets/examples/example3/Slide1.png" width="640">
-<img src="assets/examples/example3/Slide2.png" width="640">
-<img src="assets/examples/example3/Slide3.png" width="640">
-<img src="assets/examples/example3/Slide4.png" width="640">
-<img src="assets/examples/example3/Slide5.png" width="640">
+<img src="https://raw.githubusercontent.com/ykuwai/ppt-mcp/main/assets/examples/example3/Slide1.png" width="640">
+<img src="https://raw.githubusercontent.com/ykuwai/ppt-mcp/main/assets/examples/example3/Slide2.png" width="640">
+<img src="https://raw.githubusercontent.com/ykuwai/ppt-mcp/main/assets/examples/example3/Slide3.png" width="640">
+<img src="https://raw.githubusercontent.com/ykuwai/ppt-mcp/main/assets/examples/example3/Slide4.png" width="640">
+<img src="https://raw.githubusercontent.com/ykuwai/ppt-mcp/main/assets/examples/example3/Slide5.png" width="640">
 </details>
 
 ---
@@ -425,7 +425,7 @@ What catalog mode gives up is per-tool control in the client: approving or block
 ## 🍎 macOS support
 
 **With the VBA add-in, on by default, 3 tools refuse on macOS; without it, <!--mac-refusals-->11<!--/mac-refusals--> do. The rest work.** The <!--mac-refusals-->11<!--/mac-refusals--> are listed by name in
-[MACOS_PORT.md](MACOS_PORT.md) section 6.1, and a test keeps that list honest.
+[MACOS_PORT.md](https://github.com/ykuwai/ppt-mcp/blob/main/MACOS_PORT.md) section 6.1, and a test keeps that list honest.
 
 The same tools, the same arguments, the same answers. What differs is what
 PowerPoint for Mac's scripting dictionary can reach, and where it cannot reach
@@ -532,7 +532,7 @@ For example, one agent can read the figures from a Word report, build slides fro
 
 ## 🤝 Contributing
 
-Pull requests are welcome. Base them on `develop`, one topic each, with tests; [CONTRIBUTING.md](CONTRIBUTING.md) has the rest.
+Pull requests are welcome. Base them on `develop`, one topic each, with tests; [CONTRIBUTING.md](https://github.com/ykuwai/ppt-mcp/blob/main/CONTRIBUTING.md) has the rest.
 
 ## 📄 License
 
