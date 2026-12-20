@@ -25,9 +25,6 @@
 
 ---
 
-> [!WARNING]
-> **Это не продукт Microsoft.** ppt-mcp — независимый проект с открытым исходным кодом. Microsoft не создаёт, не одобряет, не спонсирует и не поддерживает его и никак с ним не связана. Microsoft, PowerPoint, Microsoft 365 и Office — товарные знаки группы компаний Microsoft; здесь они упоминаются только для того, чтобы назвать программы, с которыми работает этот проект.
-
 MCP-сервер (Model Context Protocol), который даёт ИИ-агентам полное управление запущенным Microsoft PowerPoint: через COM в Windows и через Apple Events в macOS. В отличие от библиотек, работающих с файлами, таких как python-pptx, этот сервер взаимодействует непосредственно с открытым приложением PowerPoint.
 
 ## 🎬 Демонстрация
@@ -273,3 +270,5 @@ MIT
 - [pywin32](https://github.com/mhammond/pywin32) — автоматизация COM в Windows
 - [appscript](https://github.com/hhas/appscript) — мост Apple Events для macOS
 - [Model Context Protocol](https://modelcontextprotocol.io/) — от Anthropic
+
+<sub>Это не продукт Microsoft. Microsoft, PowerPoint, Microsoft 365 и Office — товарные знаки группы компаний Microsoft; здесь они упоминаются только для того, чтобы назвать программы, с которыми работает этот проект.</sub>

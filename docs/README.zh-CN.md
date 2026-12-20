@@ -25,9 +25,6 @@
 
 ---
 
-> [!WARNING]
-> **这不是 Microsoft 的产品。** ppt-mcp 是一个独立的开源项目，并非由 Microsoft 开发、认可、赞助或支持，与 Microsoft 没有任何关联。Microsoft、PowerPoint、Microsoft 365 和 Office 是 Microsoft 集团的商标，此处仅用于说明本项目所配合的软件。
-
 这是一个 MCP（Model Context Protocol）服务器，让 AI 智能体能够完全控制正在运行的 Microsoft PowerPoint：在 Windows 上通过 COM，在 macOS 上通过 Apple Events。与 python-pptx 这类基于文件的库不同，它直接与运行中的 PowerPoint 应用程序交互。
 
 ## 🎬 演示
@@ -273,3 +270,5 @@ MIT
 - [pywin32](https://github.com/mhammond/pywin32) — Windows COM 自动化
 - [appscript](https://github.com/hhas/appscript) — macOS Apple Event 桥接
 - [Model Context Protocol](https://modelcontextprotocol.io/) — 由 Anthropic 推出
+
+<sub>这不是 Microsoft 的产品。Microsoft、PowerPoint、Microsoft 365 和 Office 是 Microsoft 集团的商标，此处仅用于说明本项目所配合的软件。</sub>
