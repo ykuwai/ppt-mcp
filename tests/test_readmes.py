@@ -24,6 +24,10 @@ TOOL_NAME_RE = re.compile(r'name="(ppt_\w+)"')
 CATALOG = {"ppt_describe", "ppt_run", "ppt_run_steps"}
 # The READMEs that read right to left.
 RTL = ["he", "ar"]
+# The English README is also the package's description on PyPI, where a
+# relative link resolves against pypi.org and breaks, so it links to GitHub.
+BLOB = "https://github.com/ykuwai/ppt-mcp/blob/main/"
+RAW = "https://raw.githubusercontent.com/ykuwai/ppt-mcp/main/"
 
 
 def text(lang):
@@ -55,7 +59,7 @@ def test_the_rows_of_the_tool_table_add_up_to_its_total():
 
 @pytest.mark.parametrize("lang", sorted(READMES))
 def test_each_links_the_tool_list(lang):
-    assert re.search(r"\((\.\./)?TOOLS\.md\)", text(lang))
+    assert re.search(r"\((\.\./|" + re.escape(BLOB) + r")?TOOLS\.md\)", text(lang))
 
 
 @pytest.mark.parametrize("lang", [lang for lang in READMES if lang != "en"])
@@ -86,7 +90,10 @@ def test_each_has_the_same_language_bar(lang):
         if other == lang:
             assert "<strong>" in body and f"({other})</strong>" in body, f"{READMES[lang]} does not name itself in its language bar"
         else:
-            link = posixpath.relpath(name, posixpath.dirname(READMES[lang]) or ".")
+            if lang == "en":
+                link = BLOB + name
+            else:
+                link = posixpath.relpath(name, posixpath.dirname(READMES[lang]) or ".")
             assert f'href="{link}"' in body, f"{READMES[lang]} does not link to {name}"
             assert f"({other})</a>" in body, f"{READMES[lang]} does not give {name}'s code in its language bar"
 
@@ -118,8 +125,21 @@ def test_each_has_the_same_sections(lang):
 
 @pytest.mark.parametrize("lang", sorted(READMES))
 def test_the_same_pictures_and_examples_are_shown(lang):
-    pictures = sorted(re.findall(r'src="(?:\.\./)?(assets/[^"]+)"', text(lang)))
-    assert pictures == sorted(re.findall(r'src="(assets/[^"]+)"', text("en")))
+    picture = r'src="(?:\.\./|' + re.escape(RAW) + r')?(assets/[^"]+)"'
+    assert sorted(re.findall(picture, text(lang))) == sorted(re.findall(picture, text("en")))
+
+
+def test_the_english_readme_links_only_by_full_address():
+    """PyPI shows the English README with pypi.org as its base, so a relative
+    link or picture there leads nowhere. Every one names its address in full,
+    and each address on this repository names a file that is here."""
+    body = text("en")
+    links = re.findall(r"\]\(([^)\s]+)\)", body) + re.findall(r'(?:src|href)="([^"]+)"', body)
+    for link in links:
+        assert link.startswith(("http", "#", "mailto:")), f"README.md links to {link} relatively"
+        for base in (BLOB, RAW):
+            if link.startswith(base):
+                assert (ROOT / link[len(base):].split("#")[0]).exists(), f"README.md links to {link}"
 
 
 @pytest.mark.parametrize("lang", sorted(READMES))
