@@ -1,0 +1,88 @@
+name: Retry when no Mac was free
+
+# GitHub's Macs are often all taken. A job that gets none within 15 minutes is cancelled
+# ("The job was not acquired by Runner of type hosted"), though nothing is wrong with the change.
+# This runs such a job again until it gets a Mac, up to the run's 20th attempt or for six hours.
+#
+# It acts only when that is all that went wrong: not on a run with a real failure, nor on one that
+# a newer push has replaced. It never checks out or runs a pull request's code, so it is safe for
+# pull requests from forks. GitHub reads this file from the default branch only.
+on:
+  workflow_run:
+    workflows: [Tests, Publish to PyPI]
+    types: [completed]
+
+permissions:
+  actions: write  # to run the jobs again
+  checks: read    # to read why a job was cancelled
+
+# One watcher for each run: a second one waits, then finds nothing left to do.
+concurrency:
+  group: retry-queued-mac-${{ github.event.workflow_run.id }}
+
+jobs:
+  retry:
+    name: Run it again if no Mac was free
+    if: contains(fromJSON('["cancelled", "failure"]'), github.event.workflow_run.conclusion)
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+    steps:
+      - name: Watch the run
+        shell: bash
+        run: |
+          api="repos/$GITHUB_REPOSITORY/actions"
+          # One failed request must not end hours of watching: look again in a minute.
+          again() { echo "GitHub did not answer: trying again in a minute."; sleep 60; }
+          while true; do
+            run=$(gh api "$api/runs/$RUN_ID") || { again; continue; }
+            if [ "$(jq -r .status <<< "$run")" != completed ]; then
+              sleep 60
+              continue
+            fi
+            attempt=$(jq -r .run_attempt <<< "$run")
+            jobs=$(gh api "$api/runs/$RUN_ID/jobs?per_page=100" --jq .jobs) || { again; continue; }
+
+            if jq -e 'any(.[]; .conclusion == "failure" or .conclusion == "timed_out")' <<< "$jobs" > /dev/null; then
+              echo "Attempt $attempt has a real failure: leaving it."
+              exit 0
+            fi
+            # Cancelled before any runner took it, and GitHub says why.
+            unserved=0
+            for id in $(jq -r '.[] | select(.conclusion == "cancelled" and (.runner_id // 0) == 0) | .id' <<< "$jobs"); do
+              why=$(gh api "repos/$GITHUB_REPOSITORY/check-runs/$id/annotations" --jq '.[].message') || { again; continue 2; }
+              if [[ "$why" == *"not acquired by Runner"* ]]; then unserved=$((unserved + 1)); fi
+            done
+            cancelled=$(jq '[.[] | select(.conclusion == "cancelled")] | length' <<< "$jobs")
+            if [ "$unserved" = 0 ]; then
+              echo "Attempt $attempt has no job that waited in vain for a runner: done."
+              exit 0
+            fi
+            if [ "$unserved" != "$cancelled" ]; then
+              echo "Attempt $attempt has a job that was cancelled for another reason: leaving it."
+              exit 0
+            fi
+
+            # An older push's run is not worth a Mac, and running it again could cancel the newer
+            # one. Runs started by hand are each wanted.
+            event=$(jq -r .event <<< "$run")
+            if [ "$event" != workflow_dispatch ]; then
+              newest=$(gh api -X GET "$api/workflows/$(jq -r .workflow_id <<< "$run")/runs" \
+                -f event="$event" -f branch="$(jq -r .head_branch <<< "$run")" -F per_page=30 \
+                | jq --argjson repo "$(jq '.head_repository.id' <<< "$run")" \
+                  '[.workflow_runs[] | select(.head_repository.id == $repo) | .id] | max // 0') || { again; continue; }
+              if [ "$newest" -gt "$RUN_ID" ]; then
+                echo "A newer run ($newest) has replaced this one: leaving it."
+                exit 0
+              fi
+            fi
+            if [ "$attempt" -ge 20 ]; then
+              echo "::error::No Mac was free in $attempt attempts. Run it again later: gh run rerun $RUN_ID --failed"
+              exit 1
+            fi
+            echo "$(date -u +%H:%M) attempt $attempt: no runner for $unserved job(s), running again."
+            gh api -X POST "$api/runs/$RUN_ID/rerun-failed-jobs" > /dev/null || again
+            sleep 60
+          done
