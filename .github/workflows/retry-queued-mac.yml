@@ -34,14 +34,16 @@ jobs:
         shell: bash
         run: |
           api="repos/$GITHUB_REPOSITORY/actions"
+          # One failed request must not end hours of watching: look again in a minute.
+          again() { echo "GitHub did not answer: trying again in a minute."; sleep 60; }
           while true; do
-            run=$(gh api "$api/runs/$RUN_ID")
+            run=$(gh api "$api/runs/$RUN_ID") || { again; continue; }
             if [ "$(jq -r .status <<< "$run")" != completed ]; then
               sleep 60
               continue
             fi
             attempt=$(jq -r .run_attempt <<< "$run")
-            jobs=$(gh api "$api/runs/$RUN_ID/jobs?per_page=100" --jq .jobs)
+            jobs=$(gh api "$api/runs/$RUN_ID/jobs?per_page=100" --jq .jobs) || { again; continue; }
 
             if jq -e 'any(.[]; .conclusion == "failure" or .conclusion == "timed_out")' <<< "$jobs" > /dev/null; then
               echo "Attempt $attempt has a real failure: leaving it."
@@ -50,7 +52,7 @@ jobs:
             # Cancelled before any runner took it, and GitHub says why.
             unserved=0
             for id in $(jq -r '.[] | select(.conclusion == "cancelled" and (.runner_id // 0) == 0) | .id' <<< "$jobs"); do
-              why=$(gh api "repos/$GITHUB_REPOSITORY/check-runs/$id/annotations" --jq '.[].message')
+              why=$(gh api "repos/$GITHUB_REPOSITORY/check-runs/$id/annotations" --jq '.[].message') || { again; continue 2; }
               if [[ "$why" == *"not acquired by Runner"* ]]; then unserved=$((unserved + 1)); fi
             done
             if [ "$unserved" = 0 ]; then
@@ -65,7 +67,7 @@ jobs:
               newest=$(gh api -X GET "$api/workflows/$(jq -r .workflow_id <<< "$run")/runs" \
                 -f event="$event" -f branch="$(jq -r .head_branch <<< "$run")" -F per_page=30 \
                 | jq --argjson repo "$(jq '.head_repository.id' <<< "$run")" \
-                  '[.workflow_runs[] | select(.head_repository.id == $repo) | .id] | max')
+                  '[.workflow_runs[] | select(.head_repository.id == $repo) | .id] | max') || { again; continue; }
               if [ "$newest" != "$RUN_ID" ]; then
                 echo "A newer run ($newest) has replaced this one: leaving it."
                 exit 0
@@ -76,6 +78,6 @@ jobs:
               exit 1
             fi
             echo "$(date -u +%H:%M) attempt $attempt: no runner for $unserved job(s), running again."
-            gh api -X POST "$api/runs/$RUN_ID/rerun-failed-jobs" > /dev/null
+            gh api -X POST "$api/runs/$RUN_ID/rerun-failed-jobs" > /dev/null || again
             sleep 60
           done
