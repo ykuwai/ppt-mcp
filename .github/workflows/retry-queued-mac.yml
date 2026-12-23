@@ -55,8 +55,13 @@ jobs:
               why=$(gh api "repos/$GITHUB_REPOSITORY/check-runs/$id/annotations" --jq '.[].message') || { again; continue 2; }
               if [[ "$why" == *"not acquired by Runner"* ]]; then unserved=$((unserved + 1)); fi
             done
+            cancelled=$(jq '[.[] | select(.conclusion == "cancelled")] | length' <<< "$jobs")
             if [ "$unserved" = 0 ]; then
               echo "Attempt $attempt has no job that waited in vain for a runner: done."
+              exit 0
+            fi
+            if [ "$unserved" != "$cancelled" ]; then
+              echo "Attempt $attempt has a job that was cancelled for another reason: leaving it."
               exit 0
             fi
 
@@ -67,8 +72,8 @@ jobs:
               newest=$(gh api -X GET "$api/workflows/$(jq -r .workflow_id <<< "$run")/runs" \
                 -f event="$event" -f branch="$(jq -r .head_branch <<< "$run")" -F per_page=30 \
                 | jq --argjson repo "$(jq '.head_repository.id' <<< "$run")" \
-                  '[.workflow_runs[] | select(.head_repository.id == $repo) | .id] | max') || { again; continue; }
-              if [ "$newest" != "$RUN_ID" ]; then
+                  '[.workflow_runs[] | select(.head_repository.id == $repo) | .id] | max // 0') || { again; continue; }
+              if [ "$newest" -gt "$RUN_ID" ]; then
                 echo "A newer run ($newest) has replaced this one: leaving it."
                 exit 0
               fi
