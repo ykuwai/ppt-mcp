@@ -20,6 +20,7 @@ this repository), so the templates here can build an earlier tag too.
 import argparse
 import base64
 import hashlib
+import http.client
 import io
 import json
 import os
@@ -29,6 +30,7 @@ import stat
 import subprocess
 import sys
 import tarfile
+import time
 import tomllib
 import urllib.request
 from pathlib import Path
@@ -81,9 +83,17 @@ def portable_python(key, work):
 
 
 def fetch(url):
-    print("+ fetch", url, flush=True)
-    with urllib.request.urlopen(url, timeout=60) as response:
-        return response.read()
+    """What `url` answers, asked up to four times: a release waits on this."""
+    for wait in (5, 20, 60, None):
+        print("+ fetch", url, flush=True)
+        try:
+            with urllib.request.urlopen(url, timeout=60) as response:
+                return response.read()
+        except (OSError, http.client.HTTPException) as e:
+            if wait is None:
+                sys.exit(f"could not fetch {url}: {e}")
+            print(f"{e}: trying again in {wait} s", flush=True)
+            time.sleep(wait)
 
 
 def icons(version, target):
@@ -166,7 +176,7 @@ def main():
 
     overrides = []
     if OVERRIDES.get(args.platform):
-        (dist / "overrides.txt").write_text("\n".join(OVERRIDES[args.platform]) + "\n")
+        (dist / "overrides.txt").write_text("\n".join(OVERRIDES[args.platform]) + "\n", encoding="utf-8")
         overrides = ["--overrides", dist / "overrides.txt"]
         print(f"overrides for {args.platform}: {', '.join(OVERRIDES[args.platform])}")
     run("uv", "pip", "install", "--quiet", "--no-build", "--target", site,

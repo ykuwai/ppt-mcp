@@ -37,6 +37,11 @@ def test_crlf_notes(tmp_path):
     assert put(tmp_path, f"Intro\n\n{OLD}\n\nLater\n", newline="\r\n") == f"Intro\n\n{NEW}\n\nLater\n"
 
 
+def test_spaces_after_the_markers(tmp_path):
+    old = OLD.replace("-->", "-->  ")
+    assert put(tmp_path, f"Intro\n\n{old}\n\nLater\n") == f"Intro\n\n{NEW}\n\nLater\n"
+
+
 def test_a_stray_opening_marker_is_not_taken(tmp_path):
     before = "Mentions <!-- files --> inline.\n<!-- files -->\n\nIntro\n\n"
     assert put(tmp_path, before + OLD + "\n") == before + NEW + "\n"

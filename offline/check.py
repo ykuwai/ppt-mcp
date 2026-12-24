@@ -59,15 +59,19 @@ if sys.platform == "darwin":
     step("VBA add-in", add_in)
 
 if (HERE / "icons").is_dir():
-    from ppt_com import advanced_ops
-    from utils.download import open_url
+    def icon_search():
+        from ppt_com import advanced_ops
+
+        return "home: " + ", ".join(i["name"] for i in advanced_ops._search_icons("home", 3))
 
     def icon_file():
+        from ppt_com import advanced_ops
+        from utils.download import open_url
+
         with open_url(f"{advanced_ops.ICON_PACKAGE_BASE}/outlined/home.svg", "read an icon") as svg:
             return f"home.svg, {len(svg.read())} bytes, from {advanced_ops.ICON_PACKAGE_BASE}"
 
-    step("icon search", lambda: "home: " + ", ".join(
-        i["name"] for i in advanced_ops._search_icons("home", 3)))
+    step("icon search", icon_search)
     step("icon file", icon_file)
 else:
     print("      icons: this version downloads them, so they need a network")

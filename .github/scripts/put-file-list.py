@@ -11,7 +11,7 @@ import sys
 
 # Each marker on a line of its own, the opener the last one before the closer,
 # so a stray opener earlier in the notes is not taken.
-BLOCK = re.compile(r"^<!-- files -->\n(?:(?!^<!-- files -->$).)*?^<!-- /files -->$", re.S | re.M)
+BLOCK = re.compile(r"^<!-- files -->[ \t]*\n(?:(?!^<!-- files -->[ \t]*$).)*?^<!-- /files -->[ \t]*$", re.S | re.M)
 
 # Notes edited in the browser can come back with CRLF line ends.
 with open(sys.argv[1], encoding="utf-8", newline="") as f:

@@ -18,6 +18,7 @@ from pathlib import Path
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
+TIMEOUT = 120  # seconds; a start takes a few
 CATALOG = ["ppt_describe", "ppt_run", "ppt_run_steps"]
 
 
@@ -56,4 +57,7 @@ async def main(bundle: Path):
 
 
 if __name__ == "__main__":
-    asyncio.run(main(Path(sys.argv[1]).resolve()))
+    try:
+        asyncio.run(asyncio.wait_for(main(Path(sys.argv[1]).resolve()), TIMEOUT))
+    except TimeoutError:
+        sys.exit(f"FAIL: no full answer from the server within {TIMEOUT} s; what it logged is above")
