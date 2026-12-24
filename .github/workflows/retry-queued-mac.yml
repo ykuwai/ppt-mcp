@@ -9,7 +9,7 @@ name: Retry when no Mac was free
 # pull requests from forks. GitHub reads this file from the default branch only.
 on:
   workflow_run:
-    workflows: [Tests, Publish to PyPI]
+    workflows: [Tests, "Offline bundles", Publish to PyPI]
     types: [completed]
 
 permissions:

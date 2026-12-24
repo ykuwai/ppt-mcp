@@ -1,28 +1,134 @@
 name: Publish to PyPI
 
-# Trigger: when a version tag (e.g. v1.2.3) is pushed to main
+# Trigger: a version tag (e.g. v1.2.3) pushed on develop. It releases that
+# version: the tests, the three offline bundles built and started on their own
+# platforms, the package on PyPI, then the files on its GitHub release: the
+# three bundles and the version's source code, each with the version in its
+# name, and their checksums.
+#
+# A release that exists, such as one written by hand, keeps its title and its
+# notes: the files are attached, and a list of them goes at the end of the
+# notes, or in the place of the list a run before put there. Without one, a
+# release is made with GitHub's notes, to edit afterwards.
+#
+# Run by hand with a tag, it does the files alone (nothing is published to PyPI
+# again): for releases made before this workflow did, or to replace a release's
+# files. With "all" for the tag, it starts one such run for every release, side
+# by side, so one that fails can be run again on its own.
+#
+# The file name matters: PyPI's trusted publisher for this project names
+# publish.yml and the pypi environment.
 on:
   push:
     tags:
       - 'v[0-9]*.[0-9]*.[0-9]*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag whose release gets its files, such as v1.0.0, or all for every release"
+        type: string
+        required: true
+
+permissions:
+  contents: read
 
 jobs:
   # ------------------------------------------------------------------ #
-  # Job 0: Gate the release on the same tests PRs run
+  # By hand with "all": one run of this workflow for each release.
+  # Every other job is skipped in the run that starts them.
+  # ------------------------------------------------------------------ #
+  every-tag:
+    name: Start a run for every release
+    if: github.event_name == 'workflow_dispatch' && inputs.tag == 'all'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REF: ${{ github.ref_name }}
+    steps:
+      - name: Start them
+        shell: bash  # with pipefail, so a failed listing stops here
+        run: |
+          tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.draft | not) | .tag_name' \
+                 | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V)
+          failed=""
+          for tag in $tags; do
+            echo "Starting $tag"
+            gh workflow run publish.yml --repo "$GITHUB_REPOSITORY" --ref "$REF" -f tag="$tag" \
+              || failed="$failed $tag"
+          done
+          if [ -n "$failed" ]; then
+            echo "::error::Not started:$failed"
+            exit 1
+          fi
+
+  # ------------------------------------------------------------------ #
+  # Job 0: The tag and pyproject.toml name one version
+  # ------------------------------------------------------------------ #
+  version:
+    name: The tag names the package's version
+    if: github.event_name == 'push' || inputs.tag != 'all'
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      version: ${{ steps.tag.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - id: tag
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          # Release versions only: a pre-release (v1.2.0-rc1) would need its
+          # own handling of Latest and of the notes' range, which this has not.
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::$TAG is not a release tag such as v1.2.3 (pre-releases are not published by this workflow)."
+            exit 1
+          fi
+          git fetch --quiet --depth=1 origin "+refs/tags/$TAG:refs/tags/$TAG" \
+            || { echo "::error::There is no tag $TAG."; exit 1; }
+          version=$(grep -m1 '^version = ' pyproject.toml | cut -d'"' -f2)
+          if [ "v$version" != "$TAG" ]; then
+            echo "::error::Tag $TAG, but pyproject.toml says $version."
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  # ------------------------------------------------------------------ #
+  # Job 1: Gate the release on the same tests PRs run
   # ------------------------------------------------------------------ #
   test:
     name: Tests
+    needs: version
+    if: github.event_name == 'push'
     uses: ./.github/workflows/test.yml
 
   # ------------------------------------------------------------------ #
-  # Job 1: Build the wheel and sdist
+  # Job 2: The offline bundles, each started on its own platform
+  # ------------------------------------------------------------------ #
+  bundles:
+    name: Offline bundles
+    needs: version
+    uses: ./.github/workflows/bundles.yml
+    with:
+      ref: ${{ needs.version.outputs.tag }}
+
+  # ------------------------------------------------------------------ #
+  # Job 3: Build the wheel and sdist
   # ------------------------------------------------------------------ #
   build:
     name: Build distribution packages
-    needs: test
+    needs: [version, test]
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.version.outputs.tag }}
 
       - name: Install uv
         uses: astral-sh/setup-uv@v5
@@ -40,11 +146,14 @@ jobs:
           path: dist/
 
   # ------------------------------------------------------------------ #
-  # Job 2: Publish to PyPI via Trusted Publishing (OIDC — no token needed)
+  # Job 4: Publish to PyPI via Trusted Publishing (OIDC — no token needed)
   # ------------------------------------------------------------------ #
   publish:
     name: Publish to PyPI
-    needs: build
+    # Only once the bundles work too, so PyPI never gets a version whose
+    # GitHub release cannot follow.
+    needs: [build, bundles]
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     environment:
       name: pypi
@@ -63,3 +172,96 @@ jobs:
 
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
+
+  # ------------------------------------------------------------------ #
+  # Job 5: The GitHub release, with the bundles and the source attached
+  # ------------------------------------------------------------------ #
+  release:
+    name: GitHub release
+    needs: [version, bundles, publish]
+    # After PyPI on a tag; on its own when run by hand (publish is skipped).
+    if: >-
+      always() && needs.bundles.result == 'success' &&
+      (needs.publish.result == 'success' ||
+       (github.event_name == 'workflow_dispatch' && needs.publish.result == 'skipped'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.version.outputs.tag }}
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.version.outputs.tag }}
+      # The scripts come from the commit this workflow runs on, so an earlier
+      # tag is released with today's.
+      - uses: actions/checkout@v4
+        with:
+          path: kit
+          sparse-checkout: .github/scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: offline-bundles
+          path: out
+      - name: Create or update the release
+        run: |
+          git fetch --quiet --depth=1 origin "+refs/tags/$TAG:refs/tags/$TAG"
+          name=$(grep -m1 '^name = ' pyproject.toml | cut -d'"' -f2)
+
+          # The source of this version, from the tag, as one folder
+          # <name>-<version>; then the checksums of every file attached.
+          files="$name-$VERSION-offline-win-x64.tar.gz $name-$VERSION-offline-win-arm64.tar.gz $name-$VERSION-offline-macos-arm64.tar.gz $name-$VERSION-source.tar.gz"
+          git archive --format=tar.gz --prefix="$name-$VERSION/" -o "out/$name-$VERSION-source.tar.gz" "$TAG"
+          # Exactly these four, so nothing stray is attached or checksummed.
+          if [ "$(cd out && ls -- *.tar.gz | sort)" != "$(echo $files | tr ' ' '\n' | sort)" ]; then
+            echo "::error::out/ should hold exactly: $files"; ls out; exit 1
+          fi
+          (cd out && sha256sum -- $files > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          assets=$(for f in $files SHA256SUMS.txt; do echo "out/$f"; done)
+
+          {
+            echo "<!-- files -->"
+            echo "**Offline bundles**: Python 3.12 with the server and everything it needs installed, for a computer without a network or uv. Each has a README.txt with the steps."
+            echo
+            echo "- \`$name-$VERSION-offline-win-x64.tar.gz\`: Windows x64"
+            echo "- \`$name-$VERSION-offline-win-arm64.tar.gz\`: Windows on ARM (Snapdragon PCs, Windows in Parallels on Apple silicon)"
+            echo "- \`$name-$VERSION-offline-macos-arm64.tar.gz\`: macOS on Apple silicon"
+            echo
+            echo "**Source**: \`$name-$VERSION-source.tar.gz\`, this version's source code."
+            echo
+            echo "\`SHA256SUMS.txt\` has the checksums of these files."
+            echo "<!-- /files -->"
+          } > bundles.md
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "The release $TAG exists: putting its files and the list of them on it."
+            gh release view "$TAG" --json body -q .body > old-notes.md
+            python3 kit/.github/scripts/put-file-list.py old-notes.md bundles.md > notes.md
+            gh release upload "$TAG" $assets --clobber
+            gh release edit "$TAG" --notes-file notes.md
+            # The release must now hold every new file. Another one, such as
+            # something attached by hand, is left and only named.
+            gh release view "$TAG" --json assets -q '.assets[].name' | sort > have.txt
+            echo $files SHA256SUMS.txt | tr ' ' '\n' | sort > want.txt
+            missing=$(comm -13 have.txt want.txt); other=$(comm -23 have.txt want.txt)
+            if [ -n "$other" ]; then echo "::warning::$TAG also holds:" $other; fi
+            if [ -n "$missing" ]; then echo "::error::$TAG lacks:" $missing; exit 1; fi
+            exit 0
+          fi
+          # Release versions only (v1.2.3, not v1.2.3-rc1), in version order.
+          tags=$(git ls-remote --tags --refs origin 'v*' | sed 's|.*refs/tags/||' \
+                 | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V)
+          # Latest only if no tag names a later version, so making a release
+          # for an old tag leaves the newest one marked Latest.
+          newest=$(echo "$tags" | tail -1)
+          latest=$([ "$newest" = "$TAG" ] && echo true || echo false)
+          # The notes cover what changed since the tag before this one, so
+          # releases made later for old tags read the same in any order.
+          previous=$(echo "$tags" | grep -x -B1 -F "$TAG" | grep -v -x -F "$TAG" || true)
+          gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$TAG" \
+            ${previous:+-f previous_tag_name="$previous"} --jq .body > notes.md
+          { echo; cat bundles.md; } >> notes.md
+          gh release create "$TAG" $assets --verify-tag --latest="$latest" \
+            --title "$VERSION" --notes-file notes.md
