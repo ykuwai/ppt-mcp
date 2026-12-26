@@ -107,6 +107,10 @@ Ou use a configuração JSON padrão acima em `.codex/config.json`.
 code --add-mcp '{"name":"powerpoint","command":"uvx","args":["ppt-mcp"]}'
 ```
 
+### Sem acesso à rede
+
+Para um computador sem rede ou sem uv, baixe nas [versões publicadas](https://github.com/ykuwai/ppt-mcp/releases) o pacote offline correspondente: Windows x64, Windows em ARM ou macOS com Apple Silicon. Ele traz o Python, o servidor e tudo o que é necessário, e os passos estão no `README.txt` incluído.
+
 ### A partir do código-fonte
 
 ```bash

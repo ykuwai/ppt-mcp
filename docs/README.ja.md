@@ -107,6 +107,10 @@ args = ["ppt-mcp"]
 code --add-mcp '{"name":"powerpoint","command":"uvx","args":["ppt-mcp"]}'
 ```
 
+### オフラインで使う
+
+ネットワークや uv が使えないパソコンでは、[リリースページ](https://github.com/ykuwai/ppt-mcp/releases)からオフライン版をダウンロードしてください。Windows x64、Windows on ARM、macOS（Apple Silicon）用があります。Python、サーバー、必要なものがすべて入っていて、手順は同梱の `README.txt` にあります。
+
 ### ソースから実行
 
 ```bash

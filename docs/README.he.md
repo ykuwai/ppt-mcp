@@ -109,6 +109,10 @@ args = ["ppt-mcp"]
 code --add-mcp '{"name":"powerpoint","command":"uvx","args":["ppt-mcp"]}'
 ```
 
+### בלי רשת
+
+למחשב בלי רשת או בלי uv, מורידים מ[דף הגרסאות](https://github.com/ykuwai/ppt-mcp/releases) את החבילה הלא מקוונת המתאימה: Windows x64,‏ Windows על ARM או macOS על Apple Silicon. יש בה Python, השרת וכל מה שהוא צריך, והשלבים מפורטים בקובץ `README.txt` שבתוכה.
+
 ### מקוד המקור
 
 ```bash

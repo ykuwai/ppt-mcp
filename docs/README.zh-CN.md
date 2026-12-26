@@ -107,6 +107,10 @@ args = ["ppt-mcp"]
 code --add-mcp '{"name":"powerpoint","command":"uvx","args":["ppt-mcp"]}'
 ```
 
+### 离线使用
+
+如果电脑无法联网或没有 uv，请从[发布页面](https://github.com/ykuwai/ppt-mcp/releases)下载对应的离线包：Windows x64、Windows on ARM 或 macOS（Apple Silicon）。其中包含 Python、服务器及其所需的一切，安装步骤见包内的 `README.txt`。
+
 ### 从源码运行
 
 ```bash
