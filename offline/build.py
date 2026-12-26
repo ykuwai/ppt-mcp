@@ -75,7 +75,11 @@ def run(*args, cwd=None, capture=False):
 def portable_python(key, work):
     """The python-build-standalone CPython for `key`, as uv installs it."""
     store = work / "pythons"
-    run("uv", "python", "install", f"cpython-{PYTHON}-{key}-none", "--install-dir", store)
+    # Without these, uv links this Python, often another platform's, as
+    # python3.12 in the builder's own ~/.local/bin, and on Windows puts it in
+    # the registry.
+    run("uv", "python", "install", "--no-bin", "--no-registry",
+        f"cpython-{PYTHON}-{key}-none", "--install-dir", store)
     found = sorted(p for p in store.glob(f"cpython-{PYTHON}.*-{key}-none") if p.is_dir())
     if not found:
         sys.exit(f"uv installed no CPython {PYTHON} for {key} in {store}")
