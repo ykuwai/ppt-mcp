@@ -4,12 +4,12 @@ Handles adding, listing, and managing presentation sections.
 Sections group slides into logical units for organization.
 """
 
-import json
 import logging
 from typing import Optional
 
 from pydantic import BaseModel, Field, ConfigDict
 
+from utils.answers import to_json
 from utils.offload import run_offloaded
 from backend import ppt
 
@@ -187,9 +187,9 @@ def add_section(params: AddSectionInput) -> str:
             _add_section_impl,
             params.name, params.slide_index,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to add section: {str(e)}"})
+        return to_json({"error": f"Failed to add section: {str(e)}"})
 
 
 def list_sections() -> str:
@@ -200,9 +200,9 @@ def list_sections() -> str:
     """
     try:
         result = ppt.execute(_list_sections_impl)
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to list sections: {str(e)}"})
+        return to_json({"error": f"Failed to list sections: {str(e)}"})
 
 
 def manage_section(params: ManageSectionInput) -> str:
@@ -220,9 +220,9 @@ def manage_section(params: ManageSectionInput) -> str:
             params.section_index, params.action,
             params.new_name, params.move_to_index,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to manage section: {str(e)}"})
+        return to_json({"error": f"Failed to manage section: {str(e)}"})
 
 
 # ---------------------------------------------------------------------------

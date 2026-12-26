@@ -37,10 +37,10 @@ PowerPoint's UI derives them from where the handles sit, and there is
 nowhere to write one.
 """
 
-import json
 import logging
 import xml.etree.ElementTree as ET
 
+from utils.answers import to_json
 from backend.mac_ae import ppt, slide_at as _slide
 from backend.mac_enums import MsoShapeType
 from backend.unsupported import refusal as _refusal
@@ -128,7 +128,7 @@ def _refuse_for_node_tool(tool_name, slide_index, shape_name, shape_index, detai
     shape = _get_shape(slide, None, shape_name=shape_name, shape_index=shape_index)
     _check_freeform(shape)
 
-    return json.dumps(_refusal(
+    return to_json(_refusal(
         tool_name,
         f"'{shape.name()}' on slide {slide_index} is a freeform and {detail} "
         f"{_NO_NODES}",
@@ -158,14 +158,14 @@ def _edit_path(tool_name, slide_index, shape_name, shape_index, edit, describe):
     # Before the first copy, so a refusal leaves the clipboard alone.
     refused = front_refusal(pres, tool_name, _EDIT_ALTERNATIVES)
     if refused is not None:
-        return json.dumps(refused)
+        return to_json(refused)
 
     clip = Clipboard.take()
     try:
         try:
             package = copy_shape_package(shape, clip, tool_name)
         except Refused as refused:
-            return json.dumps(refused.payload)
+            return to_json(refused.payload)
         try:
             root = ET.fromstring(package.drawing())
             element = _gvml_shapes.only_child(
@@ -173,7 +173,7 @@ def _edit_path(tool_name, slide_index, shape_name, shape_index, edit, describe):
             )
             old_path = _gvml_freeform.read_path(element)
         except PackageError as exc:
-            return json.dumps(_refusal(
+            return to_json(_refusal(
                 tool_name,
                 f"'{name}' reports itself as a freeform, but the path in the "
                 f"package PowerPoint wrote for it could not be read: {exc}. "
@@ -207,7 +207,7 @@ def _edit_path(tool_name, slide_index, shape_name, shape_index, edit, describe):
                 check, _EDIT_ALTERNATIVES,
             )
         except Refused as refused:
-            return json.dumps(refused.payload)
+            return to_json(refused.payload)
         nodes = _gvml_freeform.read_nodes(_gvml_shapes.only_child(
             _canvas.children(_canvas.parse(replaced.package.drawing())), "freeform"
         ))
@@ -216,7 +216,7 @@ def _edit_path(tool_name, slide_index, shape_name, shape_index, edit, describe):
 
     body = {"success": True, "shape_name": replaced.name}
     body.update(describe(old_path, new_path, nodes))
-    return json.dumps(with_warnings(body, clip, replaced.warnings))
+    return to_json(with_warnings(body, clip, replaced.warnings))
 
 
 def _positions(nodes):
@@ -254,12 +254,12 @@ def _build_freeform_impl(slide_index, start_et_int, start_x, start_y, nodes_data
                 _BUILD_ALTERNATIVES,
             )
         except Refused as refused:
-            return json.dumps(refused.payload)
+            return to_json(refused.payload)
     finally:
         clip.restore()
 
     shape = pasted.shape
-    return json.dumps(with_warnings({
+    return to_json(with_warnings({
         "success": True,
         "shape_name": pasted.name,
         "shape_index": shape.z_order_position(),
@@ -287,14 +287,14 @@ def _get_shape_nodes_impl(slide_index, shape_name, shape_index):
         try:
             package = copy_shape_package(shape, clip, "ppt_get_shape_nodes")
         except Refused as refused:
-            return json.dumps(refused.payload)
+            return to_json(refused.payload)
         try:
             element = _gvml_shapes.only_child(
                 _canvas.children(_canvas.parse(package.drawing())), "freeform"
             )
             nodes = _gvml_freeform.read_nodes(element)
         except PackageError as exc:
-            return json.dumps(_refusal(
+            return to_json(_refusal(
                 "ppt_get_shape_nodes",
                 f"'{name}' reports itself as a freeform, but the path in the "
                 f"package PowerPoint wrote for it could not be read: {exc}",
@@ -303,7 +303,7 @@ def _get_shape_nodes_impl(slide_index, shape_name, shape_index):
     finally:
         clip.restore()
 
-    return json.dumps(with_warnings({
+    return to_json(with_warnings({
         "shape_name": name,
         "node_count": len(nodes),
         "nodes": nodes,

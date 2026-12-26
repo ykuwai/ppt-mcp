@@ -40,6 +40,7 @@ except ModuleNotFoundError:
     from mcp.server.fastmcp.exceptions import ToolError
 from pydantic import ValidationError
 
+from utils.answers import to_json
 from utils.arguments import describe_unknown_top_level, describe_validation_error
 from utils.com_wrapper import UndoEntry, call_presentation, call_undo_entry
 from utils.coauthoring import CallCoauthoring, call_coauthoring
@@ -304,7 +305,7 @@ _SDK_PASSES_CALL_TOOL_RESULT = _sdk_passes_call_tool_result()
 def _flag_failure(result):
     """`result` as a tool error (isError true) if the tool answered a failure.
 
-    Every tool answers a failure as json.dumps({"error": ...}), which the SDK
+    Every tool answers a failure as to_json({"error": ...}), which the SDK
     sends as a success. Raising ToolError instead would mark it, but the SDK
     puts "Error executing tool <name>: " in front of the text, and the JSON no
     longer parses. A CallToolResult with isError set keeps the text as it is.
@@ -1071,10 +1072,10 @@ async def tool_ppt_get_slide_preview(params: GetSlidePreviewInput):
     except Exception as e:  # noqa: BLE001 - answered, as every tool does
         # Raised, the reason reached the caller only as far as the client
         # shows the SDK's "Error executing tool" text, and once not at all.
-        return json.dumps({"error": f"Failed to preview slide {params.slide_index}: "
-                                    f"{str(e) or type(e).__name__}"})
+        return to_json({"error": f"Failed to preview slide {params.slide_index}: "
+                                 f"{str(e) or type(e).__name__}"})
     return [Image(data=image_data, format="png"),
-            json.dumps(preview_scale(params.slide_index, image_data, slide_size))]
+            to_json(preview_scale(params.slide_index, image_data, slide_size))]
 
 
 def preview_scale(slide_index, image_data, slide_size):
@@ -1359,7 +1360,7 @@ def _content_of(result):
     if isinstance(result, tuple):  # mcp 1.x: (unstructured, structured)
         result = result[0]
     if isinstance(result, dict):
-        return [json.dumps(result, ensure_ascii=False)]
+        return [to_json(result)]
     return list(result or [])
 
 
@@ -1455,7 +1456,7 @@ async def ppt_describe(names: list[str] | None = None) -> str:
     result = {"tools": found}
     if missing:
         result["unknown"] = missing
-    return json.dumps(result, ensure_ascii=False)
+    return to_json(result)
 
 @mcp.tool(name="ppt_run")
 async def ppt_run(tool: str, params: dict | None = None, presentation: str | None = None):
@@ -1645,7 +1646,7 @@ async def ppt_run_steps(steps: list[dict], presentation: str | None = None,
             summary["error"] = summary["error"].rstrip(".") + (
                 f". Steps before it have landed: fix step {number} and call again "
                 f"with start_from {number}.")
-    summary = json.dumps(summary, ensure_ascii=False)
+    summary = to_json(summary)
     return [summary, *images] if images else summary
 
 
