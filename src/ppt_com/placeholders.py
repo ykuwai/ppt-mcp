@@ -1,11 +1,11 @@
 """Placeholder operations for PowerPoint COM automation."""
 
-import json
 import logging
 from typing import Optional, Union
 
 from pydantic import BaseModel, Field, ConfigDict
 
+from utils.answers import to_json
 from utils.offload import run_offloaded
 from backend import ppt
 from ppt_com.layout_check import report_layout, touched_names
@@ -400,9 +400,9 @@ def list_placeholders(params: ListPlaceholdersInput) -> str:
     """List all placeholders on a slide."""
     try:
         result = ppt.execute(_list_placeholders_impl, params.slide_index)
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 def get_placeholder(params: GetPlaceholderInput) -> str:
@@ -412,9 +412,9 @@ def get_placeholder(params: GetPlaceholderInput) -> str:
             _get_placeholder_impl,
             params.slide_index, params.placeholder_index, params.placeholder_type,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 def set_placeholder_text(params: SetPlaceholderTextInput) -> str:
@@ -426,36 +426,36 @@ def set_placeholder_text(params: SetPlaceholderTextInput) -> str:
             params.placeholder_type, params.text,
         )
         report_layout(result, params.slide_index, touched_names(result))
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 def list_designs(params: ListDesignsInput) -> str:
     """List all designs (slide masters) in the presentation."""
     try:
         result = ppt.execute(_list_designs_impl, params.include_layouts)
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 def list_layouts(params: ListLayoutsInput) -> str:
     """List available slide layouts."""
     try:
         result = ppt.execute(_list_layouts_impl, params.design_index)
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 def get_slide_master_info(params: GetSlideMasterInfoInput) -> str:
     """Get slide master information including theme colors."""
     try:
         result = ppt.execute(_get_slide_master_info_impl, params.design_index)
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 # ---------------------------------------------------------------------------

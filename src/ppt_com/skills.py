@@ -5,11 +5,11 @@ The skills themselves, and the other two ways they are served, are in
 ``utils/skills.py``. This tool never touches PowerPoint.
 """
 
-import json
 from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from utils.answers import to_json
 from utils import skills
 from utils.offload import run_offloaded
 
@@ -35,26 +35,26 @@ def read_skill(params: ReadSkillInput) -> str:
     """List the skills, or answer one skill's file."""
     if params.name is None:
         if params.file is not None:
-            return json.dumps({"error": "file needs name: give the skill it belongs to."})
-        return json.dumps({
+            return to_json({"error": "file needs name: give the skill it belongs to."})
+        return to_json({
             "skills": [{"name": s.name, "description": s.description,
                         "files": [f.path for f in s.files]} for s in skills.skills()],
             "hint": "Read one with name; its SKILL.md links to the files listed.",
-        }, ensure_ascii=False)
+        })
     skill = skills.find(params.name)
     if skill is None:
-        return json.dumps({"error": (
+        return to_json({"error": (
             f"No skill called '{params.name}'. The skills are: "
-            f"{', '.join(s.name for s in skills.skills())}.")}, ensure_ascii=False)
+            f"{', '.join(s.name for s in skills.skills())}.")})
     path = params.file or "SKILL.md"
     # Looked up in the skill's own list of files, never joined to a path.
     found = skill.file(path.lstrip("./") if path.startswith("./") else path)
     if found is None:
-        return json.dumps({"error": (
+        return to_json({"error": (
             f"Skill '{skill.name}' has no file '{path}'. Its files are: "
-            f"{', '.join(f.path for f in skill.files)}.")}, ensure_ascii=False)
-    return json.dumps({"name": skill.name, "file": found.path, "uri": found.uri,
-                       "text": found.text}, ensure_ascii=False)
+            f"{', '.join(f.path for f in skill.files)}.")})
+    return to_json({"name": skill.name, "file": found.path, "uri": found.uri,
+                    "text": found.text})
 
 
 def register_tools(mcp):

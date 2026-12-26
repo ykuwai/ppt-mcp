@@ -50,6 +50,8 @@ Most of what goes wrong shows on one of them only.
 
 ## Files and text
 
+- A tool's JSON answer is written with `utils.answers.to_json`, not `json.dumps`,
+  which turns Japanese and every other non-ASCII character into `\uXXXX`.
 - Read and write text files with `encoding="utf-8"`. On a Japanese Windows the
   default is cp932, and a bare `open()` or `read_text()` fails there only.
 - A change to what a tool does or takes goes into `TOOLS.md`, which is in

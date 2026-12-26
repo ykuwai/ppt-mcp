@@ -4,11 +4,11 @@ Handles adding, listing, modifying, duplicating, deleting shapes,
 and z-order management on PowerPoint slides.
 """
 
-import json
 import logging
 from typing import Literal, Optional, Union
 
 from pydantic import BaseModel, Field, ConfigDict, field_validator, model_validator
+from utils.answers import to_json
 from ppt_com.layout_target import (
     check_target, design_index_field, layout_name_field,
     reaches_layout, slide_index_field, target_of,
@@ -1725,9 +1725,9 @@ def add_shape(params: AddShapeInput) -> str:
             result["warning"] = warn
         if params.layout_name is None:
             report_layout(result, params.slide_index, touched_names(result))
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to add shape: {str(e)}"})
+        return to_json({"error": f"Failed to add shape: {str(e)}"})
 
 
 def add_textbox(params: AddTextboxInput) -> str:
@@ -1759,9 +1759,9 @@ def add_textbox(params: AddTextboxInput) -> str:
             result["warning"] = warn
         if params.layout_name is None:
             report_layout(result, params.slide_index, touched_names(result))
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to add textbox: {str(e)}"})
+        return to_json({"error": f"Failed to add textbox: {str(e)}"})
 
 
 def add_picture(params: AddPictureInput) -> str:
@@ -1786,9 +1786,9 @@ def add_picture(params: AddPictureInput) -> str:
         )
         if params.layout_name is None:
             report_layout(result, params.slide_index, touched_names(result))
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to add picture: {str(e)}"})
+        return to_json({"error": f"Failed to add picture: {str(e)}"})
 
 
 def add_line(params: AddLineInput) -> str:
@@ -1812,9 +1812,9 @@ def add_line(params: AddLineInput) -> str:
         )
         if params.layout_name is None:
             report_layout(result, params.slide_index, touched_names(result))
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to add line: {str(e)}"})
+        return to_json({"error": f"Failed to add line: {str(e)}"})
 
 
 def list_shapes(params: ListShapesInput) -> str:
@@ -1836,9 +1836,9 @@ def list_shapes(params: ListShapesInput) -> str:
             _list_shapes_impl, params.slide_index,
             params.layout_name, params.design_index,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to list shapes: {str(e)}"})
+        return to_json({"error": f"Failed to list shapes: {str(e)}"})
 
 
 def get_shape_info(params: ShapeIdentifierInput) -> str:
@@ -1870,9 +1870,9 @@ def get_shape_info(params: ShapeIdentifierInput) -> str:
             params.slide_index, params.shape_name, params.shape_index,
             params.layout_name, params.design_index,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to get shape info: {str(e)}"})
+        return to_json({"error": f"Failed to get shape info: {str(e)}"})
 
 
 def update_shape(params: UpdateShapeInput) -> str:
@@ -1922,9 +1922,9 @@ def update_shape(params: UpdateShapeInput) -> str:
             )
         if params.layout_name is None:
             report_layout(result, params.slide_index, touched_names(result))
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to update shape: {str(e)}"})
+        return to_json({"error": f"Failed to update shape: {str(e)}"})
 
 
 def delete_shape(params: ShapeIdentifierInput) -> str:
@@ -1942,9 +1942,9 @@ def delete_shape(params: ShapeIdentifierInput) -> str:
             params.slide_index, params.shape_name, params.shape_index,
             params.layout_name, params.design_index,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to delete shape: {str(e)}"})
+        return to_json({"error": f"Failed to delete shape: {str(e)}"})
 
 
 def duplicate_shape(params: ShapeIdentifierInput) -> str:
@@ -1966,9 +1966,9 @@ def duplicate_shape(params: ShapeIdentifierInput) -> str:
         )
         if params.layout_name is None:
             report_layout(result, params.slide_index, touched_names(result))
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to duplicate shape: {str(e)}"})
+        return to_json({"error": f"Failed to duplicate shape: {str(e)}"})
 
 
 def set_shape_zorder(params: SetZOrderInput) -> str:
@@ -1991,7 +1991,7 @@ def set_shape_zorder(params: SetZOrderInput) -> str:
     try:
         cmd = params.command.strip().lower().replace(" ", "_").replace("-", "_")
         if cmd != BEHIND_TEXT and cmd not in ZORDER_CMD_MAP:
-            return json.dumps({
+            return to_json({
                 "error": f"Unknown z-order command '{params.command}'. "
                 f"Use one of: {', '.join(list(ZORDER_CMD_MAP) + [BEHIND_TEXT])}"
             })
@@ -2001,9 +2001,9 @@ def set_shape_zorder(params: SetZOrderInput) -> str:
             BEHIND_TEXT if cmd == BEHIND_TEXT else ZORDER_CMD_MAP[cmd],
             params.layout_name, params.design_index,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to set z-order: {str(e)}"})
+        return to_json({"error": f"Failed to set z-order: {str(e)}"})
 
 
 # ---------------------------------------------------------------------------

@@ -4,12 +4,12 @@ Handles grouping multiple shapes, ungrouping group shapes,
 and inspecting the items within a group.
 """
 
-import json
 import logging
 from typing import Union
 
 from pydantic import BaseModel, Field, ConfigDict
 
+from utils.answers import to_json
 from utils.offload import run_offloaded
 from backend import ppt
 from utils.navigation import goto_slide
@@ -162,9 +162,9 @@ def group_shapes(params: GroupShapesInput) -> str:
             params.slide_index, params.shape_names,
         )
         report_layout(result, params.slide_index, [result.get("group_name")])
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to group shapes: {str(e)}"})
+        return to_json({"error": f"Failed to group shapes: {str(e)}"})
 
 
 def ungroup_shapes(params: UngroupShapesInput) -> str:
@@ -181,9 +181,9 @@ def ungroup_shapes(params: UngroupShapesInput) -> str:
             _ungroup_shapes_impl,
             params.slide_index, params.shape_name_or_index,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to ungroup shapes: {str(e)}"})
+        return to_json({"error": f"Failed to ungroup shapes: {str(e)}"})
 
 
 def get_group_items(params: GetGroupItemsInput) -> str:
@@ -205,9 +205,9 @@ def get_group_items(params: GetGroupItemsInput) -> str:
             _get_group_items_impl,
             params.slide_index, params.shape_name_or_index,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to get group items: {str(e)}"})
+        return to_json({"error": f"Failed to get group items: {str(e)}"})
 
 
 # ---------------------------------------------------------------------------

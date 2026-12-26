@@ -3,12 +3,12 @@
 Handles glow, reflection, and soft edge effects on shapes.
 """
 
-import json
 import logging
 from typing import Literal, Optional, Union
 
 from pydantic import BaseModel, Field, ConfigDict, field_validator
 
+from utils.answers import to_json
 from utils.offload import run_offloaded
 from backend import ppt
 from utils.navigation import goto_slide
@@ -250,9 +250,9 @@ def set_glow(params: SetGlowInput) -> str:
             params.slide_index, params.shape_name_or_index, params.radius,
             params.color, params.transparency, params.target,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 def set_reflection(params: SetReflectionInput) -> str:
@@ -264,9 +264,9 @@ def set_reflection(params: SetReflectionInput) -> str:
             params.reflection_type, params.blur, params.offset,
             params.size, params.transparency, params.target,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 def set_soft_edge(params: SetSoftEdgeInput) -> str:
@@ -276,9 +276,9 @@ def set_soft_edge(params: SetSoftEdgeInput) -> str:
             _set_soft_edge_impl,
             params.slide_index, params.shape_name_or_index, params.radius,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 # ---------------------------------------------------------------------------

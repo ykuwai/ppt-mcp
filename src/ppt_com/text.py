@@ -1,6 +1,5 @@
 """Text content, formatting, and manipulation tools for PowerPoint COM automation."""
 
-import json
 import logging
 import os
 import re
@@ -14,6 +13,7 @@ from pydantic import (
     BaseModel, ConfigDict, Field, StringConstraints,
     field_validator, model_validator,
 )
+from utils.answers import to_json
 from ppt_com.layout_target import (
     check_target, design_index_field, layout_name_field,
     reaches_layout, slide_index_field, target_of,
@@ -2732,9 +2732,9 @@ def set_text(params: SetTextInput) -> str:
             result["warnings"] = sorted(
                 set(result.get("warnings", [])) | set(warnings))
         report_layout(result, params.slide_index, touched_names(result))
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 def get_text(params: GetTextInput) -> str:
@@ -2753,9 +2753,9 @@ def get_text(params: GetTextInput) -> str:
             _get_text_impl, params.slide_index, params.shape_name_or_index,
             params.measure,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 def format_text(params: FormatTextInput) -> str:
@@ -2775,9 +2775,9 @@ def format_text(params: FormatTextInput) -> str:
             result["warning"] = warn
         if params.layout_name is None:
             report_layout(result, params.slide_index, touched_names(result))
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 def format_text_range(params: FormatTextRangeInput) -> str:
@@ -2807,7 +2807,7 @@ def format_text_range(params: FormatTextRangeInput) -> str:
                 result["warnings"] = sorted(
                     set(result.get("warnings", [])) | set(warnings))
             report_layout(result, params.slide_index, touched_names(result))
-            return json.dumps(result)
+            return to_json(result)
 
         result = ppt.execute(
             _format_text_range_impl,
@@ -2823,9 +2823,9 @@ def format_text_range(params: FormatTextRangeInput) -> str:
         if warn:
             result["warning"] = warn
         report_layout(result, params.slide_index, touched_names(result))
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 def set_paragraph_format(params: SetParagraphFormatInput) -> str:
@@ -2840,9 +2840,9 @@ def set_paragraph_format(params: SetParagraphFormatInput) -> str:
         )
         report_layout(result, params.slide_index,
                       touched_names(result) or [params.shape_name_or_index])
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 def set_bullet(params: SetBulletInput) -> str:
@@ -2858,9 +2858,9 @@ def set_bullet(params: SetBulletInput) -> str:
         )
         report_layout(result, params.slide_index,
                       touched_names(result) or [params.shape_name_or_index])
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 def find_replace_text(params: FindReplaceTextInput) -> str:
@@ -2895,9 +2895,9 @@ def find_replace_text(params: FindReplaceTextInput) -> str:
                 changed.setdefault(hit.get("slide_index"), set()).add(hit.get("shape_name"))
             report_layouts(result, {index: sorted(n for n in names if n)
                                     for index, names in changed.items() if index})
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 def set_textframe(params: SetTextframeInput) -> str:
@@ -2911,9 +2911,9 @@ def set_textframe(params: SetTextframeInput) -> str:
             params.orientation, params.vertical_anchor,
         )
         report_layout(result, params.slide_index, touched_names(result))
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 def get_all_text(params: GetAllTextInput) -> str:
@@ -2948,7 +2948,7 @@ def get_all_text(params: GetAllTextInput) -> str:
             abs_path = os.path.abspath(params.output_path)
             with open(abs_path, "w", encoding="utf-8") as f:
                 f.write(text)
-            return json.dumps({
+            return to_json({
                 "status": "success",
                 "output_path": abs_path,
                 "slide_count": slide_count,
@@ -2956,7 +2956,7 @@ def get_all_text(params: GetAllTextInput) -> str:
 
         return text
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 # ---------------------------------------------------------------------------
@@ -3467,9 +3467,9 @@ def check_typography(params: CheckTypographyInput) -> str:
             params.max_chars, params.max_words,
             params.fix, params.max_expand_pt,
         )
-        return json.dumps(result, ensure_ascii=False)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 # ---------------------------------------------------------------------------
