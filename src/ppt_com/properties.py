@@ -4,12 +4,12 @@ Handles getting and setting built-in document properties such as
 title, author, subject, keywords, comments, category, and company.
 """
 
-import json
 import logging
 from typing import Optional
 
 from pydantic import BaseModel, Field, ConfigDict
 
+from utils.answers import to_json
 from utils.offload import run_offloaded
 from backend import ppt
 
@@ -121,9 +121,9 @@ def set_properties(params: SetPropertiesInput) -> str:
             params.keywords, params.comments, params.category,
             params.company,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to set properties: {str(e)}"})
+        return to_json({"error": f"Failed to set properties: {str(e)}"})
 
 
 def get_properties() -> str:
@@ -134,9 +134,9 @@ def get_properties() -> str:
     """
     try:
         result = ppt.execute(_get_properties_impl)
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to get properties: {str(e)}"})
+        return to_json({"error": f"Failed to get properties: {str(e)}"})
 
 
 # ---------------------------------------------------------------------------

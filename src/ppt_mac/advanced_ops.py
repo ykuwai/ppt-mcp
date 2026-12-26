@@ -41,7 +41,6 @@ still recurses, so a PowerPoint that starts answering needs no code change, but
 it says in ``warnings`` that grouped text was probably not reached.
 """
 
-import json
 import logging
 import os
 import shutil
@@ -53,6 +52,7 @@ import urllib.request
 from appscript import k
 from appscript.reference import CommandError
 
+from utils.answers import to_json
 from backend import vba
 from backend.mac_ae import (
     EXPORT_STAGING_DIR,
@@ -1439,7 +1439,7 @@ def _set_default_shape_style_from_shape_impl(slide_index, shape_name_or_index):
     slide = _slide(pres, slide_index)
     shape = _get_shape(slide, shape_name_or_index)
     shape.set_shapes_default_properties()
-    return json.dumps({
+    return to_json({
         "success": True,
         "source_shape": shape.name(),
         "warnings": [_DEFAULT_STYLE_WARNING],
@@ -1484,7 +1484,7 @@ def _set_default_shape_style_impl(
     )
     shapes_now = shapes_of(slide)
     if len(shapes_now) != before + 1:
-        return json.dumps(_refusal(
+        return to_json(_refusal(
             "ppt_set_default_shape_style",
             "PowerPoint reported success but the template shape never arrived "
             "on the slide, which is the silent no-op recorded in MACOS_PORT "
@@ -1528,7 +1528,7 @@ def _set_default_shape_style_impl(
     finally:
         shape.delete()
 
-    return json.dumps({"success": True, "warnings": [_DEFAULT_STYLE_WARNING]})
+    return to_json({"success": True, "warnings": [_DEFAULT_STYLE_WARNING]})
 
 
 # ---------------------------------------------------------------------------

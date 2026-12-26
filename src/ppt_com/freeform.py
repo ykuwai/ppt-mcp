@@ -4,12 +4,12 @@ Provides tools for building freeform (path) shapes using FreeformBuilder
 and editing their nodes via the ShapeNodes COM API.
 """
 
-import json
 import logging
 from typing import Optional
 
 from pydantic import BaseModel, Field, ConfigDict, model_validator
 
+from utils.answers import to_json
 from utils.offload import run_offloaded
 from backend import ppt
 from utils.navigation import goto_slide
@@ -341,7 +341,7 @@ def _build_freeform_impl(slide_index, start_et_int, start_x, start_y, nodes_data
     if shape_name:
         shape.Name = shape_name
 
-    return json.dumps({
+    return to_json({
         "success": True,
         "shape_name": shape.Name,
         "shape_index": shape.ZOrderPosition,
@@ -382,7 +382,7 @@ def _get_shape_nodes_impl(slide_index, shape_name, shape_index):
 
     nodes = _read_nodes(shape)
 
-    return json.dumps({
+    return to_json({
         "shape_name": shape.Name,
         "node_count": len(nodes),
         "nodes": nodes,
@@ -405,7 +405,7 @@ def _set_node_position_impl(slide_index, shape_name, shape_index, node_index, x,
 
     # Re-read actual position via Vertices (node.Points is unreliable in pywin32)
     verts = shape.Vertices
-    return json.dumps({
+    return to_json({
         "success": True,
         "shape_name": shape.Name,
         "node_index": node_index,
@@ -436,7 +436,7 @@ def _insert_node_impl(slide_index, shape_name, shape_index, after_index, seg_int
         # Curve + corner: 8-arg form
         nodes_com.Insert(after_index, seg_int, et_int, x1, y1, x2, y2, x3, y3)
 
-    return json.dumps({
+    return to_json({
         "success": True,
         "shape_name": shape.Name,
         "new_node_count": shape.Nodes.Count,
@@ -456,7 +456,7 @@ def _delete_node_impl(slide_index, shape_name, shape_index, node_index):
         raise ValueError(f"node_index {node_index} out of range (shape has {nodes_com.Count} nodes).")
 
     nodes_com.Delete(node_index)
-    return json.dumps({
+    return to_json({
         "success": True,
         "shape_name": shape.Name,
         "remaining_node_count": shape.Nodes.Count,
@@ -521,7 +521,7 @@ def _set_node_editing_type_impl(slide_index, shape_name, shape_index, node_index
             "editing_type": "inaccessible",
             "note": "Metadata not accessible via COM (control point or closing node).",
         }
-    return json.dumps(_with_nodes(result, shape, old_count))
+    return to_json(_with_nodes(result, shape, old_count))
 
 
 def _set_segment_type_impl(slide_index, shape_name, shape_index, node_index, seg_int):
@@ -545,7 +545,7 @@ def _set_segment_type_impl(slide_index, shape_name, shape_index, node_index, seg
         "node_index": node_index,
         "segment_type": SEGMENT_TYPE_NAMES.get(seg_int, str(seg_int)),
     }
-    return json.dumps(_with_nodes(result, shape, old_count))
+    return to_json(_with_nodes(result, shape, old_count))
 
 
 # ---------------------------------------------------------------------------

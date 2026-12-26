@@ -1,0 +1,5 @@
+#!/bin/sh
+# Starts the @NAME@ server from this folder. An MCP client runs this file;
+# it talks over stdin and stdout, so it prints nothing of its own.
+HERE="$(cd "$(dirname "$0")" && pwd)"
+exec "$HERE/python/bin/python3" -I "$HERE/start.py"

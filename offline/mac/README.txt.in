@@ -1,0 +1,78 @@
+@NAME@ @VERSION@, offline bundle for macOS (Apple silicon)
+@RULE@
+
+An MCP server that works in Microsoft PowerPoint on this Mac, in the
+presentation beside you, through PowerPoint's own scripting (Apple Events).
+
+Everything the server needs is in this folder: Python 3.12 for Apple silicon
+(arm64), its packages and the server. Nothing is downloaded to install or run
+it.
+
+@TOOLMODE@
+
+@ICONS@
+
+
+Install
+-------
+
+1. Extract the archive into a folder of your own, for example ~/Tools. It
+   holds one folder, @NAME@-offline, so this makes ~/Tools/@NAME@-offline:
+
+     mkdir -p ~/Tools && tar -xzf @NAME@-@VERSION@-offline-@PLATFORM@.tar.gz -C ~/Tools
+
+   run-@NAME@.sh finds the rest from where it is. A browser marks what it
+   downloads as "from the internet", tar passes the mark on to every file it
+   extracts, and macOS then refuses to run the Python inside. Clear the mark
+   once:
+
+     xattr -dr com.apple.quarantine ~/Tools/@NAME@-offline
+
+   Upgrading from an earlier version: quit the MCP client and delete the old
+   ~/Tools/@NAME@-offline folder first. Extracting over it would leave the
+   old version's files beside the new ones.
+
+2. Run the check, in Terminal:
+
+     ~/Tools/@NAME@-offline/check.command
+
+   (or double-click check.command in Finder). It checks Python, the server,
+   its tools and the icons, without PowerPoint and without a network, and ends
+   with "All good."
+
+3. Add the server to your MCP client.
+
+   Claude Code:
+
+     claude mcp add powerpoint -- ~/Tools/@NAME@-offline/run-@NAME@.sh
+
+   A client configured by JSON (mcp.json, claude_desktop_config.json), with
+   the full path:
+
+     {
+       "mcpServers": {
+         "powerpoint": {
+           "command": "/Users/<you>/Tools/@NAME@-offline/run-@NAME@.sh"
+         }
+       }
+     }
+
+4. Restart the client. The first tool call makes macOS ask whether the app the
+   server runs in (Terminal for Claude Code, Claude for the desktop app) may
+   control "Microsoft PowerPoint": choose Allow. To change it later: System
+   Settings > Privacy & Security > Automation.
+
+
+Settings
+--------
+
+Set them in the client's environment for the server (the "env" of its
+entry). README.md, beside this file, says more about the server.
+
+@SETTINGS@
+
+
+Licences
+--------
+
+@NAME@: MIT. Python: python/lib/python3.12/LICENSE.txt.@ICONLICENCE@

@@ -1,11 +1,11 @@
 """Application-level connection and info tools for PowerPoint COM automation."""
 
-import json
 import logging
 from typing import Optional
 
 from pydantic import BaseModel, Field, ConfigDict
 
+from utils.answers import to_json
 from backend import ppt, handle_com_error
 from utils import coauthoring
 from utils.foreground import shows_powerpoint
@@ -209,9 +209,9 @@ def connect_to_powerpoint(params: ConnectInput) -> str:
         # Attaching/launching is idempotent, so it is safe to re-run
         # wholesale when PowerPoint answers 'busy' (issue #200).
         result = ppt.execute(_connect_impl, params.visible, idempotent=True)
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to connect to PowerPoint: {str(e)}"})
+        return to_json({"error": f"Failed to connect to PowerPoint: {str(e)}"})
 
 
 def get_app_info() -> str:
@@ -225,9 +225,9 @@ def get_app_info() -> str:
     """
     try:
         result = ppt.execute(_get_app_info_impl)
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to get app info: {str(e)}"})
+        return to_json({"error": f"Failed to get app info: {str(e)}"})
 
 
 def get_active_window_info() -> str:
@@ -241,9 +241,9 @@ def get_active_window_info() -> str:
     """
     try:
         result = ppt.execute(_get_active_window_info_impl)
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to get window info: {str(e)}"})
+        return to_json({"error": f"Failed to get window info: {str(e)}"})
 
 
 def list_presentations() -> str:
@@ -257,9 +257,9 @@ def list_presentations() -> str:
     """
     try:
         result = ppt.execute(_list_presentations_impl)
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to list presentations: {str(e)}"})
+        return to_json({"error": f"Failed to list presentations: {str(e)}"})
 
 
 def set_window_state(params: SetWindowStateInput) -> str:
@@ -278,9 +278,9 @@ def set_window_state(params: SetWindowStateInput) -> str:
     """
     try:
         result = ppt.execute(_set_window_state_impl, params.window_state)
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to set window state: {str(e)}"})
+        return to_json({"error": f"Failed to set window state: {str(e)}"})
 
 
 # ---------------------------------------------------------------------------

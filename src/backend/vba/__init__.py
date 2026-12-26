@@ -50,6 +50,8 @@ import uuid
 from pathlib import Path
 from typing import Any, Callable, Optional
 
+from utils.answers import to_json
+
 logger = logging.getLogger(__name__)
 
 HERE = Path(__file__).resolve().parent
@@ -767,7 +769,7 @@ def _noted(result, failure_note: str, recreated_note: str):
         body["warnings"] = list(body["warnings"]) + [recreated_note]
     else:
         return result
-    return json.dumps(body) if as_text else body
+    return to_json(body) if as_text else body
 
 
 def routed(com_impl: Callable, mac_impl: Callable, condition: Callable[[dict], bool]) -> Callable:
