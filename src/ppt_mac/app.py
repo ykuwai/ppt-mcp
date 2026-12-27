@@ -14,6 +14,7 @@ which PowerPoint for Mac does not script.
 import logging
 from typing import Optional
 
+from backend.mac_autosave import autosaved
 from backend.mac_ae import count, elements, is_missing, ppt, shapes_of
 from backend.unsupported import refusal
 
@@ -167,6 +168,11 @@ def _list_presentations_impl() -> dict:
             "read_only": bool(pres.read_only()),
             "saved": bool(pres.saved()),
         })
+    on = autosaved(p["full_name"] for p in presentations)
+    for entry in presentations:
+        if entry["full_name"] in on:
+            del entry["saved"]
+            entry["autosave"] = True
     return {"presentations": presentations, "count": len(presentations)}
 
 

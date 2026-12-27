@@ -16,7 +16,7 @@ from utils.color import int_to_hex
 from backend import ppt, quit_if_ours
 from utils.onedrive import resolve_local_path
 from utils.com_wrapper import pywintypes
-from utils import coauthoring
+from utils import autosave, coauthoring
 from ppt_com.constants import (
     msoTrue,
     msoFalse,
@@ -477,6 +477,7 @@ def _open_presentation_impl(
         "slides_count": pres.Slides.Count,
         "read_only": int(pres.ReadOnly) == -1,  # msoTrue=-1; bool() misidentifies msoCTrue(1)
         "activated": activate,
+        **autosave.autosave_field(pres),
         **_coauthoring_field(pres),
     }
 
@@ -708,7 +709,7 @@ def _get_presentation_info_impl(
         "path": pres.Path,
         "slides_count": pres.Slides.Count,
         "read_only": int(pres.ReadOnly) == -1,  # msoTrue=-1; bool() misidentifies msoCTrue(1)
-        "saved": bool(pres.Saved),
+        **autosave.save_state(pres),
         "slide_width": page.SlideWidth,
         "slide_height": page.SlideHeight,
         "slide_width_inches": round(page.SlideWidth / 72.0, 3),

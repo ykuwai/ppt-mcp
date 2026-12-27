@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field, ConfigDict
 
 from utils.answers import to_json
 from backend import ppt, handle_com_error
-from utils import coauthoring
+from utils import autosave, coauthoring
 from utils.foreground import shows_powerpoint
 from ppt_com.constants import WINDOW_STATE_NAMES, ppSelectionNone, ppSelectionSlides, ppSelectionShapes, ppSelectionText
 
@@ -135,7 +135,7 @@ def _list_presentations_impl() -> dict:
             "path": p.Path,
             "slides_count": p.Slides.Count,
             "read_only": int(p.ReadOnly) == -1,  # msoTrue=-1; bool() misidentifies msoCTrue(1)
-            "saved": bool(p.Saved),
+            **autosave.save_state(p),
         })
         try:
             state = coauthoring.status(p)

@@ -41,6 +41,7 @@ from appscript import app, its, k, mactypes  # noqa: F401  (re-exported for tool
 from appscript.reference import CommandError, Reference
 
 from backend import vba
+from backend.mac_autosave import autosave_of
 
 # Only for the cancellation contract. `utils.com_wrapper` imports nothing from
 # this package, so this direction is safe, and the module is importable on any
@@ -1186,6 +1187,7 @@ class PowerPointAppleEventWrapper:
             "name": pres.name(),
             "full_name": full_name,
             "index": index,
+            **autosave_of(full_name),
         }
 
     def ensure_presentation(self) -> Any:

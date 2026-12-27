@@ -48,6 +48,7 @@ from backend.mac_ae import (
     resolve_presentation as _resolve_presentation,
 )
 from backend import quit_if_ours
+from backend.mac_autosave import autosave_of
 from backend.unsupported import refusal
 from backend.mac_enums import PpSaveAsFileType, to_keyword
 from ppt_com.constants import ppSaveAsOpenXMLPresentation
@@ -434,6 +435,7 @@ def _open_presentation_impl(
         "slides_count": count(pres.slides),
         "read_only": actual_read_only,
         "activated": activate,
+        **autosave_of(full_name),
     }
     if warnings:
         result["warning"] = " ".join(warnings)
@@ -1000,7 +1002,7 @@ def _get_presentation_info_impl(
         "path": None if is_missing(path) else path,
         "slides_count": count(pres.slides),
         "read_only": bool(pres.read_only()),
-        "saved": bool(pres.saved()),
+        **(autosave_of(full_name) or {"saved": bool(pres.saved())}),
         "slide_width": slide_width,
         # There is no slide height in `page setup`, so this comes from the
         # slide master.
