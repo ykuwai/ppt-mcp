@@ -108,3 +108,46 @@ def test_the_mac_list_says_which_decks_autosave(bridge, monkeypatch):
     assert first["autosave"] is True and "saved" not in first
     assert second["saved"] is False and "autosave" not in second
     assert len(bridge) == 1
+
+
+@windows_only
+@pytest.mark.parametrize("on, expected", [(True, {"autosave": True}), (False, {"saved": False})])
+def test_the_windows_info_says_it(monkeypatch, on, expected):
+    from ppt_com import presentation as mod
+
+    deck = _com_deck(URL, on)
+    deck.PageSetup.SlideWidth, deck.PageSetup.SlideHeight = 960, 540
+    monkeypatch.setattr(mod.ppt, "_get_app_impl", MagicMock())
+    monkeypatch.setattr(mod, "_resolve_presentation", lambda app, **which: deck)
+    monkeypatch.setattr(mod, "resolve_local_path", lambda name: None)
+    info = mod._get_presentation_info_impl(None, None)
+    assert {k: info[k] for k in ("autosave", "saved") if k in info} == expected
+
+
+@windows_only
+def test_activating_a_deck_on_windows_says_it():
+    from utils.com_wrapper import PowerPointCOMWrapper
+
+    wrapper = PowerPointCOMWrapper()
+    deck = _com_deck(URL, True)
+    wrapper._get_app_impl = lambda: SimpleNamespace(
+        Presentations=MagicMock(side_effect=lambda i: deck, Count=1))
+    assert wrapper._set_target_pres_impl(1)["autosave"] is True
+
+
+@mac_only
+@pytest.mark.parametrize("name, expected", [(URL, {"autosave": True}), (LOCAL, {"saved": False})])
+def test_the_mac_info_says_it(bridge, monkeypatch, name, expected):
+    from ppt_mac import presentation as mod
+
+    deck = MagicMock()
+    deck.full_name.return_value = name
+    deck.saved.return_value = False
+    deck.page_setup.slide_width.return_value = 960
+    deck.slide_master.height.return_value = 540
+    monkeypatch.setattr(mod.ppt, "_get_app_impl", MagicMock())
+    monkeypatch.setattr(mod, "_resolve_presentation", lambda app, **which: deck)
+    monkeypatch.setattr(mod, "resolve_local_path", lambda name: None)
+    monkeypatch.setattr(mod, "count", lambda _: 1)
+    info = mod._get_presentation_info_impl(None, None)
+    assert {k: info[k] for k in ("autosave", "saved") if k in info} == expected

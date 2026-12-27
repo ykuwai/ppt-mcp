@@ -499,7 +499,7 @@ mcp = _PowerPointServer(
 
 ## Shared files
 
-On Windows, a presentation opened from a server (SharePoint, OneDrive) can be edited by other people at the same time. PowerPoint takes in their saved changes only when the file is saved: tools do that before they run whenever nothing here is unsaved, and `ppt_save_presentation` always does. Results for such a file carry `coauthoring`: `pending_updates` = changes of others are waiting, `merged_updates` = they were just merged (re-read before relying on slide indices; a writing call whose slides or shapes the merge moved is refused without changes). A `conflict` means both sides changed the same object; unless it was resolved (`overwritten` then lists this copy's version), PowerPoint asks the user in a dialog. Save after each finished step so that conflicts stay small; a deck with `autosave: true` does that itself.
+On Windows, a presentation opened from a server (SharePoint, OneDrive) can be edited by other people at the same time. PowerPoint takes in their saved changes only when the file is saved: tools do that before they run whenever nothing here is unsaved, and `ppt_save_presentation` always does. Results for such a file carry `coauthoring`: `pending_updates` = changes of others are waiting, `merged_updates` = they were just merged (re-read before relying on slide indices; a writing call whose slides or shapes the merge moved is refused without changes). A `conflict` means both sides changed the same object; unless it was resolved (`overwritten` then lists this copy's version), PowerPoint asks the user in a dialog. Save after each finished step so that conflicts stay small.
 
 ## Key tools
 
