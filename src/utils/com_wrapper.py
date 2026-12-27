@@ -23,7 +23,7 @@ from queue import Empty, Queue
 from typing import Any, Callable, Optional
 from urllib.parse import unquote
 
-from utils import coauthoring, held_refs
+from utils import autosave, coauthoring, held_refs
 from utils.foreground import Foreground, run_keeping_foreground
 
 logger = logging.getLogger(__name__)
@@ -1469,6 +1469,7 @@ class PowerPointCOMWrapper:
             "name": pres.Name,
             "full_name": pres.FullName,
             "index": index,
+            **autosave.autosave_field(pres),
         }
         state = coauthoring.status(pres, with_count=True)
         if state is not None:
