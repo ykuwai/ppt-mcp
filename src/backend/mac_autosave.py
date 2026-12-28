@@ -11,6 +11,7 @@ import logging
 
 from backend import vba
 from utils.autosave import autosave_field
+from utils.com_wrapper import composed
 
 logger = logging.getLogger(__name__)
 
@@ -27,7 +28,7 @@ def _may_autosave(full_name) -> bool:
 def _names_impl() -> set:
     app = vba.current().app
     decks = [app.Presentations(i) for i in range(1, app.Presentations.Count + 1)]
-    return {deck.FullName for deck in decks if autosave_field(deck)}
+    return {composed(deck.FullName) for deck in decks if autosave_field(deck)}
 
 
 def autosaved(full_names) -> set:
@@ -36,7 +37,8 @@ def autosaved(full_names) -> set:
     if not asked or not vba.ENABLED:
         return set()
     try:
-        return asked & vba.run(_names_impl)
+        on = vba.run(_names_impl)
+        return {name for name in asked if composed(name) in on}
     except Exception:  # noqa: BLE001 - not known is answered like off
         logger.debug("AutoSave could not be read through the VBA bridge", exc_info=True)
         return set()

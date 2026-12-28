@@ -51,6 +51,7 @@ from pathlib import Path
 from typing import Any, Callable, Optional
 
 from utils.answers import to_json
+from utils.com_wrapper import composed
 
 logger = logging.getLogger(__name__)
 
@@ -618,10 +619,10 @@ def _same_deck(app, name, full_name):
     matches = []
     for i in range(1, app.Presentations.Count + 1):
         pres = app.Presentations(i)
-        if pres.Name == name:
+        if composed(pres.Name) == composed(name):
             matches.append(pres)
     if len(matches) > 1:
-        exact = [p for p in matches if p.FullName == full_name]
+        exact = [p for p in matches if composed(p.FullName) == composed(full_name)]
         matches = exact or matches
     if not matches:
         raise RuntimeError(f"PowerPoint's VBA does not see the presentation '{name}'.")

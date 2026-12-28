@@ -27,7 +27,6 @@ import logging
 import os
 import shutil
 import time
-import unicodedata
 from typing import Optional
 
 from appscript import k, mactypes
@@ -54,6 +53,7 @@ from backend.mac_enums import PpSaveAsFileType, to_keyword
 from ppt_com.constants import ppSaveAsOpenXMLPresentation
 from ppt_com.save_formats import SAVE_FORMAT_MAP, save_format_key
 from utils.color import rgb_list_to_hex
+from utils.com_wrapper import composed
 from utils.onedrive import resolve_local_path
 from utils.units import (
     SLIDE_HEIGHT_4_3,
@@ -143,7 +143,7 @@ def _same_file(full_name, path: str) -> bool:
         return os.path.samefile(full_name, path)
     except OSError:  # one of them is not there to ask: by the spelling
         def spelled(p):
-            return unicodedata.normalize("NFC", os.path.realpath(p))
+            return composed(os.path.realpath(p))
         return spelled(full_name) == spelled(path)
 
 
@@ -183,7 +183,8 @@ def _open_and_find(app, path: str):
             # A deck PowerPoint reopened as it started is new too: the one
             # asked for, when it is among them.
             asked = [i for i in fresh if _same_file(names[i], path)
-                     or os.path.basename(str(names[i])) == os.path.basename(path)]
+                     or composed(os.path.basename(str(names[i])))
+                     == composed(os.path.basename(path))]
             return presentations[(asked or fresh)[-1]]
         if time.monotonic() > deadline:
             break
@@ -193,7 +194,7 @@ def _open_and_find(app, path: str):
     # spelling, or PowerPoint did nothing it could tell.
     basename = os.path.basename(path)
     for pres in presentations:
-        if pres.name() == basename:
+        if composed(pres.name()) == composed(basename):
             return pres
     raise NotOpenYet(
         f"{path} was handed to PowerPoint, but it is not among the open "
@@ -229,6 +230,12 @@ def _stage_template_copy(template_path: str) -> str:
     return dest
 
 
+def _path_key(path) -> str:
+    """The form in which a path is compared and recorded here: PowerPoint
+    answers a Japanese name in another Unicode form than the caller's."""
+    return composed(os.path.abspath(str(path)))
+
+
 def _presentation_at(app, path: str):
     """The open presentation whose file is ``path``, or None.
 
@@ -236,14 +243,14 @@ def _presentation_at(app, path: str):
     addressed by the old name, so it stops resolving. Scanning is the only way
     back to it, and the file just written is the one certain fact to scan for.
     """
-    wanted = os.path.abspath(path)
+    wanted = _path_key(path)
     for index in range(1, count(app.presentations) + 1):
         candidate = app.presentations[index]
         try:
             full_name = candidate.full_name()
         except Exception:
             continue
-        if not is_missing(full_name) and os.path.abspath(str(full_name)) == wanted:
+        if not is_missing(full_name) and _path_key(full_name) == wanted:
             return candidate
     return None
 
@@ -471,7 +478,8 @@ def _open_show_file_copy(app, path: str):
     for pres, name in zip(elements(app.presentations), _full_names(app)):
         if _same_file(name, path):
             return pres, None
-        if _copy_of(os.path.abspath(str(name))) == wanted:
+        copy = _copy_of(str(name))
+        if copy is not None and _path_key(copy) == _path_key(wanted):
             return pres, str(name)
     # Refused before the copy is made, so the message names the caller's
     # file rather than a copy nothing holds.
@@ -581,7 +589,9 @@ def _saved_copies() -> dict:
             copies = json.load(f)
     except (OSError, ValueError):
         return {}
-    return copies if isinstance(copies, dict) else {}
+    if not isinstance(copies, dict):
+        return {}
+    return {_path_key(staged): target for staged, target in copies.items()}
 
 
 def _write_copies(copies: dict) -> None:
@@ -593,6 +603,7 @@ def _write_copies(copies: dict) -> None:
 
 
 def _remember_copy(staged: str, target: str) -> None:
+    staged = _path_key(staged)
     _EXTERNAL_COPIES[staged] = target
     copies = _saved_copies()
     copies[staged] = target
@@ -600,6 +611,7 @@ def _remember_copy(staged: str, target: str) -> None:
 
 
 def _forget_copy(staged: str) -> None:
+    staged = _path_key(staged)
     _EXTERNAL_COPIES.pop(staged, None)
     copies = _saved_copies()
     if copies.pop(staged, None) is not None:
@@ -609,6 +621,7 @@ def _forget_copy(staged: str) -> None:
 def _copy_of(staged: str) -> Optional[str]:
     """Where the deck staged at ``staged`` has its copy, from this process or
     from the file an earlier one left."""
+    staged = _path_key(staged)
     target = _EXTERNAL_COPIES.get(staged)
     if target is None:
         target = _saved_copies().get(staged)
@@ -633,18 +646,18 @@ def _free_staged_path(app, target: str) -> str:
     """
     base = os.path.basename(target)
     stem, ext = os.path.splitext(base)
-    wanted = os.path.abspath(target)
-    taken = set(_full_names(app))
+    wanted = _path_key(target)
+    taken = {composed(name) for name in _full_names(app)}
 
     for attempt in range(1, 100):
         name = base if attempt == 1 else f"{stem}-{attempt}{ext}"
         candidate = os.path.join(EXPORT_STAGING_DIR, name)
         key = os.path.abspath(candidate)
         registered = _copy_of(key)
-        if registered is not None and registered != wanted:
+        if registered is not None and _path_key(registered) != wanted:
             # Held by a different deck that still wants its own copy refreshed.
             continue
-        if registered is None and candidate in taken:
+        if registered is None and composed(candidate) in taken:
             # Open under this name without a copy outside; do not write over it.
             continue
         return candidate
@@ -812,7 +825,7 @@ def _save_presentation_as_impl(
         ppt._target_pres_full_name = str(full_name)
 
     warnings = []
-    if os.path.abspath(str(full_name)) == os.path.abspath(staged):
+    if _path_key(full_name) == _path_key(staged):
         # PowerPoint is holding the staged file now, not the caller's. Saying
         # so matters, because its own File then Save writes to the container
         # from here on and the caller's copy would quietly stop keeping up.
