@@ -131,8 +131,10 @@ def test_a_deck_is_resolved_and_activated_by_a_typed_name(monkeypatch):
     assert mac_ae.resolve_presentation(app, presentation_name=NAME) is deck
 
     wrapper = mac_ae.ppt
-    monkeypatch.setattr(wrapper, "_get_app_impl", lambda **kw: app)
-    monkeypatch.setattr(wrapper, "_presentations", lambda app: [deck])
+    # On the class: undone on the shared instance, the attribute would stay on
+    # it and hide what a later test sets on the class.
+    monkeypatch.setattr(type(wrapper), "_get_app_impl", lambda self, **kw: app)
+    monkeypatch.setattr(type(wrapper), "_presentations", lambda self, app: [deck])
     monkeypatch.setattr(wrapper, "_target_pres_full_name", None)
     monkeypatch.setattr(mac_ae, "target_window", lambda p: type(
         "Window", (), {"activate": lambda self: None})())
