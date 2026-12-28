@@ -49,6 +49,7 @@ from backend.mac_autosave import autosave_of
 from utils.com_wrapper import (
     bind_call_presentation,
     call_presentation,
+    composed,
     pending_com_futures,
     pick_presentation,
 )
@@ -1140,10 +1141,11 @@ class PowerPointAppleEventWrapper:
                 )
             pres = presentations[name_or_index - 1]
         else:
-            wanted = name_or_index.lower()
+            wanted = composed(name_or_index).lower()
             matches = [
                 p for p in presentations
-                if p.name().lower() == wanted or p.full_name().lower() == wanted
+                if composed(p.name()).lower() == wanted
+                or composed(p.full_name()).lower() == wanted
             ]
             if not matches:
                 open_names = [p.name() for p in presentations]
@@ -1483,7 +1485,7 @@ def resolve_presentation(
         for index, pres in enumerate(presentations, start=1):
             name = pres.name()
             available.append(f"  [{index}] {name}")
-            if name == presentation_name:
+            if composed(name) == composed(presentation_name):
                 matches.append((index, pres))
         if len(matches) == 1:
             return matches[0][1]
