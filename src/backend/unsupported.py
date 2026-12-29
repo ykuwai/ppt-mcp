@@ -20,9 +20,9 @@ sees its top-level ``error`` and sends it with ``isError: true``, the JSON
 unchanged (#249).
 """
 
-import json
 from typing import List, Optional
 
+from utils.answers import to_json
 from backend import PLATFORM_NAME
 
 
@@ -74,4 +74,4 @@ def unsupported(
     Returns:
         A JSON string, the same shape every other tool returns on failure.
     """
-    return json.dumps(refusal(tool_name, reason, alternatives))
+    return to_json(refusal(tool_name, reason, alternatives))

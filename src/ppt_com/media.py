@@ -4,13 +4,13 @@ Handles adding video/audio files to slides and configuring media
 playback settings such as volume, looping, and fade effects.
 """
 
-import json
 import logging
 import os
 from typing import Optional, Union
 
 from pydantic import BaseModel, Field, ConfigDict, model_validator
 
+from utils.answers import to_json
 from utils.offload import run_offloaded
 from backend import ppt
 from utils.navigation import goto_slide
@@ -257,9 +257,9 @@ def add_video(params: AddVideoInput) -> str:
             params.left, params.top, params.width, params.height,
             params.link_to_file,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to add video: {str(e)}"})
+        return to_json({"error": f"Failed to add video: {str(e)}"})
 
 
 def add_audio(params: AddAudioInput) -> str:
@@ -278,9 +278,9 @@ def add_audio(params: AddAudioInput) -> str:
             params.left, params.top, params.width, params.height,
             params.link_to_file,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to add audio: {str(e)}"})
+        return to_json({"error": f"Failed to add audio: {str(e)}"})
 
 
 def set_media_settings(params: SetMediaSettingsInput) -> str:
@@ -299,9 +299,9 @@ def set_media_settings(params: SetMediaSettingsInput) -> str:
             params.volume, params.muted, params.start_point, params.end_point,
             params.fade_in, params.fade_out, params.loop, params.hide_while_not_playing,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to set media settings: {str(e)}"})
+        return to_json({"error": f"Failed to set media settings: {str(e)}"})
 
 
 # ---------------------------------------------------------------------------

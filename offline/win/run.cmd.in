@@ -1,0 +1,6 @@
+@echo off
+rem Starts the @NAME@ server from this folder. An MCP client runs this
+rem file; it talks over stdin and stdout, so it prints nothing of its own.
+setlocal
+set "HERE=%~dp0"
+"%HERE%python\python.exe" -I "%HERE%start.py"

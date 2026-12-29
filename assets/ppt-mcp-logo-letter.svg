@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2048 795" role="img" aria-labelledby="ppt-label">
+  <title id="ppt-label">PowerPoint MCP</title>
+  <defs>
+    <clipPath id="ppt-circle"><ellipse cx="326.78" cy="358.33" rx="276.74" ry="277.04"/></clipPath>
+    <clipPath id="ppt-bounds"><rect x="0" y="144" width="600" height="490"/></clipPath>
+    <radialGradient id="ppt-orange" gradientUnits="userSpaceOnUse" cx="-0.04884" cy="0.34815" r="1" fx="0" fy="0" gradientTransform="matrix(694.00991 -4.61121 119.39644 524.48139 576.85901 -15.18485)">
+      <stop offset="0.40545" stop-color="#FD8E38"/>
+      <stop offset="0.44509" stop-color="#FE8533"/>
+      <stop offset="0.48472" stop-color="#FD792B"/>
+      <stop offset="0.52436" stop-color="#FC6B24"/>
+      <stop offset="0.564" stop-color="#F85E1F"/>
+      <stop offset="0.60363" stop-color="#F3531B"/>
+      <stop offset="0.64327" stop-color="#ED4C1A"/>
+      <stop offset="0.68291" stop-color="#E94416"/>
+      <stop offset="0.72254" stop-color="#E53D15"/>
+      <stop offset="0.76218" stop-color="#DF3514"/>
+      <stop offset="0.80182" stop-color="#D82F13"/>
+      <stop offset="0.84145" stop-color="#D02811"/>
+      <stop offset="0.88109" stop-color="#CA220F"/>
+      <stop offset="0.92073" stop-color="#C31F0E"/>
+      <stop offset="0.96036" stop-color="#C11E0F"/>
+      <stop offset="1" stop-color="#CC2212"/>
+    </radialGradient>
+    <radialGradient id="ppt-light" gradientUnits="userSpaceOnUse" cx="-0.10835" cy="-0.09288" r="1" fx="0" fy="0" gradientTransform="matrix(296.92442 1.68493 198.00875 331.18466 483.43325 180.33786)">
+      <stop offset="0.00519" stop-color="#FED792"/>
+      <stop offset="0.07151" stop-color="#FED58E"/>
+      <stop offset="0.13783" stop-color="#FECD81"/>
+      <stop offset="0.20415" stop-color="#FDC26E"/>
+      <stop offset="0.27047" stop-color="#FDB85D"/>
+      <stop offset="0.3368" stop-color="#FDAC4D"/>
+      <stop offset="0.40312" stop-color="#FCA144"/>
+      <stop offset="0.46944" stop-color="#FA983A"/>
+      <stop offset="0.53576" stop-color="#FA8F2F"/>
+      <stop offset="0.60208" stop-color="#FA8528"/>
+      <stop offset="0.6684" stop-color="#FA7D23"/>
+      <stop offset="0.73472" stop-color="#F87520"/>
+      <stop offset="0.80104" stop-color="#F56C1D"/>
+      <stop offset="0.86736" stop-color="#F4641B"/>
+      <stop offset="0.93368" stop-color="#F25D19"/>
+      <stop offset="1" stop-color="#EE5719"/>
+    </radialGradient>
+    <radialGradient id="ppt-rim" gradientUnits="userSpaceOnUse" cx="0.44185" cy="-0.20696" r="1" fx="0" fy="0" gradientTransform="matrix(208.31698 -10.77065 235.40209 197.60027 184.1438 520.7637)">
+      <stop offset="0.21786" stop-color="#C71F10"/>
+      <stop offset="0.29607" stop-color="#CA2112"/>
+      <stop offset="0.37428" stop-color="#CE2413"/>
+      <stop offset="0.4525" stop-color="#D32815"/>
+      <stop offset="0.53071" stop-color="#D72C18"/>
+      <stop offset="0.60893" stop-color="#DD2F19"/>
+      <stop offset="0.68714" stop-color="#E3321B"/>
+      <stop offset="0.76536" stop-color="#E9361C"/>
+      <stop offset="0.84357" stop-color="#EE3C1E"/>
+      <stop offset="0.92179" stop-color="#F43F21"/>
+      <stop offset="1" stop-color="#FA4322"/>
+    </radialGradient>
+    <radialGradient id="ppt-badge-shadow">
+      <stop offset="0.812329" stop-opacity="0.27236"/>
+      <stop offset="0.827968" stop-opacity="0.27104"/>
+      <stop offset="0.838916" stop-opacity="0.26843"/>
+      <stop offset="0.849863" stop-opacity="0.26293"/>
+      <stop offset="0.857683" stop-opacity="0.25621"/>
+      <stop offset="0.865502" stop-opacity="0.24633"/>
+      <stop offset="0.873322" stop-opacity="0.23268"/>
+      <stop offset="0.881142" stop-opacity="0.21495"/>
+      <stop offset="0.888961" stop-opacity="0.19332"/>
+      <stop offset="0.896781" stop-opacity="0.16852"/>
+      <stop offset="0.906165" stop-opacity="0.13636"/>
+      <stop offset="0.915548" stop-opacity="0.10421"/>
+      <stop offset="0.923368" stop-opacity="0.07941"/>
+      <stop offset="0.931187" stop-opacity="0.05778"/>
+      <stop offset="0.939007" stop-opacity="0.04005"/>
+      <stop offset="0.946827" stop-opacity="0.02640"/>
+      <stop offset="0.954646" stop-opacity="0.01652"/>
+      <stop offset="0.962466" stop-opacity="0.00980"/>
+      <stop offset="0.973413" stop-opacity="0.00430"/>
+      <stop offset="0.984361" stop-opacity="0.00169"/>
+      <stop offset="1.000000" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="ppt-mark-shadow" x="-25%" y="-25%" width="150%" height="150%" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="7.2"/>
+      <feOffset dx="-5.49" dy="5.49"/>
+      <feComponentTransfer><feFuncA type="linear" slope="0.451"/></feComponentTransfer>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="ppt-type-shadow" x="-25%" y="-25%" width="150%" height="150%" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="7.2"/>
+      <feOffset dx="-5.46" dy="5.46"/>
+      <feComponentTransfer><feFuncA type="linear" slope="0.108"/></feComponentTransfer>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="1961.05" height="709" fill="#fff"/>
+  <ellipse cx="307.649" cy="377.533" rx="299.228" ry="299.633" fill="url(#ppt-badge-shadow)"/>
+  <g id="ppt-badge">
+    <g clip-path="url(#ppt-circle)">
+      <rect x="48" y="79" width="558" height="560" fill="url(#ppt-orange)"/>
+      <path fill="url(#ppt-light)" d="M312.8 81C292.3 114.8 286.1 165.5 291 221C300.6 350 403.1 444.5 529.4 444.5C558.1 444.5 585.3 439.1 615 428.1V72H320Z"/>
+      <path fill="url(#ppt-rim)" d="M42 440C115 503 262 598.6 429 598.6C451 598.6 478 596.9 504 592L477 670H42Z"/>
+    </g>
+  </g>
+  <g id="ppt-symbol" filter="url(#ppt-mark-shadow)">
+    <g clip-path="url(#ppt-bounds)">
+      <g transform="translate(69.60 100.45) scale(2.5838 2.5344)"><g fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round">
+        <path d="M25 97.8528L92.8823 29.9706C102.255 20.598 117.451 20.598 126.823 29.9706V29.9706C136.196 39.3431 136.196 54.5391 126.823 63.9117L75.5581 115.177"/>
+        <path d="M76.2653 114.47L126.823 63.9117C136.196 54.5391 151.392 54.5391 160.765 63.9117L161.118 64.2652C170.491 73.6378 170.491 88.8338 161.118 98.2063L99.7248 159.6C96.6006 162.724 96.6006 167.789 99.7248 170.913L112.331 183.52"/>
+        <path d="M109.853 46.9411L59.6482 97.1457C50.2757 106.518 50.2757 121.714 59.6482 131.087V131.087C69.0208 140.459 84.2168 140.459 93.5894 131.087L143.794 80.8822"/>
+      </g></g>
+    </g>
+  </g>
+  <g id="ppt-wordmark" class="ppt-lettering" fill="#303030" fill-rule="evenodd" filter="url(#ppt-type-shadow)">
+      <path id="ppt-P-1" d="M650.91 345.48V171.89H718.4C761.66 171.89 782.35 197.27 782.35 229.11C782.35 261.33 760.69 286.49 718.4 286.49H686.72V345.48ZM686.72 201.94V256.61H714.76C741.23 256.61 746.91 240.56 746.91 229.15C746.91 215.59 739.2 201.94 714.76 201.94Z"/>
+      <path id="ppt-o-1" d="M852.63 218.22C889.63 218.22 915.33 243.73 915.33 283.23C915.33 322.74 889.9 348.22 852.63 348.22C815.07 348.22 789.92 322.54 789.92 283.23C789.92 243.26 816.11 218.22 852.63 218.22ZM852.63 246.12C838.12 246.12 824.81 257.31 824.81 283.23C824.81 306.15 835.43 320.31 852.63 320.31C870.23 320.31 880.48 305.59 880.48 283.23C880.48 259.05 868.56 246.12 852.63 246.12Z"/>
+      <path id="ppt-w" d="M918.43 220.9H954.55L963.73 255.8C968.4 273.47 972.68 292.75 976.39 311.04C981 291.43 985.45 272.87 990.33 255.21L999.48 220.9H1030.57L1039.62 255.21C1044.56 273.46 1049.14 292.67 1053.45 311.04C1057.32 292.65 1061.47 273.65 1066.13 255.8L1074.93 220.9H1111.55L1073.41 345.48H1037.9L1027.32 309.45C1022.97 294.44 1018.32 277.73 1014.92 262.46C1011.44 277.73 1006.76 294.44 1002.37 309.45L991.91 345.48H956.62Z"/>
+      <path id="ppt-e" d="M1179.96 348.22C1140.87 348.22 1117.67 321.1 1117.67 283.31C1117.67 243.35 1144.06 218.22 1178.55 218.22C1211.35 218.22 1239.03 241 1239.03 283.25V291.93H1151.52C1151.98 312.98 1164.9 322.23 1180.57 322.23C1193.85 322.23 1202.45 316.69 1206.32 306.78L1237.54 308.03C1232.25 332.64 1208.8 348.22 1179.96 348.22ZM1151.55 269.94H1206.36C1204.85 255.63 1196 244.57 1179.02 244.57C1160.41 244.57 1152.69 258.09 1151.55 269.94Z"/>
+      <path id="ppt-r" d="M1255.45 345.48V220.9H1288.78V242.45L1289.29 242.45C1292.98 228.17 1302.94 219.81 1319.7 219.81C1323.28 219.81 1327.14 220.07 1329.89 220.44V249.79C1327.36 249.56 1321.27 249.17 1316.3 249.17C1300.09 249.17 1289.87 259.15 1289.87 277.26V345.48Z"/>
+      <path id="ppt-P-2" d="M1343.85 345.48V171.89H1411.34C1454.6 171.89 1475.29 197.27 1475.29 229.11C1475.29 261.33 1453.63 286.49 1411.34 286.49H1379.66V345.48ZM1379.66 201.94V256.61H1407.7C1434.17 256.61 1439.85 240.56 1439.85 229.15C1439.85 215.59 1432.14 201.94 1407.7 201.94Z"/>
+      <path id="ppt-o-2" d="M1548.71 218.22C1585.71 218.22 1611.41 243.73 1611.41 283.23C1611.41 322.74 1585.98 348.22 1548.71 348.22C1511.15 348.22 1486 322.54 1486 283.23C1486 243.26 1512.19 218.22 1548.71 218.22ZM1548.71 246.12C1534.2 246.12 1520.89 257.31 1520.89 283.23C1520.89 306.15 1531.51 320.31 1548.71 320.31C1566.31 320.31 1576.56 305.59 1576.56 283.23C1576.56 259.05 1564.64 246.12 1548.71 246.12Z"/>
+      <path id="ppt-i" d="M1628.56 220.9H1662.9V345.48H1628.56ZM1645.65 168.71C1657.3 168.71 1665.08 176.35 1665.08 186.83C1665.08 197.06 1657.34 205.01 1645.65 205.01C1633.14 205.01 1626.2 196 1626.2 186.83C1626.2 177.59 1633.13 168.71 1645.65 168.71Z"/>
+      <path id="ppt-n" d="M1685.23 345.48V220.9H1719.01V241.64C1722.64 234.22 1733.6 218.48 1757.98 218.48C1785.06 218.48 1801.27 237.6 1801.27 266.2V345.48H1766.98V273.84C1766.98 253.44 1754.86 248.01 1744.67 248.01C1728.15 248.01 1719.65 258.76 1719.65 275.43V345.48Z"/>
+      <path id="ppt-t" d="M1813.12 220.9H1833.54V187.83H1868V220.9H1892.98V247.69H1868V307.54C1868 316.31 1871.95 318.8 1880.82 318.8C1885.07 318.8 1889.75 318.65 1892.74 318.48L1893.75 345.21C1889.03 345.65 1880.44 345.86 1872.58 345.86C1848.93 345.86 1833.54 336.46 1833.54 312.64V247.69H1813.12Z"/>
+      <path id="ppt-M" d="M650.91 574.54V400.96H703.68L731.82 480.24C736.44 493.98 741.17 511.14 745.27 526.46C749.27 511.14 753.71 493.66 758.29 480.24L786.15 400.96H838.91V574.54H803.82V501.2C803.82 482.98 804.19 459.71 805.03 439.41C799.55 459.4 793.14 480.49 786.54 498.3L759.54 574.54H730.34L703.03 498.3C696.35 480.1 690.18 459.62 684.95 441.14C685.67 460.48 686.07 482.24 686.07 501.2V574.54Z"/>
+      <path id="ppt-C" d="M939.44 398.31C984.08 398.31 1011.59 427.81 1015.55 461.9H979.46C975.8 442.37 961.17 429.87 939.7 429.87C912.49 429.87 893.54 451.05 893.54 487.75C893.54 524.5 912.12 545.64 939.7 545.64C963.53 545.64 976.49 530.36 979.46 513.85H1015.55C1011.68 546.71 984.67 577.22 939.44 577.22C895.51 577.22 857.66 546.89 857.66 487.75C857.66 428.41 895.91 398.31 939.44 398.31Z"/>
+      <path id="ppt-P-3" d="M1033.84 574.55V400.96H1101.33C1144.59 400.96 1165.28 426.34 1165.28 458.18C1165.28 490.4 1143.62 515.56 1101.33 515.56H1069.65V574.55ZM1069.65 431.01V485.68H1097.69C1124.16 485.68 1129.84 469.63 1129.84 458.22C1129.84 444.66 1122.13 431.01 1097.69 431.01Z"/>
+  </g>
+</svg>

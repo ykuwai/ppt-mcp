@@ -13,6 +13,7 @@ import re
 import sys
 import threading
 import time
+import unicodedata
 from concurrent.futures import (
     CancelledError as FuturesCancelledError,
     Future,
@@ -23,7 +24,7 @@ from queue import Empty, Queue
 from typing import Any, Callable, Optional
 from urllib.parse import unquote
 
-from utils import coauthoring, held_refs
+from utils import autosave, coauthoring, held_refs
 from utils.foreground import Foreground, run_keeping_foreground
 
 logger = logging.getLogger(__name__)
@@ -424,18 +425,29 @@ def bind_undo_entry(wrapper, entry: UndoEntry, func: Callable) -> Callable:
     return bound
 
 
+def composed(name) -> str:
+    """A file's name or path in the one Unicode form names are compared in.
+
+    PowerPoint for Mac answers the name of a saved deck decomposed ("デ" as
+    "テ" and a separate mark), while a caller types it composed. The two are
+    one file on a Mac, but not equal as strings.
+    """
+    return unicodedata.normalize("NFC", str(name))
+
+
 def full_name_key(full_name: str) -> str:
     """Return the form in which a full name is compared.
 
-    Case-insensitive, and a URL is percent-decoded first: PowerPoint reports
-    the FullName of a deck opened from SharePoint or OneDrive decoded
+    Case-insensitive, in one Unicode form (``composed``), and a URL is
+    percent-decoded first: PowerPoint reports the FullName of a deck opened
+    from SharePoint or OneDrive decoded
     (".../Shared Documents/Deck.pptx"), while a URL copied from the browser
     keeps its escapes (".../Shared%20Documents/Deck.pptx").
     """
     key = str(full_name).strip()
     if key.lower().startswith(("http://", "https://")):
         key = unquote(key)
-    return key.lower()
+    return composed(key).lower()
 
 
 def pick_presentation(candidates, wanted: str):
@@ -452,14 +464,15 @@ def pick_presentation(candidates, wanted: str):
         ValueError: if nothing open matches, or if the name is ambiguous.
             Never falls back to another deck: the caller named this one.
     """
-    key = wanted.strip().lower()
+    key = composed(wanted).strip().lower()
     full_key = full_name_key(wanted)
     by_full = [c for c in candidates if full_name_key(c[0]) == full_key]
     if len(by_full) == 1:
         return by_full[0][2]
     by_name = [
         c for c in candidates
-        if str(c[1]).lower() == key or os.path.splitext(str(c[1]))[0].lower() == key
+        if composed(c[1]).lower() == key
+        or os.path.splitext(composed(c[1]))[0].lower() == key
     ]
     if len(by_name) == 1:
         return by_name[0][2]
@@ -1469,6 +1482,7 @@ class PowerPointCOMWrapper:
             "name": pres.Name,
             "full_name": pres.FullName,
             "index": index,
+            **autosave.autosave_field(pres),
         }
         state = coauthoring.status(pres, with_count=True)
         if state is not None:

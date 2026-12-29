@@ -19,6 +19,7 @@ from typing import Literal, Optional, Union
 
 from pydantic import BaseModel, Field, ConfigDict, model_validator
 
+from utils.answers import to_json
 from utils.offload import run_offloaded
 from backend import ppt
 from utils.navigation import goto_slide
@@ -1493,7 +1494,7 @@ def _set_default_shape_style_from_shape_impl(slide_index, shape_name_or_index):
     slide = pres.Slides(slide_index)
     shp = _get_shape(slide, shape_name_or_index)
     shp.SetShapesDefaultProperties()
-    return json.dumps({"success": True, "source_shape": shp.Name})
+    return to_json({"success": True, "source_shape": shp.Name})
 
 
 def _set_default_shape_style_impl(
@@ -1544,7 +1545,7 @@ def _set_default_shape_style_impl(
     finally:
         shp.Delete()
 
-    return json.dumps({"success": True})
+    return to_json({"success": True})
 
 
 def _add_svg_icon_impl(slide_index, icon_name, left, top, width, height, color, style, filled,
@@ -1661,9 +1662,9 @@ def set_tag(params: SetTagInput) -> str:
             params.slide_index, params.shape_name_or_index,
             params.tag_name, params.tag_value, params.target_type,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to set tag: {str(e)}"})
+        return to_json({"error": f"Failed to set tag: {str(e)}"})
 
 
 def get_tags(params: GetTagsInput) -> str:
@@ -1680,9 +1681,9 @@ def get_tags(params: GetTagsInput) -> str:
             _get_tags_impl,
             params.slide_index, params.shape_name_or_index, params.target_type,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to get tags: {str(e)}"})
+        return to_json({"error": f"Failed to get tags: {str(e)}"})
 
 
 # --- Fonts ---
@@ -1702,9 +1703,9 @@ def replace_font(params: ReplaceFontInput) -> str:
             params.original_font, params.replacement_font,
         )
         report_deck_change(result, before)
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to replace font: {str(e)}"})
+        return to_json({"error": f"Failed to replace font: {str(e)}"})
 
 
 def list_fonts(params: Optional[ListFontsInput] = None) -> str:
@@ -1720,16 +1721,16 @@ def list_fonts(params: Optional[ListFontsInput] = None) -> str:
             from ppt_com import layout_check
 
             names = ppt.execute(layout_check._installed_fonts_impl)
-            return json.dumps({
+            return to_json({
                 "success": True,
                 "installed": True,
                 "fonts_count": len(names.listed),
                 "fonts": names.listed,
-            }, ensure_ascii=False)
+            })
         result = ppt.execute(_list_fonts_impl)
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to list fonts: {str(e)}"})
+        return to_json({"error": f"Failed to list fonts: {str(e)}"})
 
 
 # --- Set Default Fonts ---
@@ -1750,9 +1751,9 @@ def set_default_fonts(params: SetDefaultFontsInput) -> str:
             params.latin, params.east_asian, params.apply_to_existing,
         )
         report_deck_change(result, before)
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to set default fonts: {str(e)}"})
+        return to_json({"error": f"Failed to set default fonts: {str(e)}"})
 
 
 # --- Picture Crop ---
@@ -1784,9 +1785,9 @@ def crop_picture(params: CropPictureInput) -> str:
         )
         report_layout(result, params.slide_index,
                       touched_names(result) or [params.shape_name_or_index])
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to crop picture: {str(e)}"})
+        return to_json({"error": f"Failed to crop picture: {str(e)}"})
 
 
 # --- Picture Format ---
@@ -1856,9 +1857,9 @@ def set_picture_format(params: SetPictureFormatInput) -> str:
         )
         report_layout(result, params.slide_index,
                       touched_names(result) or [params.shape_name_or_index])
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to set picture format: {str(e)}"})
+        return to_json({"error": f"Failed to set picture format: {str(e)}"})
 
 
 # --- Shape Export ---
@@ -1874,7 +1875,7 @@ def export_shape(params: ExportShapeInput) -> str:
     try:
         fmt_key = params.format.strip().lower()
         if fmt_key not in SHAPE_FORMAT_MAP:
-            return json.dumps({
+            return to_json({
                 "error": f"Unknown format '{params.format}'. "
                 f"Use one of: {', '.join(SHAPE_FORMAT_MAP.keys())}"
             })
@@ -1884,9 +1885,9 @@ def export_shape(params: ExportShapeInput) -> str:
             params.file_path, SHAPE_FORMAT_MAP[fmt_key],
             params.width, params.height,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to export shape: {str(e)}"})
+        return to_json({"error": f"Failed to export shape: {str(e)}"})
 
 
 # --- Slide Hidden ---
@@ -1904,9 +1905,9 @@ def set_slide_hidden(params: SetSlideHiddenInput) -> str:
             _set_slide_hidden_impl,
             params.slide_index, params.hidden,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to set slide hidden: {str(e)}"})
+        return to_json({"error": f"Failed to set slide hidden: {str(e)}"})
 
 
 # --- Select Shapes ---
@@ -1921,14 +1922,14 @@ def select_shapes(params: SelectShapesInput) -> str:
     """
     try:
         if not params.shape_names:
-            return json.dumps({"error": "shape_names list must not be empty"})
+            return to_json({"error": "shape_names list must not be empty"})
         result = ppt.execute(
             _select_shapes_impl,
             params.slide_index, params.shape_names,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to select shapes: {str(e)}"})
+        return to_json({"error": f"Failed to select shapes: {str(e)}"})
 
 
 # --- Get Selection ---
@@ -1940,9 +1941,9 @@ def get_selection() -> str:
     """
     try:
         result = ppt.execute(_get_selection_impl)
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to get selection: {str(e)}"})
+        return to_json({"error": f"Failed to get selection: {str(e)}"})
 
 
 # --- View ---
@@ -1960,9 +1961,9 @@ def set_view(params: SetViewInput) -> str:
             _set_view_impl,
             params.view_type, params.zoom,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to set view: {str(e)}"})
+        return to_json({"error": f"Failed to set view: {str(e)}"})
 
 
 # --- Copy Animation ---
@@ -1980,9 +1981,9 @@ def copy_animation(params: CopyAnimationInput) -> str:
             _copy_animation_impl,
             params.slide_index, params.source_shape, params.target_shape,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to copy animation: {str(e)}"})
+        return to_json({"error": f"Failed to copy animation: {str(e)}"})
 
 
 # --- Add Picture from URL ---
@@ -2003,9 +2004,9 @@ def add_picture_from_url(params: AddPictureFromUrlInput) -> str:
             params.svg_color, params.fit, params.zorder,
         )
         report_layout(result, params.slide_index, touched_names(result))
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to add picture from URL: {str(e)}"})
+        return to_json({"error": f"Failed to add picture from URL: {str(e)}"})
 
 
 # --- Add SVG Icon ---
@@ -2027,9 +2028,9 @@ def add_svg_icon(params: AddSvgIconInput) -> str:
             params.alt_text,
         )
         report_layout(result, params.slide_index, touched_names(result))
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to add SVG icon: {str(e)}"})
+        return to_json({"error": f"Failed to add SVG icon: {str(e)}"})
 
 
 # --- Lock Aspect Ratio ---
@@ -2047,9 +2048,9 @@ def lock_aspect_ratio(params: LockAspectRatioInput) -> str:
             _lock_aspect_ratio_impl,
             params.slide_index, params.shape_name_or_index, params.locked,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to lock aspect ratio: {str(e)}"})
+        return to_json({"error": f"Failed to lock aspect ratio: {str(e)}"})
 
 
 # --- Search Icons ---
@@ -2066,14 +2067,14 @@ def search_icons(params: SearchIconsInput) -> str:
     """
     try:
         results = _search_icons(params.query, params.max_results)
-        return json.dumps({
+        return to_json({
             "success": True,
             "query": params.query,
             "count": len(results),
             "icons": results,
         })
     except Exception as e:
-        return json.dumps({"error": f"Failed to search icons: {str(e)}"})
+        return to_json({"error": f"Failed to search icons: {str(e)}"})
 
 
 # ===========================================================================

@@ -4,12 +4,12 @@ Handles slide transitions, adding/listing/removing shape animations,
 and clearing all animations from a slide.
 """
 
-import json
 import logging
 from typing import Optional, Union
 
 from pydantic import BaseModel, Field, ConfigDict, field_validator, model_validator
 
+from utils.answers import to_json
 from utils.offload import run_offloaded
 from backend import ppt
 from utils.navigation import goto_slide
@@ -1066,9 +1066,9 @@ def set_slide_transition(params: SetSlideTransitionInput) -> str:
             params.advance_on_click, params.advance_on_time, params.advance_time,
             params.slide_indices,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to set slide transition: {str(e)}"})
+        return to_json({"error": f"Failed to set slide transition: {str(e)}"})
 
 
 def add_animation(params: AddAnimationInput) -> str:
@@ -1092,9 +1092,9 @@ def add_animation(params: AddAnimationInput) -> str:
             params.build_level, params.text_unit_effect,
             params.animate_in_reverse, params.animate_background,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to add animation: {str(e)}"})
+        return to_json({"error": f"Failed to add animation: {str(e)}"})
 
 
 def list_animations(params: ListAnimationsInput) -> str:
@@ -1111,9 +1111,9 @@ def list_animations(params: ListAnimationsInput) -> str:
             _list_animations_impl,
             params.slide_index,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to list animations: {str(e)}"})
+        return to_json({"error": f"Failed to list animations: {str(e)}"})
 
 
 def remove_animation(params: RemoveAnimationInput) -> str:
@@ -1130,9 +1130,9 @@ def remove_animation(params: RemoveAnimationInput) -> str:
             _remove_animation_impl,
             params.slide_index, params.animation_index, params.sequence_index,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to remove animation: {str(e)}"})
+        return to_json({"error": f"Failed to remove animation: {str(e)}"})
 
 
 def clear_animations(params: ClearAnimationsInput) -> str:
@@ -1149,9 +1149,9 @@ def clear_animations(params: ClearAnimationsInput) -> str:
             _clear_animations_impl,
             params.slide_index, params.clear_transitions,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to clear animations: {str(e)}"})
+        return to_json({"error": f"Failed to clear animations: {str(e)}"})
 
 
 def update_animation(params: UpdateAnimationInput) -> str:
@@ -1175,9 +1175,9 @@ def update_animation(params: UpdateAnimationInput) -> str:
             params.build_level, params.text_unit_effect,
             params.animate_in_reverse, params.animate_background,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to update animation: {str(e)}"})
+        return to_json({"error": f"Failed to update animation: {str(e)}"})
 
 
 # ---------------------------------------------------------------------------

@@ -1,0 +1,8 @@
+#!/bin/sh
+# Checks the bundle without a network. PowerPoint may be closed; it is not started.
+HERE="$(cd "$(dirname "$0")" && pwd)"
+"$HERE/python/bin/python3" -I "$HERE/check.py"
+status=$?
+echo
+[ -t 0 ] && { printf "Press Return to close. "; read -r _; }
+exit $status

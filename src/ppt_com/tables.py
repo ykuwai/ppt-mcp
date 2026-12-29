@@ -4,12 +4,12 @@ Handles creating tables, setting cell text/formatting, merging cells,
 adding/deleting rows/columns, and applying table styles.
 """
 
-import json
 import logging
 from typing import List, Optional, Union
 
 from pydantic import BaseModel, Field, ConfigDict, field_validator, model_validator
 
+from utils.answers import to_json
 from utils.offload import run_offloaded
 from backend import ppt
 from ppt_com.layout_check import report_layout, touched_names
@@ -842,9 +842,9 @@ def add_table(params: AddTableInput) -> str:
             params.row_heights, params.col_widths,
         )
         report_layout(result, params.slide_index, touched_names(result))
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to add table: {str(e)}"})
+        return to_json({"error": f"Failed to add table: {str(e)}"})
 
 
 def get_table_data(params: GetTableDataInput) -> str:
@@ -862,9 +862,9 @@ def get_table_data(params: GetTableDataInput) -> str:
             params.slide_index, params.shape_name_or_index,
             params.include_format,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to get table data: {str(e)}"})
+        return to_json({"error": f"Failed to get table data: {str(e)}"})
 
 
 def set_table_cell(params: SetTableCellInput) -> str:
@@ -892,9 +892,9 @@ def set_table_cell(params: SetTableCellInput) -> str:
             result["warning"] = warn
         report_layout(result, params.slide_index,
                       touched_names(result) or [params.shape_name_or_index])
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to set table cell: {str(e)}"})
+        return to_json({"error": f"Failed to set table cell: {str(e)}"})
 
 
 def set_table_data(params: SetTableDataInput) -> str:
@@ -915,9 +915,9 @@ def set_table_data(params: SetTableDataInput) -> str:
         )
         report_layout(result, params.slide_index,
                       touched_names(result) or [params.shape_name_or_index])
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to set table data: {str(e)}"})
+        return to_json({"error": f"Failed to set table data: {str(e)}"})
 
 
 def merge_table_cells(params: MergeTableCellsInput) -> str:
@@ -938,9 +938,9 @@ def merge_table_cells(params: MergeTableCellsInput) -> str:
         )
         report_layout(result, params.slide_index,
                       touched_names(result) or [params.shape_name_or_index])
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to merge cells: {str(e)}"})
+        return to_json({"error": f"Failed to merge cells: {str(e)}"})
 
 
 def add_table_row(params: TableRowInput) -> str:
@@ -960,9 +960,9 @@ def add_table_row(params: TableRowInput) -> str:
         )
         report_layout(result, params.slide_index,
                       touched_names(result) or [params.shape_name_or_index])
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to add table row: {str(e)}"})
+        return to_json({"error": f"Failed to add table row: {str(e)}"})
 
 
 def delete_table_row(params: TableRowInput) -> str:
@@ -982,9 +982,9 @@ def delete_table_row(params: TableRowInput) -> str:
         )
         report_layout(result, params.slide_index,
                       touched_names(result) or [params.shape_name_or_index])
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to delete table row: {str(e)}"})
+        return to_json({"error": f"Failed to delete table row: {str(e)}"})
 
 
 def add_table_column(params: TableColumnInput) -> str:
@@ -1004,9 +1004,9 @@ def add_table_column(params: TableColumnInput) -> str:
         )
         report_layout(result, params.slide_index,
                       touched_names(result) or [params.shape_name_or_index])
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to add table column: {str(e)}"})
+        return to_json({"error": f"Failed to add table column: {str(e)}"})
 
 
 def delete_table_column(params: TableColumnInput) -> str:
@@ -1026,9 +1026,9 @@ def delete_table_column(params: TableColumnInput) -> str:
         )
         report_layout(result, params.slide_index,
                       touched_names(result) or [params.shape_name_or_index])
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to delete table column: {str(e)}"})
+        return to_json({"error": f"Failed to delete table column: {str(e)}"})
 
 
 def set_table_style(params: SetTableStyleInput) -> str:
@@ -1049,9 +1049,9 @@ def set_table_style(params: SetTableStyleInput) -> str:
             params.first_col, params.last_col,
             params.banding_rows, params.banding_cols,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to set table style: {str(e)}"})
+        return to_json({"error": f"Failed to set table style: {str(e)}"})
 
 
 def set_table_layout(params: SetTableLayoutInput) -> str:
@@ -1071,9 +1071,9 @@ def set_table_layout(params: SetTableLayoutInput) -> str:
         )
         report_layout(result, params.slide_index,
                       touched_names(result) or [params.shape_name_or_index])
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to set table layout: {str(e)}"})
+        return to_json({"error": f"Failed to set table layout: {str(e)}"})
 
 
 def split_table_cells(params: SplitTableCellsInput) -> str:
@@ -1094,9 +1094,9 @@ def split_table_cells(params: SplitTableCellsInput) -> str:
         )
         report_layout(result, params.slide_index,
                       touched_names(result) or [params.shape_name_or_index])
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to split table cells: {str(e)}"})
+        return to_json({"error": f"Failed to split table cells: {str(e)}"})
 
 
 def set_table_borders(params: SetTableBordersInput) -> str:
@@ -1117,9 +1117,9 @@ def set_table_borders(params: SetTableBordersInput) -> str:
             params.sides, params.visible,
             params.color, params.weight, params.dash_style,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to set table borders: {str(e)}"})
+        return to_json({"error": f"Failed to set table borders: {str(e)}"})
 
 
 # ---------------------------------------------------------------------------

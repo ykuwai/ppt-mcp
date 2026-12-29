@@ -7,12 +7,12 @@ page in PowerPoint gets it from New Slide, and changing the layout changes
 every page on it.
 """
 
-import json
 import logging
 from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator  # noqa: F401
 
+from utils.answers import to_json
 from backend import ppt
 from utils.color import COLOR_OR_THEME, check_color, int_to_hex, set_com_color
 from utils.offload import run_offloaded
@@ -483,9 +483,9 @@ def add_layout(params: AddLayoutInput) -> str:
             _add_layout_impl, params.name, params.based_on, params.design_index,
             params.title, params.lead, params.slide_number, params.lines,
             params.rectangles, params.background_color, params.replace)
-        return json.dumps(result, ensure_ascii=False)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to add the layout: {e}"}, ensure_ascii=False)
+        return to_json({"error": f"Failed to add the layout: {e}"})
 
 
 def register_tools(mcp):

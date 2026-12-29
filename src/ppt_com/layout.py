@@ -4,13 +4,13 @@ Handles shape alignment, distribution, flipping, merging,
 slide size, and slide background configuration.
 """
 
-import json
 import logging
 import os
 from typing import Optional, Union
 
 from pydantic import BaseModel, Field, ConfigDict, model_validator
 
+from utils.answers import to_json
 from utils.offload import run_offloaded
 from backend import ppt
 from utils.navigation import goto_slide
@@ -510,9 +510,9 @@ def align_shapes(params: AlignShapesInput) -> str:
             params.align_to, params.relative_to_slide,
         )
         report_layout(result, params.slide_index, params.shape_names)
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to align shapes: {str(e)}"})
+        return to_json({"error": f"Failed to align shapes: {str(e)}"})
 
 
 def distribute_shapes(params: DistributeShapesInput) -> str:
@@ -531,9 +531,9 @@ def distribute_shapes(params: DistributeShapesInput) -> str:
             params.direction, params.relative_to_slide,
         )
         report_layout(result, params.slide_index, params.shape_names)
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to distribute shapes: {str(e)}"})
+        return to_json({"error": f"Failed to distribute shapes: {str(e)}"})
 
 
 def get_slide_size(params: GetSlideSizeInput) -> str:
@@ -547,9 +547,9 @@ def get_slide_size(params: GetSlideSizeInput) -> str:
     """
     try:
         result = ppt.execute(_get_slide_size_impl)
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to get slide size: {str(e)}"})
+        return to_json({"error": f"Failed to get slide size: {str(e)}"})
 
 
 def set_slide_size(params: SetSlideSizeInput) -> str:
@@ -569,9 +569,9 @@ def set_slide_size(params: SetSlideSizeInput) -> str:
             params.preset, params.orientation,
         )
         report_deck_change(result, before)
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to set slide size: {str(e)}"})
+        return to_json({"error": f"Failed to set slide size: {str(e)}"})
 
 
 def set_slide_background(params: SetSlideBackgroundInput) -> str:
@@ -594,9 +594,9 @@ def set_slide_background(params: SetSlideBackgroundInput) -> str:
         )
         if isinstance(result, dict):
             report_contrast(result, result.get("slide_indices") or [])
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to set slide background: {str(e)}"})
+        return to_json({"error": f"Failed to set slide background: {str(e)}"})
 
 
 def flip_shape(params: FlipShapeInput) -> str:
@@ -614,9 +614,9 @@ def flip_shape(params: FlipShapeInput) -> str:
             params.slide_index, params.shape_name_or_index,
             params.direction,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to flip shape: {str(e)}"})
+        return to_json({"error": f"Failed to flip shape: {str(e)}"})
 
 
 def merge_shapes(params: MergeShapesInput) -> str:
@@ -634,9 +634,9 @@ def merge_shapes(params: MergeShapesInput) -> str:
             params.slide_index, params.shape_names,
             params.merge_type, params.primary_shape,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to merge shapes: {str(e)}"})
+        return to_json({"error": f"Failed to merge shapes: {str(e)}"})
 
 
 # ---------------------------------------------------------------------------

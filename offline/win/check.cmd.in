@@ -1,0 +1,7 @@
+@echo off
+rem Checks the bundle without a network. PowerPoint may be closed; it is not started.
+setlocal
+set "HERE=%~dp0"
+"%HERE%python\python.exe" -I "%HERE%check.py"
+echo.
+pause

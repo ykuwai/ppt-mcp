@@ -3,11 +3,11 @@
 Handles adding, listing, and deleting comments on slides.
 """
 
-import json
 import logging
 
 from pydantic import BaseModel, Field, ConfigDict
 
+from utils.answers import to_json
 from utils.offload import run_offloaded
 from backend import ppt
 from utils.navigation import goto_slide
@@ -203,9 +203,9 @@ def add_comment(params: AddCommentInput) -> str:
             params.slide_index, params.text, params.author,
             params.author_initials, params.left, params.top,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 def list_comments(params: ListCommentsInput) -> str:
@@ -215,9 +215,9 @@ def list_comments(params: ListCommentsInput) -> str:
             _list_comments_impl,
             params.slide_index,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 def delete_comment(params: DeleteCommentInput) -> str:
@@ -227,9 +227,9 @@ def delete_comment(params: DeleteCommentInput) -> str:
             _delete_comment_impl,
             params.slide_index, params.comment_index,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 # ---------------------------------------------------------------------------

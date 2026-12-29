@@ -1,0 +1,67 @@
+@NAME@ @VERSION@, offline bundle for Windows @ARCH@
+@RULE@
+
+An MCP server that works in Microsoft PowerPoint on this PC, in the
+presentation beside you, through PowerPoint's own automation (COM).
+
+Everything the server needs is in this folder: Python 3.12, its packages and
+the server. Nothing is downloaded to install or run it.@ARCHNOTE@
+
+@TOOLMODE@
+
+@ICONS@
+
+
+Install
+-------
+
+1. Extract the archive into a folder of your own, for example C:\Tools. It
+   holds one folder, @NAME@-offline, so this makes C:\Tools\@NAME@-offline.
+   In a Command Prompt, in the folder with the archive:
+
+     if not exist C:\Tools mkdir C:\Tools
+     tar -xzf @NAME@-@VERSION@-offline-@PLATFORM@.tar.gz -C C:\Tools
+
+   Any folder works; run-@NAME@.cmd finds the rest from where it is.
+
+   Upgrading from an earlier version: quit the MCP client and delete the old
+   C:\Tools\@NAME@-offline folder first. Extracting over it would leave the
+   old version's files beside the new ones.
+
+2. Run check.cmd. It checks Python, the server, its tools and the icons,
+   without PowerPoint and without a network, and ends with "All good."
+
+3. Add the server to your MCP client.
+
+   Claude Code:
+
+     claude mcp add powerpoint -- cmd /c C:\Tools\@NAME@-offline\run-@NAME@.cmd
+
+   A client configured by JSON (mcp.json, claude_desktop_config.json):
+
+     {
+       "mcpServers": {
+         "powerpoint": {
+           "command": "cmd",
+           "args": ["/c", "C:\\Tools\\@NAME@-offline\\run-@NAME@.cmd"]
+         }
+       }
+     }
+
+4. Restart the client. The server starts PowerPoint when a tool needs it, or
+   works in the PowerPoint you have open.
+
+
+Settings
+--------
+
+Set them in the client's environment for the server (the "env" of its
+entry). README.md, beside this file, says more about the server.
+
+@SETTINGS@
+
+
+Licences
+--------
+
+@NAME@: MIT. Python: python\LICENSE.txt.@ICONLICENCE@

@@ -5,7 +5,6 @@ Export presentations to PDF, images (PNG/JPG), or copy slides to clipboard.
 
 import atexit
 import ctypes
-import json
 import logging
 import os
 import shutil
@@ -25,6 +24,7 @@ if _WINDOWS:
     import ctypes.wintypes
     import pythoncom
 
+from utils.answers import to_json
 from utils.offload import run_offloaded
 from backend import ppt
 from ppt_com.constants import (
@@ -716,9 +716,9 @@ def export_pdf(params: ExportPDFInput) -> str:
             params.slide_range_start,
             params.slide_range_end,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 def export_images(params: ExportImagesInput) -> str:
@@ -736,9 +736,9 @@ def export_images(params: ExportImagesInput) -> str:
             params.height,
             params.file_name,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 def copy_to_clipboard(params: CopyToClipboardInput) -> str:
@@ -750,9 +750,9 @@ def copy_to_clipboard(params: CopyToClipboardInput) -> str:
             params.width,
             params.height,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 # ---------------------------------------------------------------------------

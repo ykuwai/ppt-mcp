@@ -3,13 +3,13 @@
 Start, stop, navigate, and query slide show state.
 """
 
-import json
 import logging
 import time
 from typing import Optional
 
 from pydantic import BaseModel, Field, ConfigDict
 
+from utils.answers import to_json
 from utils.offload import run_offloaded
 from backend import ppt
 from utils.foreground import shows_powerpoint
@@ -229,54 +229,54 @@ def slideshow_start(params: SlideShowStartInput) -> str:
             params.loop,
             params.show_type,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 def slideshow_stop() -> str:
     """Stop the running slide show."""
     try:
         result = ppt.execute(_slideshow_stop_impl)
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 def slideshow_next() -> str:
     """Navigate to the next slide in the running slide show."""
     try:
         result = ppt.execute(_slideshow_next_impl)
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 def slideshow_previous() -> str:
     """Navigate to the previous slide in the running slide show."""
     try:
         result = ppt.execute(_slideshow_previous_impl)
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 def slideshow_goto(params: SlideShowGotoInput) -> str:
     """Go to a specific slide in the running slide show."""
     try:
         result = ppt.execute(_slideshow_goto_impl, params.slide_index)
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 def slideshow_get_status() -> str:
     """Get the current state of the running slide show."""
     try:
         result = ppt.execute(_slideshow_get_status_impl)
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 # ---------------------------------------------------------------------------

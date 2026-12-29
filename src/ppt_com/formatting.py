@@ -1,10 +1,10 @@
 """Fill, line, and shadow effect tools for PowerPoint COM automation."""
 
-import json
 import logging
 from typing import Literal, Optional, Union
 
 from pydantic import BaseModel, Field, ConfigDict, field_validator, model_validator
+from utils.answers import to_json
 from ppt_com.layout_target import (
     check_target, design_index_field, layout_name_field,
     reaches_layout, slide_index_field, target_of,
@@ -325,9 +325,9 @@ def set_fill(params: SetFillInput) -> str:
         if params.layout_name is None:
             report_layout(result, params.slide_index,
                           touched_names(result) or [params.shape_name_or_index])
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 def set_line(params: SetLineInput) -> str:
@@ -340,9 +340,9 @@ def set_line(params: SetLineInput) -> str:
             params.visible, params.transparency,
             params.layout_name, params.design_index,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 def set_shadow(params: SetShadowInput) -> str:
@@ -354,9 +354,9 @@ def set_shadow(params: SetShadowInput) -> str:
             params.visible, params.blur, params.offset_x, params.offset_y,
             params.color, params.transparency, params.target,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 # ---------------------------------------------------------------------------

@@ -1,0 +1,124 @@
+name: Offline bundles
+
+# Builds the three offline bundles (Windows x64, Windows on ARM, macOS on
+# Apple silicon) and starts each one on its own platform, the way a client
+# would. publish.yml calls this for every release; it also runs on a pull
+# request that changes how the bundles are made or what goes in them.
+on:
+  pull_request:
+    paths:
+      - "offline/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/bundles.yml"
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Tag or commit to bundle (default: the branch run on)"
+        type: string
+        default: ""
+  workflow_call:
+    inputs:
+      ref:
+        description: "Tag or commit to bundle (default: the one that started the run)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build the bundles
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # The build script and templates come from the commit this workflow runs
+      # on, the server from the ref given, so an earlier tag can be bundled
+      # with today's templates.
+      - uses: actions/checkout@v4
+        with:
+          path: kit
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          path: src
+      - uses: astral-sh/setup-uv@v5
+      - run: uv python install 3.12
+      - name: Build
+        run: |
+          for platform in win-x64 win-arm64 macos-arm64; do
+            uv run --no-project --python 3.12 python kit/offline/build.py "$platform" --src src --out out
+          done
+          cd out && sha256sum -- *.tar.gz | tee SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: offline-bundles
+          path: |
+            out/*.tar.gz
+            out/SHA256SUMS.txt
+          compression-level: 0
+          if-no-files-found: error
+
+  check:
+    name: Start the bundle (${{ matrix.platform }})
+    needs: build
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: win-x64
+            os: windows-latest
+          - platform: win-arm64
+            os: windows-11-arm
+          - platform: macos-arm64
+            os: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: kit
+          sparse-checkout: offline
+      - uses: actions/download-artifact@v4
+        with:
+          name: offline-bundles
+          path: out
+
+      # Unpacked with the tar a user has: Windows' own tar.exe, not Git's.
+      - name: Unpack (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $archive = Get-ChildItem out -Filter "*-offline-${{ matrix.platform }}.tar.gz"
+          New-Item -ItemType Directory b | Out-Null
+          & "$env:SystemRoot\System32\tar.exe" -xzf $archive.FullName -C b
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "BUNDLE=$((Get-ChildItem b -Directory)[0].FullName)" >> $env:GITHUB_ENV
+      - name: Unpack (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          mkdir b && tar -xzf out/*-offline-${{ matrix.platform }}.tar.gz -C b
+          echo "BUNDLE=$(cd b/* && pwd)" >> "$GITHUB_ENV"
+
+      # check.py is what check.cmd and check.command run. It needs no PowerPoint
+      # and starts none.
+      - name: check.py (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          & "$env:BUNDLE\python\python.exe" -I "$env:BUNDLE\check.py"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: check.py (macOS)
+        if: runner.os == 'macOS'
+        run: '"$BUNDLE/python/bin/python3" -I "$BUNDLE/check.py"'
+
+      - name: Start it through its launcher (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          & "$env:BUNDLE\python\python.exe" -I kit\offline\smoke.py "$env:BUNDLE"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Start it through its launcher (macOS)
+        if: runner.os == 'macOS'
+        run: '"$BUNDLE/python/bin/python3" -I kit/offline/smoke.py "$BUNDLE"'

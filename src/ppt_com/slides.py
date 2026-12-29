@@ -3,7 +3,6 @@
 Add, delete, duplicate, move, list, and query slides. Manage speaker notes.
 """
 
-import json
 import logging
 import os
 import shutil
@@ -14,6 +13,7 @@ from typing import NamedTuple, Optional, Union
 
 from pydantic import BaseModel, Field, ConfigDict, model_validator
 
+from utils.answers import to_json
 from utils.offload import run_offloaded
 from utils.color import hex_to_int
 from backend import ppt, vba
@@ -1757,9 +1757,9 @@ def add_slide(params: AddSlideInput) -> str:
             params.layout_name, params.design_index, params.count,
             params.like_slide_index,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 def set_slide_layout(params: SetSlideLayoutInput) -> str:
@@ -1773,9 +1773,9 @@ def set_slide_layout(params: SetSlideLayoutInput) -> str:
         # Placeholders moved to the new layout's places: check the slides
         # whole, as a copy is checked.
         report_slides(result, [s["slide_index"] for s in result.get("slides") or []])
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 def delete_slide(params: DeleteSlideInput) -> str:
@@ -1788,9 +1788,9 @@ def delete_slide(params: DeleteSlideInput) -> str:
             params.from_index,
             params.to_index,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 def duplicate_slide(params: DuplicateSlideInput) -> str:
@@ -1802,9 +1802,9 @@ def duplicate_slide(params: DuplicateSlideInput) -> str:
             params.insert_at,
             params.count,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 def move_slide(params: MoveSlideInput) -> str:
@@ -1816,9 +1816,9 @@ def move_slide(params: MoveSlideInput) -> str:
             params.slide_index,
             params.slide_indices,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 def copy_slide(params: CopySlideInput) -> str:
@@ -1838,9 +1838,9 @@ def copy_slide(params: CopySlideInput) -> str:
             # Into this deck: its new slides are checked as it is. Into
             # another, the check would read this one instead.
             report_slides(result, result.get("new_slide_indices") or [])
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 def list_slides(params: ListSlidesInput) -> str:
@@ -1851,9 +1851,9 @@ def list_slides(params: ListSlidesInput) -> str:
             params.presentation_index,
             params.presentation_name,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 def _notes_for_caller(result):
@@ -1871,9 +1871,9 @@ def get_slide_info(params: GetSlideInfoInput) -> str:
     """Get detailed info about a specific slide."""
     try:
         result = ppt.execute(_get_slide_info_impl, params.slide_index)
-        return json.dumps(_notes_for_caller(result))
+        return to_json(_notes_for_caller(result))
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 def set_slide_notes(params: SetSlideNotesInput) -> str:
@@ -1893,18 +1893,18 @@ def set_slide_notes(params: SetSlideNotesInput) -> str:
             params.italic,
             params.color,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 def get_slide_notes(params: GetSlideNotesInput) -> str:
     """Get speaker notes for a slide."""
     try:
         result = ppt.execute(_get_slide_notes_impl, params.slide_index)
-        return json.dumps(_notes_for_caller(result))
+        return to_json(_notes_for_caller(result))
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 class GotoSlideInput(BaseModel):
@@ -1941,9 +1941,9 @@ def goto_slide(params: GotoSlideInput) -> str:
     """Navigate the active window to display a specific slide."""
     try:
         result = ppt.execute(_goto_slide_impl, params.slide_index)
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 # ---------------------------------------------------------------------------

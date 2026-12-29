@@ -1,11 +1,11 @@
 """Batch formatting operations for multiple shapes at once."""
 
-import json
 import logging
 from typing import List, Literal, Union, get_args
 
 from pydantic import BaseModel, Field, ConfigDict
 
+from utils.answers import to_json
 from utils.offload import run_offloaded
 from backend import ppt
 from ppt_com.layout_check import report_layout
@@ -280,9 +280,9 @@ def batch_apply_formatting(params: BatchApplyFormattingInput) -> str:
             ops,
         )
         report_layout(result, params.slide_index, list(params.shapes))
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Batch apply failed: {str(e)}"})
+        return to_json({"error": f"Batch apply failed: {str(e)}"})
 
 
 # ---------------------------------------------------------------------------

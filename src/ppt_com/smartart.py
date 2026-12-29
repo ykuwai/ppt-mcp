@@ -5,12 +5,12 @@ format), applying color schemes and quick styles, and listing available
 SmartArt layouts, color schemes, and quick styles.
 """
 
-import json
 import logging
 from typing import Optional, Union
 
 from pydantic import BaseModel, Field, ConfigDict, field_validator
 
+from utils.answers import to_json
 from utils.offload import run_offloaded
 from backend import ppt
 from utils.color import check_hex, hex_to_int
@@ -738,9 +738,9 @@ def add_smartart(params: AddSmartArtInput) -> str:
         if warn:
             result["warning"] = warn
         report_layout(result, params.slide_index, touched_names(result))
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to add SmartArt: {str(e)}"})
+        return to_json({"error": f"Failed to add SmartArt: {str(e)}"})
 
 
 def modify_smartart(params: ModifySmartArtInput) -> str:
@@ -757,9 +757,9 @@ def modify_smartart(params: ModifySmartArtInput) -> str:
         warn = font_size_warning(params.font_size)
         if warn:
             result["warning"] = warn
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to modify SmartArt: {str(e)}"})
+        return to_json({"error": f"Failed to modify SmartArt: {str(e)}"})
 
 
 def list_smartart_options(params: ListSmartArtInput) -> str:
@@ -768,9 +768,9 @@ def list_smartart_options(params: ListSmartArtInput) -> str:
             _list_smartart_options_impl,
             params.list_type, params.category, params.keyword, params.include_description,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to list SmartArt options: {str(e)}"})
+        return to_json({"error": f"Failed to list SmartArt options: {str(e)}"})
 
 
 # ---------------------------------------------------------------------------

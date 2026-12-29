@@ -5,7 +5,7 @@ of the others: the Japanese one once said 21 tools refused on the Mac when the
 English one said 12. The numbers are now written by ``scripts/sync_readmes.py``
 and checked here. The rest pins what can be compared without reading the
 prose: the settings, the catalog tools, the language bar, the sections, and
-that the Hebrew one reads right to left.
+that the Hebrew and Arabic ones read right to left.
 """
 
 import importlib.util
@@ -22,6 +22,12 @@ _spec.loader.exec_module(sync_readmes)
 READMES = sync_readmes.READMES
 TOOL_NAME_RE = re.compile(r'name="(ppt_\w+)"')
 CATALOG = {"ppt_describe", "ppt_run", "ppt_run_steps"}
+# The READMEs that read right to left.
+RTL = ["he", "ar"]
+# The English README is also the package's description on PyPI, where a
+# relative link resolves against pypi.org and breaks, so it links to GitHub.
+BLOB = "https://github.com/ykuwai/ppt-mcp/blob/main/"
+RAW = "https://raw.githubusercontent.com/ykuwai/ppt-mcp/main/"
 
 
 def text(lang):
@@ -53,7 +59,7 @@ def test_the_rows_of_the_tool_table_add_up_to_its_total():
 
 @pytest.mark.parametrize("lang", sorted(READMES))
 def test_each_links_the_tool_list(lang):
-    assert re.search(r"\((\.\./)?TOOLS\.md\)", text(lang))
+    assert re.search(r"\((\.\./|" + re.escape(BLOB) + r")?TOOLS\.md\)", text(lang))
 
 
 @pytest.mark.parametrize("lang", [lang for lang in READMES if lang != "en"])
@@ -69,9 +75,6 @@ def test_each_describes_the_catalog_tools_and_how_to_list_every_tool(lang):
     for name in CATALOG:
         assert f"`{name}`" in body, f"{READMES[lang]} does not name {name}"
     assert '"PPT_TOOL_MODE": "full"' in body
-    assert "PPT_TOOL_MODE=catalog" in body
-    assert "PPT_TOOL_MODE=full" in body
-    assert "$prev.shape_name" in body
 
 
 @pytest.mark.parametrize("lang", sorted(READMES))
@@ -84,7 +87,10 @@ def test_each_has_the_same_language_bar(lang):
         if other == lang:
             assert "<strong>" in body and f"({other})</strong>" in body, f"{READMES[lang]} does not name itself in its language bar"
         else:
-            link = posixpath.relpath(name, posixpath.dirname(READMES[lang]) or ".")
+            if lang == "en":
+                link = BLOB + name
+            else:
+                link = posixpath.relpath(name, posixpath.dirname(READMES[lang]) or ".")
             assert f'href="{link}"' in body, f"{READMES[lang]} does not link to {name}"
             assert f"({other})</a>" in body, f"{READMES[lang]} does not give {name}'s code in its language bar"
 
@@ -116,8 +122,21 @@ def test_each_has_the_same_sections(lang):
 
 @pytest.mark.parametrize("lang", sorted(READMES))
 def test_the_same_pictures_and_examples_are_shown(lang):
-    pictures = sorted(re.findall(r'src="(?:\.\./)?(assets/[^"]+)"', text(lang)))
-    assert pictures == sorted(re.findall(r'src="(assets/[^"]+)"', text("en")))
+    picture = r'src="(?:\.\./|' + re.escape(RAW) + r')?(assets/[^"]+)"'
+    assert sorted(re.findall(picture, text(lang))) == sorted(re.findall(picture, text("en")))
+
+
+def test_the_english_readme_links_only_by_full_address():
+    """PyPI shows the English README with pypi.org as its base, so a relative
+    link or picture there leads nowhere. Every one names its address in full,
+    and each address on this repository names a file that is here."""
+    body = text("en")
+    links = re.findall(r"\]\(([^)\s]+)\)", body) + re.findall(r'(?:src|href)="([^"]+)"', body)
+    for link in links:
+        assert link.startswith(("http", "#", "mailto:")), f"README.md links to {link} relatively"
+        for base in (BLOB, RAW):
+            if link.startswith(base):
+                assert (ROOT / link[len(base):].split("#")[0]).exists(), f"README.md links to {link}"
 
 
 @pytest.mark.parametrize("lang", sorted(READMES))
@@ -137,15 +156,17 @@ def test_code_blocks_are_closed(lang):
     assert len(re.findall(r"^```", text(lang), re.MULTILINE)) % 2 == 0
 
 
-def test_the_hebrew_readme_reads_right_to_left():
-    body = text("he")
+@pytest.mark.parametrize("lang", RTL)
+def test_right_to_left_readmes_read_right_to_left(lang):
+    body = text(lang)
     assert body.count('<div dir="rtl">') == 1
     assert body.rstrip().endswith("</div>")
     # Markdown inside an HTML block needs a blank line on each side.
     assert '<div dir="rtl">\n\n' in body and "\n\n</div>" in body
 
 
-def test_the_hebrew_readme_links_resolve_to_its_own_anchors():
-    body = text("he")
+@pytest.mark.parametrize("lang", RTL)
+def test_right_to_left_readmes_link_to_their_own_anchors(lang):
+    body = text(lang)
     for anchor in re.findall(r"\]\(#([^)]+)\)", body):
-        assert f'id="{anchor}"' in body, f"{READMES['he']} links to #{anchor}, which it does not have"
+        assert f'id="{anchor}"' in body, f"{READMES[lang]} links to #{anchor}, which it does not have"

@@ -4,19 +4,19 @@ Create, open, save, close, and query PowerPoint presentations.
 """
 
 import glob as glob_mod
-import json
 import logging
 import os
 from typing import Optional
 
 from pydantic import BaseModel, Field, ConfigDict, model_validator
 
+from utils.answers import to_json
 from utils.offload import run_offloaded
 from utils.color import int_to_hex
 from backend import ppt, quit_if_ours
 from utils.onedrive import resolve_local_path
 from utils.com_wrapper import pywintypes
-from utils import coauthoring
+from utils import autosave, coauthoring
 from ppt_com.constants import (
     msoTrue,
     msoFalse,
@@ -477,6 +477,7 @@ def _open_presentation_impl(
         "slides_count": pres.Slides.Count,
         "read_only": int(pres.ReadOnly) == -1,  # msoTrue=-1; bool() misidentifies msoCTrue(1)
         "activated": activate,
+        **autosave.autosave_field(pres),
         **_coauthoring_field(pres),
     }
 
@@ -708,7 +709,7 @@ def _get_presentation_info_impl(
         "path": pres.Path,
         "slides_count": pres.Slides.Count,
         "read_only": int(pres.ReadOnly) == -1,  # msoTrue=-1; bool() misidentifies msoCTrue(1)
-        "saved": bool(pres.Saved),
+        **autosave.save_state(pres),
         "slide_width": page.SlideWidth,
         "slide_height": page.SlideHeight,
         "slide_width_inches": round(page.SlideWidth / 72.0, 3),
@@ -832,9 +833,9 @@ def create_presentation(params: CreatePresentationInput) -> str:
             params.preset,
             params.activate,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 def open_presentation(params: OpenPresentationInput) -> str:
@@ -847,19 +848,19 @@ def open_presentation(params: OpenPresentationInput) -> str:
             params.with_window,
             params.activate,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
         if _is_url(params.file_path) and isinstance(e, pywintypes.com_error):
             # PowerPoint's own error for a URL it cannot open is a bare E_FAIL
             # with no description, which says nothing about what went wrong.
             # Anything else (a timeout, PowerPoint busy or missing) is not
             # about the URL and is reported as it is.
-            return json.dumps({"error": (
+            return to_json({"error": (
                 f"PowerPoint could not open {params.file_path}. Check that the "
                 "URL is right and that PowerPoint is signed in to an account "
                 f"that can open it. ({e})"
             )})
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 def save_presentation(params: SavePresentationInput) -> str:
@@ -870,9 +871,9 @@ def save_presentation(params: SavePresentationInput) -> str:
             params.presentation_index,
             params.presentation_name,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 def save_presentation_as(params: SavePresentationAsInput) -> str:
@@ -885,9 +886,9 @@ def save_presentation_as(params: SavePresentationAsInput) -> str:
             params.presentation_index,
             params.presentation_name,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 def close_presentation(params: ClosePresentationInput) -> str:
@@ -900,9 +901,9 @@ def close_presentation(params: ClosePresentationInput) -> str:
             params.presentation_name,
             params.keep_powerpoint_open,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 def get_presentation_info(params: GetPresentationInfoInput) -> str:
@@ -913,9 +914,9 @@ def get_presentation_info(params: GetPresentationInfoInput) -> str:
             params.presentation_index,
             params.presentation_name,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 def activate_presentation(params: ActivatePresentationInput) -> str:
@@ -926,18 +927,18 @@ def activate_presentation(params: ActivatePresentationInput) -> str:
             params.presentation_index,
             params.presentation_name,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 def list_templates(params: ListTemplatesInput) -> str:
     """List available PowerPoint template files."""
     try:
         result = _list_templates_impl(params.templates_dir)
-        return json.dumps(result, ensure_ascii=False)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 # ---------------------------------------------------------------------------

@@ -31,9 +31,15 @@ READMES = {
     "en": "README.md",
     "ja": "docs/README.ja.md",
     "zh-CN": "docs/README.zh-CN.md",
+    "yue": "docs/README.yue.md",
     "es": "docs/README.es.md",
     "pt-BR": "docs/README.pt-BR.md",
+    "fr": "docs/README.fr.md",
+    "it": "docs/README.it.md",
+    "de": "docs/README.de.md",
+    "ru": "docs/README.ru.md",
     "he": "docs/README.he.md",
+    "ar": "docs/README.ar.md",
 }
 TOOL_LIST = "TOOLS.md"
 

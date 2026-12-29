@@ -40,6 +40,7 @@ except ModuleNotFoundError:
     from mcp.server.fastmcp.exceptions import ToolError
 from pydantic import ValidationError
 
+from utils.answers import to_json
 from utils.arguments import describe_unknown_top_level, describe_validation_error
 from utils.com_wrapper import UndoEntry, call_presentation, call_undo_entry
 from utils.coauthoring import CallCoauthoring, call_coauthoring
@@ -107,7 +108,8 @@ whatever font it was in. That now comes back as a warning; pass
 been seen to disappear mid-session on macOS, taking every slide with it, and
 the cause is not yet known (issue #191). `ppt_save_presentation_as` right after
 creating a deck, and `ppt_save_presentation` at each break, costs almost
-nothing and is the difference between a hiccup and starting over.
+nothing and is the difference between a hiccup and starting over. A deck with
+`autosave: true` needs neither.
 
 Charts, freeform paths and groups go through the clipboard here, because
 PowerPoint for Mac's scripting dictionary has no words for them. Creating and
@@ -304,7 +306,7 @@ _SDK_PASSES_CALL_TOOL_RESULT = _sdk_passes_call_tool_result()
 def _flag_failure(result):
     """`result` as a tool error (isError true) if the tool answered a failure.
 
-    Every tool answers a failure as json.dumps({"error": ...}), which the SDK
+    Every tool answers a failure as to_json({"error": ...}), which the SDK
     sends as a success. Raising ToolError instead would mark it, but the SDK
     puts "Error executing tool <name>: " in front of the text, and the JSON no
     longer parses. A CallToolResult with isError set keeps the text as it is.
@@ -487,7 +489,7 @@ mcp = _PowerPointServer(
 ## Getting started
 
 1. Call `ppt_activate_presentation` first — locks all tools to a specific file and prevents accidental edits to the wrong presentation. The activated presentation is shared by every conversation this server serves, so also pass its `full_name` as `presentation` on every further call: that keeps the call on your file even when another conversation activates a different one. Every tool that works on a presentation takes this optional `presentation` argument next to `params`. It accepts a `full_name` (as returned by `ppt_activate_presentation` or `ppt_open_presentation`), a file name, or a file name without extension; a new unsaved deck goes by the `name` that `ppt_create_presentation` returns. It applies to that call only and never changes the activated presentation. A presentation that is not open is an error, never a fallback to another one.
-2. Call `ppt_get_presentation_info` to understand the presentation — slide count, dimensions, template, current default fonts, and accent colors. Use this to inform all subsequent decisions. When saving files (e.g., exported markdown, images), use the presentation's `local_dir` from `ppt_get_presentation_info` as the default save directory. To read the existing slide content, call `ppt_get_all_text` — it returns all text as pseudo-Markdown with layout analysis, heading detection, and formatting markers.
+2. Call `ppt_get_presentation_info` to understand the presentation — slide count, dimensions, template, current default fonts, and accent colors. Use this to inform all subsequent decisions. When saving files (e.g., exported markdown, images), use the presentation's `local_dir` from `ppt_get_presentation_info` as the default save directory. `autosave: true` means PowerPoint saves the deck by itself: do not tell the user it is unsaved or offer to save it. To read the existing slide content, call `ppt_get_all_text` — it returns all text as pseudo-Markdown with layout analysis, heading detection, and formatting markers.
 3. When adding slides, use `ppt_add_slide` with `count` to create multiple slides at once instead of calling it repeatedly.
 4. After placing text, set fonts explicitly with `ppt_batch_apply_formatting` or `ppt_set_default_fonts`. On Japanese-locale systems, the slide master default is often 游ゴシック, which renders thin and illegible when projected. """ + _PREFERRED_FONTS + """
 5. For visual symbols, `ppt_search_icons` + `ppt_add_svg_icon` produce crisper, scalable results than emoji characters and are generally preferred in presentations.
@@ -1071,10 +1073,10 @@ async def tool_ppt_get_slide_preview(params: GetSlidePreviewInput):
     except Exception as e:  # noqa: BLE001 - answered, as every tool does
         # Raised, the reason reached the caller only as far as the client
         # shows the SDK's "Error executing tool" text, and once not at all.
-        return json.dumps({"error": f"Failed to preview slide {params.slide_index}: "
-                                    f"{str(e) or type(e).__name__}"})
+        return to_json({"error": f"Failed to preview slide {params.slide_index}: "
+                                 f"{str(e) or type(e).__name__}"})
     return [Image(data=image_data, format="png"),
-            json.dumps(preview_scale(params.slide_index, image_data, slide_size))]
+            to_json(preview_scale(params.slide_index, image_data, slide_size))]
 
 
 def preview_scale(slide_index, image_data, slide_size):
@@ -1359,7 +1361,7 @@ def _content_of(result):
     if isinstance(result, tuple):  # mcp 1.x: (unstructured, structured)
         result = result[0]
     if isinstance(result, dict):
-        return [json.dumps(result, ensure_ascii=False)]
+        return [to_json(result)]
     return list(result or [])
 
 
@@ -1455,7 +1457,7 @@ async def ppt_describe(names: list[str] | None = None) -> str:
     result = {"tools": found}
     if missing:
         result["unknown"] = missing
-    return json.dumps(result, ensure_ascii=False)
+    return to_json(result)
 
 @mcp.tool(name="ppt_run")
 async def ppt_run(tool: str, params: dict | None = None, presentation: str | None = None):
@@ -1645,7 +1647,7 @@ async def ppt_run_steps(steps: list[dict], presentation: str | None = None,
             summary["error"] = summary["error"].rstrip(".") + (
                 f". Steps before it have landed: fix step {number} and call again "
                 f"with start_from {number}.")
-    summary = json.dumps(summary, ensure_ascii=False)
+    summary = to_json(summary)
     return [summary, *images] if images else summary
 
 

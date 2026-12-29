@@ -4,12 +4,12 @@ Handles adding, listing, and removing hyperlinks on shapes.
 Supports click and mouseover actions with URL, file, mailto, and slide links.
 """
 
-import json
 import logging
 from typing import Optional, Union
 
 from pydantic import BaseModel, Field, ConfigDict
 
+from utils.answers import to_json
 from utils.offload import run_offloaded
 from backend import ppt
 from utils.navigation import goto_slide
@@ -175,9 +175,9 @@ def add_hyperlink(params: AddHyperlinkInput) -> str:
             params.address, params.sub_address, params.screen_tip,
             params.action_on,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to add hyperlink: {str(e)}"})
+        return to_json({"error": f"Failed to add hyperlink: {str(e)}"})
 
 
 def get_hyperlinks(params: GetHyperlinksInput) -> str:
@@ -194,9 +194,9 @@ def get_hyperlinks(params: GetHyperlinksInput) -> str:
             _get_hyperlinks_impl,
             params.slide_index,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to get hyperlinks: {str(e)}"})
+        return to_json({"error": f"Failed to get hyperlinks: {str(e)}"})
 
 
 def remove_hyperlink(params: RemoveHyperlinkInput) -> str:
@@ -214,9 +214,9 @@ def remove_hyperlink(params: RemoveHyperlinkInput) -> str:
             params.slide_index, params.shape_name_or_index,
             params.action_on,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to remove hyperlink: {str(e)}"})
+        return to_json({"error": f"Failed to remove hyperlink: {str(e)}"})
 
 
 # ---------------------------------------------------------------------------

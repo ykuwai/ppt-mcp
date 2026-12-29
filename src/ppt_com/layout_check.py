@@ -21,7 +21,6 @@ reads a slide into plain dicts; everything after that is pure.
 """
 
 import contextvars
-import json
 import logging
 import math
 import os
@@ -33,6 +32,7 @@ from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from utils.answers import to_json
 from backend import IS_MACOS, ppt
 from utils.color import int_to_hex
 from utils.navigation import goto_slide
@@ -6616,7 +6616,7 @@ def check_layout(params: CheckLayoutInput) -> str:
             facts = ppt.execute(_slide_facts_impl, [index], len(indices) == 1, None, cache)
             slides += facts["slides"]
         if facts is None:  # a deck with no slides
-            return json.dumps({"issues": [], "total": 0, "slides_checked": 0})
+            return to_json({"issues": [], "total": 0, "slides_checked": 0})
         slide_w, slide_h = facts["slide_width"], facts["slide_height"]
         # Always, for the checks that only the file can answer: where links
         # are and what they say, which PowerPoint for Mac does not tell. A
@@ -6635,9 +6635,9 @@ def check_layout(params: CheckLayoutInput) -> str:
             "total": len(findings),
             "slides_checked": len(slides),
         }
-        return json.dumps(result, ensure_ascii=False)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return to_json({"error": str(e)})
 
 
 def _issues_for(slide_index, shapes, aspects=None, pixels=None):

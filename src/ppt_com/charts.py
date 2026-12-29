@@ -14,7 +14,6 @@ Excel processes.
 
 import contextlib
 import contextvars
-import json
 import logging
 import shutil
 import sys
@@ -35,6 +34,7 @@ else:
 
 from pydantic import BaseModel, Field, ConfigDict, field_validator, model_validator
 
+from utils.answers import to_json
 from utils import clipboard
 from utils.clipboard import kept_clipboard
 from utils.held_refs import held, window_process
@@ -2392,9 +2392,9 @@ def add_chart(params: AddChartInput) -> str:
             params.left, params.top, params.width, params.height,
         )
         report_layout(result, params.slide_index, touched_names(result))
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to add chart: {str(e)}"})
+        return to_json({"error": f"Failed to add chart: {str(e)}"})
 
 
 def set_chart_data(params: SetChartDataInput) -> str:
@@ -2414,9 +2414,9 @@ def set_chart_data(params: SetChartDataInput) -> str:
         )
         report_layout(result, params.slide_index,
                       touched_names(result) or [params.shape_name_or_index])
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to set chart data: {str(e)}"})
+        return to_json({"error": f"Failed to set chart data: {str(e)}"})
 
 
 def get_chart_data(params: GetChartDataInput) -> str:
@@ -2433,9 +2433,9 @@ def get_chart_data(params: GetChartDataInput) -> str:
             _get_chart_data_impl,
             params.slide_index, params.shape_name_or_index,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to get chart data: {str(e)}"})
+        return to_json({"error": f"Failed to get chart data: {str(e)}"})
 
 
 def format_chart(params: FormatChartInput) -> str:
@@ -2458,9 +2458,9 @@ def format_chart(params: FormatChartInput) -> str:
             params.title_position, params.title_top, params.title_left,
             params.has_title,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to format chart: {str(e)}"})
+        return to_json({"error": f"Failed to format chart: {str(e)}"})
 
 
 def format_chart_axis(params: FormatChartAxisInput) -> str:
@@ -2484,9 +2484,9 @@ def format_chart_axis(params: FormatChartAxisInput) -> str:
             params.reverse_order, params.log_scale, params.log_base,
             params.tick_label_font_size, params.number_format,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to format chart axis: {str(e)}"})
+        return to_json({"error": f"Failed to format chart axis: {str(e)}"})
 
 
 def set_chart_series(params: SetChartSeriesInput) -> str:
@@ -2508,9 +2508,9 @@ def set_chart_series(params: SetChartSeriesInput) -> str:
             params.data_label_color, params.data_label_position, params.data_label_bold,
             params.data_label_contents,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to set chart series: {str(e)}"})
+        return to_json({"error": f"Failed to set chart series: {str(e)}"})
 
 
 def change_chart_type(params: ChangeChartTypeInput) -> str:
@@ -2528,9 +2528,9 @@ def change_chart_type(params: ChangeChartTypeInput) -> str:
             params.slide_index, params.shape_name_or_index,
             params.chart_type,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to change chart type: {str(e)}"})
+        return to_json({"error": f"Failed to change chart type: {str(e)}"})
 
 
 # ---------------------------------------------------------------------------

@@ -4,12 +4,12 @@ Handles undo, redo, shape copy across slides, format painting,
 undo entry management, and MSO command execution.
 """
 
-import json
 import logging
 from typing import Union
 
 from pydantic import BaseModel, Field, ConfigDict
 
+from utils.answers import to_json
 from utils.offload import run_offloaded
 from backend import ppt
 from ppt_com.layout_check import report_layout, touched_names
@@ -193,9 +193,9 @@ def undo(params: UndoInput) -> str:
     """
     try:
         result = ppt.execute(_undo_impl, params.times)
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to undo: {str(e)}"})
+        return to_json({"error": f"Failed to undo: {str(e)}"})
 
 
 def redo(params: RedoInput) -> str:
@@ -209,9 +209,9 @@ def redo(params: RedoInput) -> str:
     """
     try:
         result = ppt.execute(_redo_impl, params.times)
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to redo: {str(e)}"})
+        return to_json({"error": f"Failed to redo: {str(e)}"})
 
 
 def copy_shape_to_slide(params: CopyShapeToSlideInput) -> str:
@@ -230,9 +230,9 @@ def copy_shape_to_slide(params: CopyShapeToSlideInput) -> str:
             params.dst_slide_index,
         )
         report_layout(result, params.dst_slide_index, touched_names(result))
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to copy shape to slide: {str(e)}"})
+        return to_json({"error": f"Failed to copy shape to slide: {str(e)}"})
 
 
 def copy_formatting(params: CopyFormattingInput) -> str:
@@ -249,9 +249,9 @@ def copy_formatting(params: CopyFormattingInput) -> str:
             _copy_formatting_impl,
             params.slide_index, params.source_shape, params.target_shapes,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to copy formatting: {str(e)}"})
+        return to_json({"error": f"Failed to copy formatting: {str(e)}"})
 
 
 def start_undo_entry() -> str:
@@ -262,9 +262,9 @@ def start_undo_entry() -> str:
     """
     try:
         result = ppt.execute(_start_undo_entry_impl)
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to start undo entry: {str(e)}"})
+        return to_json({"error": f"Failed to start undo entry: {str(e)}"})
 
 
 def execute_mso(params: ExecuteMsoInput) -> str:
@@ -281,9 +281,9 @@ def execute_mso(params: ExecuteMsoInput) -> str:
             _execute_mso_impl,
             params.command_name, params.check_enabled,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to execute MSO command: {str(e)}"})
+        return to_json({"error": f"Failed to execute MSO command: {str(e)}"})
 
 
 # ---------------------------------------------------------------------------

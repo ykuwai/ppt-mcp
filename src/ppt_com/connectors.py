@@ -4,12 +4,12 @@ Handles adding connectors between shapes and formatting connector lines
 including color, weight, dash style, and arrowheads.
 """
 
-import json
 import logging
 from typing import Optional, Union
 
 from pydantic import BaseModel, Field, ConfigDict, field_validator, model_validator
 
+from utils.answers import to_json
 from utils.offload import run_offloaded
 from backend import ppt
 from utils.color import hex_to_int
@@ -447,9 +447,9 @@ def add_connector(params: AddConnectorInput) -> str:
             params.begin_shape, params.begin_site,
             params.end_shape, params.end_site,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to add connector: {str(e)}"})
+        return to_json({"error": f"Failed to add connector: {str(e)}"})
 
 
 def format_connector(params: FormatConnectorInput) -> str:
@@ -471,9 +471,9 @@ def format_connector(params: FormatConnectorInput) -> str:
             params.begin_shape, params.begin_site,
             params.end_shape, params.end_site, params.transparency,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to format connector: {str(e)}"})
+        return to_json({"error": f"Failed to format connector: {str(e)}"})
 
 
 # ---------------------------------------------------------------------------

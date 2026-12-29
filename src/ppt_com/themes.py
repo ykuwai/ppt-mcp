@@ -5,13 +5,13 @@ across all slides.
 """
 
 import colorsys
-import json
 import logging
 import os
 from typing import Optional
 
 from pydantic import BaseModel, Field, ConfigDict
 
+from utils.answers import to_json
 from utils.offload import run_offloaded
 from backend import ppt
 from ppt_com.layout_check import deck_snapshot, report_deck_change
@@ -499,9 +499,9 @@ def apply_theme(params: ApplyThemeInput) -> str:
             params.theme_path,
         )
         report_deck_change(result, before)
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to apply theme: {str(e)}"})
+        return to_json({"error": f"Failed to apply theme: {str(e)}"})
 
 
 def get_theme_colors(params: GetThemeColorsInput) -> str:
@@ -515,9 +515,9 @@ def get_theme_colors(params: GetThemeColorsInput) -> str:
     """
     try:
         result = ppt.execute(_get_theme_colors_impl)
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to get theme colors: {str(e)}"})
+        return to_json({"error": f"Failed to get theme colors: {str(e)}"})
 
 
 def set_theme_colors(params: SetThemeColorsInput) -> str:
@@ -537,7 +537,7 @@ def set_theme_colors(params: SetThemeColorsInput) -> str:
             preset_name = params.preset.lower().strip()
             if preset_name not in PRESET_PALETTES:
                 available = ", ".join(sorted(PRESET_PALETTES.keys()))
-                return json.dumps({
+                return to_json({
                     "error": f"Unknown preset: '{params.preset}'. "
                              f"Available: {available}",
                 })
@@ -559,7 +559,7 @@ def set_theme_colors(params: SetThemeColorsInput) -> str:
                 merged[name] = val
 
         if not merged:
-            return json.dumps({"error": "No colors specified"})
+            return to_json({"error": "No colors specified"})
 
         # Build color_map: {theme_color_index: bgr_int}
         color_map = {}
@@ -575,9 +575,9 @@ def set_theme_colors(params: SetThemeColorsInput) -> str:
             result["preset"] = preset_name
         if params.primary is not None:
             result["primary"] = params.primary
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to set theme colors: {str(e)}"})
+        return to_json({"error": f"Failed to set theme colors: {str(e)}"})
 
 
 def set_headers_footers(params: SetHeadersFootersInput) -> str:
@@ -596,9 +596,9 @@ def set_headers_footers(params: SetHeadersFootersInput) -> str:
             params.slide_number_visible, params.date_visible,
             params.date_format, params.date_fixed_text,
         )
-        return json.dumps(result)
+        return to_json(result)
     except Exception as e:
-        return json.dumps({"error": f"Failed to set headers/footers: {str(e)}"})
+        return to_json({"error": f"Failed to set headers/footers: {str(e)}"})
 
 
 # ---------------------------------------------------------------------------
